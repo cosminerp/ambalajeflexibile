@@ -14,6 +14,9 @@ async function copyTxt(t){ try{ await navigator.clipboard.writeText(t); toast('C
 const IC2 = {
   up:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
   check:'<path d="m5 12 5 5 9-10"/>',
+  doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  truck:'<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   text:'<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
   graf:'<path d="m12 3 4 7H8z"/><rect x="4" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/>',
   cul:'<path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.6-1 1.1-1.9-.6-1.1.1-2.1 1.3-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11.5" r="1.3"/><circle cx="10.5" cy="7.5" r="1.3"/><circle cx="15.5" cy="8.5" r="1.3"/>',
@@ -24,6 +27,7 @@ const IC2 = {
   img:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
   shape:'<path d="m12 3 4 7H8z"/><rect x="4" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/>'
 };
+const culTxt = n => `${n} ${n === 1 ? 'culoare' : 'culori'} de tipar`;
 const svgI = (k, s=20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC2[k]}</svg>`;
 function iconSvg(ic, col='currentColor'){ return `<svg viewBox="0 0 24 24" ${ic.t==='f' ? `fill="${col}"` : `fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`}>${ic.d.map(d => `<path d="${d}"/>`).join('')}</svg>`; }
 const matGroups = mats => ['Virgin','Reciclat','Compostabil'].map(gn => { const ms = mats.filter(m => CFG.mats[m] && CFG.mats[m].g === gn); return ms.length ? `<optgroup label="Gama ${gn.toLowerCase()}">${ms.map(m => `<option value="${m}" ${m===S.mat?'selected':''}>${esc(CFG.mats[m].n)}${CFG.mats[m].rec ? ` (${CFG.mats[m].rec}% reciclat)` : ''}</option>`).join('')}</optgroup>` : ''; }).join('');
@@ -531,11 +535,11 @@ async function batBase(){
   const mk = v => renderMock({prod:S.prod, size:S.size, ...curFilm(), view:v, objs, px:760, pw:1100, dims:true});
   const [cf, cb] = await Promise.all([mk('f'), two ? mk('b') : null]);
   const by = 200, bh = 760, colW = two ? 520 : 1060;
-  T('FAȚĂ', 60, by + 18, 22, 800); T(`${pl.filter(p => p.side === 'f').length} culori de tipar`, 60 + colW, by + 18, 18, 500, '#6b7280', 'right');
+  T('FAȚĂ', 60, by + 18, 22, 800); T(culTxt(pl.filter(p => p.side === 'f').length), 60 + colW, by + 18, 18, 500, '#6b7280', 'right');
   fitDraw(x, cf, 60, by + 40, colW, bh - 40);
   if(two){
     const bx = 60 + colW + 40;
-    T('VERSO', bx, by + 18, 22, 800); T(vOn ? `${pl.filter(p => p.side === 'b').length} culori de tipar` : 'fără tipar', bx + colW, by + 18, 18, vOn ? 500 : 700, vOn ? '#6b7280' : '#c4231b', 'right');
+    T('VERSO', bx, by + 18, 22, 800); T(vOn ? culTxt(pl.filter(p => p.side === 'b').length) : 'fără tipar', bx + colW, by + 18, 18, vOn ? 500 : 700, vOn ? '#6b7280' : '#c4231b', 'right');
     const r = fitDraw(x, cb, bx, by + 40, colW, bh - 40);
     if(!vOn){
       x.save(); x.translate(r.x + r.w/2, r.y + r.h*0.55); x.rotate(-0.2);
@@ -719,7 +723,7 @@ function renderOferta(o){
     <div class="row"><span>Mod</span><b>${esc(o.delivery.label)}</b></div>
     <div class="row"><span>Termen estimat</span><b>${esc(CFG.lead)}</b></div></div>`;
   $('ofRight').innerHTML = `<div class="ch"><h3>De plată</h3></div><div class="cb">${priceRows(o)}
-    ${paid ? `<a class="cta" style="width:100%;justify-content:center;margin-top:12px" href="#comanda-${o.n}">Vezi comanda</a>` : expired ? `<button type="button" class="cta" style="width:100%;justify-content:center;margin-top:12px" id="ofEdit" data-pid="${esc(o.projectId)}">Deschide proiectul și cumpără din nou</button>` : `
+    ${paid ? `<a class="btn r" style="width:100%;justify-content:center;margin-top:12px" href="#comanda-${o.n}">Vezi comanda</a>` : expired ? `<button type="button" class="cta" style="width:100%;justify-content:center;margin-top:12px" id="ofEdit" data-pid="${esc(o.projectId)}">Deschide proiectul și cumpără din nou</button>` : `
     ${ok ? '' : `<label class="chk"><input type="checkbox" id="ofOk"> <span>Am verificat grafica și datele comenzii și aprob bunul de tipar.</span></label>
     <label class="chk"><input type="checkbox" id="ofTerms"> <span>Am citit <a href="https://electricsrl.ro/termeni-si-conditii" style="color:var(--red);font-weight:700">Termenii și condițiile</a>. Produsele personalizate nu se pot returna în baza dreptului de retragere.</span></label>`}
     <p class="err" id="ofErr"></p>
@@ -731,11 +735,11 @@ function renderPlataDemo(o){
   $('plSub').textContent = `Comanda ${o.id} · ${o.client.firma || o.client.nume} · Demonstrație, fără tranzacție reală.`;
   $('plBack').href = `#oferta-${o.n}`;
   $('plLeft').innerHTML = `<div class="ch"><h3>Plata cu cardul</h3><span class="badge n">Demonstrație</span></div><div class="cb">
-    <div class="note" style="margin-bottom:12px">🔒 <span>Pe site, la acest pas clientul ajunge pe pagina securizată a ${CFG.payProvider === 'btpay' ? 'Băncii Transilvania (BT iPay)' : 'Stripe'}, unde introduce datele cardului. Noi nu vedem și nu păstrăm datele cardului.</span></div>
+    <div class="note" style="margin-bottom:12px">${svgI('lock', 18)}<span>Pe site, la acest pas clientul ajunge pe pagina securizată a ${CFG.payProvider === 'btpay' ? 'Băncii Transilvania (BT iPay)' : 'Stripe'}, unde introduce datele cardului. Noi nu vedem și nu păstrăm datele cardului.</span></div>
     <p>În această demonstrație nu există o plată reală. Apasă mai jos ca să vezi ce urmează după ce banca confirmă plata.</p>
     <button type="button" class="cta" id="plDemo" data-n="${o.n}">Simulează plata reușită</button>
     <h4 style="margin:18px 0 8px">Ce se întâmplă automat după plată</h4>
-    <div class="flowg">${[['#e6f6ec','#1f8f4e','✓','Confirmare','Banca trimite confirmarea, iar comanda trece în producție.'],['#fff1dc','#b35c00','🖨','Clișee','Fișierele separate pe culori pleacă la furnizorul de clișee.'],['#ece2ff','#6f3fd1','📄','Factură','Primești factura și confirmarea pe e-mail.'],['#e0f0ff','#1d5fbf','🚚','Livrare','AWB FAN Courier sau transport pe palet, cu urmărire.']].map(([bg,c,i,t,d]) => `<div style="background:${bg}"><b style="color:${c}">${i} ${t}</b><span>${d}</span></div>`).join('')}</div></div>`;
+    <div class="flowg">${[['#e6f6ec','#1f8f4e','check','Confirmare','Banca trimite confirmarea, iar comanda trece în producție.'],['#fff1dc','#b35c00','print','Clișee','Fișierele separate pe culori pleacă la furnizorul de clișee.'],['#ece2ff','#6f3fd1','doc','Factură','Primești factura și confirmarea pe e-mail.'],['#e0f0ff','#1d5fbf','truck','Livrare','AWB FAN Courier sau transport pe palet, cu urmărire.']].map(([bg,c,i,t,d]) => `<div style="background:${bg}"><b style="color:${c};display:flex;align-items:center;gap:6px">${svgI(i, 16)}${t}</b><span>${d}</span></div>`).join('')}</div></div>`;
   $('plRight').innerHTML = `<div class="ch"><h3>Rezumatul comenzii</h3></div><div class="cb"><div class="ptop"><div class="thumb" style="background:${(CFG.products[o.spec.prod]||{}).bg}"><img src="${o.thumb}" alt=""></div><div><h3>${esc(o.name)}</h3><p>${esc((CFG.products[o.spec.prod]||{}).n)}</p><p>${esc(o.spec.label)} · ${o.spec.thick} µm</p><p class="small">Proiect ${esc(o.id)}</p></div></div>${priceRows(o)}</div>`;
 }
 
@@ -757,7 +761,7 @@ function renderComanda(o){
   $('coBody').innerHTML = `<div class="card banner" style="margin-bottom:14px"><span class="okc"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span><div style="flex:1"><h2>${head}</h2><p class="muted" style="margin:4px 0 0;font-size:14px">${sub}</p></div>${pm !== 'card' ? `<button type="button" class="btn r" id="pfDl" data-n="${o.n}">${svgI('doc',18)}Factura proformă PF-${o.n}</button>` : ''}<a class="btn" href="#proiecte">Proiectele mele</a></div>
   <div class="grid2"><div class="card"><div class="ch"><h3>Starea comenzii</h3></div><div class="cb"><ol class="tl">${steps.map(([k,t,d], i) => { const di = order.indexOf(k); const cls = waitOp ? (i === 0 ? 'now' : '') : term && i === 0 ? (termPaid ? 'done' : 'now') : di < idx || (di === idx && (k === 'platita' || k === 'livrata')) ? 'done' : di === idx ? 'now' : ''; return `<li class="${cls}"><span class="ic">${cls === 'done' ? '✓' : i+1}</span><div><h4>${t}</h4><p>${esc(d)}</p></div>${cls === 'now' ? '<span class="badge b">În lucru</span>' : ''}</li>`; }).join('')}</ol></div></div>
   <div class="card"><div class="ch"><h3>Rezumatul comenzii</h3></div><div class="cb"><div class="ptop" style="border:0"><div class="thumb" style="width:100%;height:220px"><img src="${o.thumb}" alt=""></div></div>
-    <div class="row"><span>${esc(o.name)}</span><b>${ni(o.spec.qty)} ${(CFG.products[o.spec.prod]||{}).unit === 'kg' ? 'kg' : 'bucăți'}</b></div><div class="row"><span>Dimensiune și grosime</span><b>${esc(o.spec.label)}, ${o.spec.thick} µm</b></div><div class="row"><span>Livrare</span><b>${esc(o.delivery.method === 'ridicare' ? 'Ridicare din fabrică' : `${o.client.oras}, ${o.client.jud}`)}</b></div>${o.awb ? `<div class="row"><span>AWB FAN Courier</span><b><a href="https://www.fancourier.ro/awb-tracking/?tracking=${encodeURIComponent(o.awb)}" style="color:var(--cy)">${esc(o.awb)}</a></b></div>` : ''}
+    <div class="row"><span>Proiect</span><b>${esc(o.name)}</b></div><div class="row"><span>Dimensiune și grosime</span><b>${esc(o.spec.label)}, ${o.spec.thick} µm</b></div><div class="row"><span>Livrare</span><b>${esc(o.delivery.method === 'ridicare' ? 'Ridicare din fabrică' : `${o.client.oras}, ${o.client.jud}`)}</b></div>${o.awb ? `<div class="row"><span>AWB FAN Courier</span><b><a href="https://www.fancourier.ro/awb-tracking/?tracking=${encodeURIComponent(o.awb)}" style="color:var(--cy)">${esc(o.awb)}</a></b></div>` : ''}
     ${priceRows(o)}</div></div></div>`;
 }
 /* ===================== PROIECTELE MELE ===================== */
@@ -771,7 +775,7 @@ async function renderProiecte(){
   vis.sort((a,b) => PSORT === 'nume' ? a.name.localeCompare(b.name) : b.updated - a.updated);
   const when = t => { const d = new Date(t), n = new Date(); const hm = d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}); if(d.toDateString() === n.toDateString()) return 'Azi, ' + hm; const y = new Date(n - 864e5); if(d.toDateString() === y.toDateString()) return 'Ieri, ' + hm; return d.toLocaleDateString('ro-RO',{day:'numeric',month:'short'}) + ', ' + hm; };
   const st = p => { const s = p.order ? STAT[p.order.status] : STAT.lucru; return `<span class="badge ${s[1]}">${s[0]}</span>`; };
-  const act = p => p.order ? (['oferta','expirata'].includes(p.order.status) ? `<a class="cta" href="#oferta-${p.order.n}" style="justify-content:center">${p.order.status === 'expirata' ? 'Cumpără din nou' : 'Plătește'}</a>` : `<a class="cta" href="#comanda-${p.order.n}" style="justify-content:center">Vezi comanda</a>`) : `<button type="button" class="cta" data-open="${esc(p.id)}" style="justify-content:center">Editează</button>`;
+  const act = p => p.order ? (['oferta','expirata'].includes(p.order.status) ? `<a class="cta" href="#oferta-${p.order.n}" style="justify-content:center">${p.order.status === 'expirata' ? 'Cumpără din nou' : 'Plătește'}</a>` : `<a class="btn r" href="#comanda-${p.order.n}" style="justify-content:center">Vezi comanda</a>`) : `<button type="button" class="btn r" data-open="${esc(p.id)}" style="justify-content:center">Editează</button>`;
   $('prBody').innerHTML = `<div class="fbar">${[['toate','Toate'],['lucru','În lucru'],['oferte','De plătit'],['comenzi','Comenzi']].map(([k,n]) => `<button type="button" class="f" data-pf="${k}" aria-pressed="${PF===k}">${n} <i>${cnt[k]}</i></button>`).join('')}<span class="sp"></span><input class="in" id="pq" placeholder="Caută în proiectele tale" value="${esc(PQ)}" style="max-width:300px;border-radius:999px"><select class="sel" id="psort" style="max-width:190px;border-radius:999px"><option value="recent" ${PSORT==='recent'?'selected':''}>Cele mai recente</option><option value="nume" ${PSORT==='nume'?'selected':''}>După nume</option></select></div>
   ${vis.length ? `<div class="jgrid">${vis.map(p => { const P = CFG.products[p.prod] || {}; return `<div class="jc"><div class="art"><img class="b" src="${p.thumb || ''}" alt=""><button type="button" class="menu" data-pmenu="${esc(p.id)}" aria-label="Mai multe">⋯</button></div><div class="bd"><div class="t"><h3>${esc(p.name)}</h3><span class="code">${esc(p.id)}</span></div><div class="m"><span>${esc(p.label || '')} · ${ni(p.qty)} ${P.unit === 'kg' ? 'kg' : 'buc.'}</span></div><div class="m">${st(p)}<span>${when(p.updated)}</span></div><div class="acts"><button type="button" class="obtn" data-dup="${esc(p.id)}" style="justify-content:center">Duplică</button>${act(p)}</div></div></div>`; }).join('')}</div>` : `<div class="card cb">Nu ai încă proiecte aici. <a class="lnk" href="#alege">Creează unul</a>.</div>`}
   <div class="card act"><div class="ch"><h3>Activitate recentă</h3></div><div class="cb">${list.slice().sort((a,b) => b.updated - a.updated).slice(0,3).map(p => `<div class="it"><span class="i" style="background:${(CFG.products[p.prod]||{}).bg}">${svgI(p.order ? 'bag' : 'doc', 18)}</span><div><b>${esc(p.name)}</b><div class="muted">${p.order ? STAT[p.order.status][0] : 'Design salvat'}</div></div></div>`).join('') || '<span class="muted">Nimic încă.</span>'}</div></div>
