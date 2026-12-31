@@ -27,5 +27,6 @@ geo=open(R+'/assets/r/geo.json').read()
 data={'demo':'', 'artifact':'', 'site':'data-api="api/index.php?r="', 'embed':'data-api="api/index.php?r=" data-chrome="0" data-embed="1"'}[mode]
 out=sh.replace('__FONTS__',open(R+'/src/fonts.css').read()).replace('__STYLE__',open(R+'/src/style.css').read()).replace('__DATA__',data).replace('__ICONS__',icons).replace('__IMG__',json.dumps(img).replace('</','<\\/')).replace('__GEO__',geo).replace('__APP__',app)
 dst = R+'/out/index.html' if mode=='demo' else R+f'/out/{mode}.html'
+os.makedirs(R+'/out', exist_ok=True)              # out/ nu e în depozit: o clonă curată îl creează la prima construire
 open(dst,'w').write(out)
 print(dst, len(out),'bytes')
