@@ -20,21 +20,50 @@ for(const k of ['f','b']){
   LAY[k] = {under:$('under' + k.toUpperCase())};
   for(const n of ['tex','hil','over','snap']){ const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('class', 'lay ' + n); el.setAttribute('aria-hidden', 'true'); C[k].wrapperEl.insertBefore(el, C[k].upperCanvasEl); LAY[k][n] = el; }
 }
-/* ambalajul are două fețe; lucrezi pe câte una (comutator Față / Verso), cealaltă apare ca miniatură în colț.
-   twoSides() = verso-ul se și tipărește (e bifat). */
+/* ambalajul are două fețe. Fără tipar pe verso: lucrezi pe câte una (Față / Verso), cealaltă apare ca miniatură în colț.
+   Cu tipar pe verso: implicit le vezi una lângă alta (Ambele) și lucrezi pe cea pe care o atingi; oricare se poate ascunde
+   sau mări (doar ea, pe toată scena). twoSides() = verso-ul se și tipărește (e bifat). */
 const showTwo = () => CFG.products[S.prod].kind !== 'folie';
 const twoSides = () => !!S.verso && showTwo();
-const shownSides = () => !showTwo() ? ['f'] : [S.side];
+let VWM = 'both';                                   // 'both' = una lângă alta, 'one' = doar fața aleasă
+const BOTH = () => twoSides() && VWM === 'both';
+const shownSides = () => !showTwo() ? ['f'] : BOTH() ? ['f','b'] : [S.side];
 function paneRect(){ const p = shownSides()[0] === 'b' ? $('paneB') : $('paneF'); return p.getBoundingClientRect(); }
+/* panoul de sub un punct de pe ecran (la zoom cu două degete pe verso, când se văd ambele) */
+function paneAt(x){ if(BOTH()){ const rb = $('paneB').getBoundingClientRect(); if(x >= rb.left) return rb; } return paneRect(); }
 function layoutPanes(){
-  const two = showTwo(), on = twoSides();
+  const two = showTwo(), on = twoSides(), both = BOTH();
   stage.classList.toggle('two', two); $('paneB').hidden = !two; $('paneB').classList.toggle('off', !on);
-  stage.classList.toggle('narrow', two); stage.classList.toggle('small', stage.clientWidth < 640);
+  stage.classList.toggle('narrow', two && !both); stage.classList.toggle('both', both); stage.classList.toggle('small', stage.clientWidth < 640);
   if(!two && S.side === 'b') setSide('f');
   stage.dataset.side = S.side; if(two && !on) stage.dataset.voff = '1'; else delete stage.dataset.voff;
   $('versoChk').checked = on; $('vchk').classList.toggle('on', on);
   const fo = CFG.products[S.prod].kind === 'folie'; $('versoChk').disabled = fo; $('vchk').setAttribute('aria-disabled', fo);
+  $('sideA').hidden = !on; sideState();
   sizeCanvases(); fitView();
+}
+/* starea butoanelor Față / Verso / Ambele și a etichetelor de pe fiecare față */
+function sideState(){
+  const both = BOTH();
+  $('sideA').setAttribute('aria-pressed', both);
+  $('sideF').setAttribute('aria-pressed', !both && S.side === 'f'); $('sideB').setAttribute('aria-pressed', !both && S.side === 'b');
+  for(const k of ['f','b']){
+    const n = $('ptag' + k.toUpperCase()).querySelector('.ptn'); n.setAttribute('aria-pressed', S.side === k);
+    C[k].defaultCursor = both && S.side !== k ? 'pointer' : 'default';
+  }
+  const h = $('hint');
+  if(h && both) h.textContent = S.side === 'f' ? 'Vezi ambele fețe. Lucrezi pe față; apasă pe verso ca să lucrezi pe el.' : 'Vezi ambele fețe. Lucrezi pe verso; apasă pe față ca să lucrezi pe ea.';
+  else if(h && /^Vezi ambele/.test(h.textContent)) h.textContent = 'Trage elementele pe ambalaj sau schimbă-le mărimea din colțuri.';
+}
+/* Față / Verso = doar fața aleasă, pe toată scena; Ambele = una lângă alta (doar când se tipărește și verso-ul) */
+function setView(m){
+  if(m === 'both'){ if(!twoSides()) return; VWM = 'both'; }
+  else { VWM = 'one'; if(S.side !== m) setSide(m); }
+  layoutPanes(); renderLegend(); refreshMini(); flashPane(m === 'both' ? S.side : m);
+}
+function flashPane(k){
+  const p = $(k === 'b' ? 'paneB' : 'paneF'); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
+  clearTimeout(p._fl); p._fl = setTimeout(() => p.classList.remove('flash'), 1600);
 }
 
 function sizeCanvases(){
@@ -46,8 +75,20 @@ function fitView(zf){
   const r = paneRect(), g = geo();
   if(r.width < 40 || r.height < 40){ drawBag(); return; }
   const sm = r.width < 300, up = 0;
-  const px = sm ? 14 : (g.kind === 'plic' ? 54 : 46), pt = sm ? 70 : 52, pb = sm ? 14 : 24;
-  const fit = Math.min((r.width - 2*px) / g.W, (r.height - pt - pb) / (g.H + up)), z = fit * clamp(+zf || 1, 0.5, 8);
+  const px = sm ? 14 : (g.kind === 'plic' ? 54 : 46);
+  let pt = sm ? 70 : 52, pb = sm ? 14 : 24;
+  // cu ambele fețe: deasupra fiecărei fețe stă eticheta ei (Față / Verso), sub butoanele din colț și peste cote
+  if(tagsOn()){ const sb = $('sideSeg').parentElement.getBoundingClientRect().bottom - stage.getBoundingClientRect().top; pt = Math.max(pt, sb + 8 + tagH() + (stage.classList.contains('nodim') ? 10 : 42)); }
+  const fitOf = () => Math.min((r.width - 2*px) / g.W, (r.height - pt - pb) / (g.H + up));
+  let fit = fitOf();
+  // butoanele de zoom (dreapta jos) nu acoperă ambalajul: dacă l-ar acoperi, ambalajul urcă și se micșorează puțin
+  const zc = $('zctl').querySelector('.zrow').getBoundingClientRect();
+  if(zc.width){
+    const pr = (BOTH() || shownSides()[0] === 'b' ? $('paneB') : $('paneF')).getBoundingClientRect(), zl = zc.left - pr.left, zt = zc.top - pr.top;
+    const ox = (r.width - g.W*fit)/2, oy = pt + (r.height - pt - pb)/2 - g.H*fit/2;
+    if(ox + g.W*fit > zl - 4 && oy + g.H*fit > zt - 6){ pb = Math.max(pb, r.height - zt + 8); fit = fitOf(); }
+  }
+  const z = fit * clamp(+zf || 1, 0.5, 8);
   VIEW = {sm, z, fit, ox:(r.width - g.W*z)/2, oy:pt + (r.height - pt - pb)/2 - (g.H + up)*z/2 + up*z};
   applyView();
 }
@@ -65,6 +106,17 @@ function applyView(){
   drawBag();
   $('zoomv').textContent = Math.round(VIEW.z / VIEW.fit * 100) + '%';
   stage.classList.toggle('zoomed', VIEW.z > VIEW.fit*1.02);
+  placeTags();
+}
+/* eticheta fiecărei fețe stă centrată deasupra ambalajului, peste cote (când se văd ambele) */
+let TAGH = 0;
+const tagH = () => { const h = $('ptagF').offsetHeight; if(h) TAGH = h; return TAGH || 32; };
+/* etichetele apar când se văd ambele fețe; pe telefon, cât e deschisă foaia cu unelte, scena e mică și le ascundem */
+const tagsOn = () => BOTH() && $('edgrid').dataset.sheet !== 'on';
+function placeTags(){
+  if(!BOTH()) return;
+  const g = geo(), x = VIEW.ox + g.W*VIEW.z/2, y = VIEW.oy - (stage.classList.contains('nodim') ? 8 : 40) - tagH();
+  for(const k of ['F','B']){ const t = $('ptag' + k); t.style.left = f2(x) + 'px'; t.style.top = f2(Math.max(4, y)) + 'px'; }
 }
 function zoomAt(f, px, py){
   const r = paneRect();
@@ -116,7 +168,7 @@ function renderLegend(){
   const el = $('legend'); if(!el) return;
   const g = geo(), items = [], seen = new Set();
   for(const w of FILM.weldsOf(g)) if(!seen.has(w.t)){ seen.add(w.t); items.push({k:'sudura', t:w.t + (w.dir === 'v' ? ` ${w.w} mm` : '') + ', nu se tipărește'}); }
-  if(g.kind === 'plic' && S.side === 'b') items.push({k:'clapeta', t:`Clapeta închisă, ${g.flap} mm, cu banda adezivă dedesubt`});
+  if(g.kind === 'plic' && (S.side === 'b' || BOTH())) items.push({k:'clapeta', t:`Clapeta închisă pe verso, ${g.flap} mm, cu banda adezivă dedesubt`});
   if(g.kind === 'menajer' && g.snur) items.push({k:'decupaj', t:'Decupaj pentru șnur'});
   if(!g.folie) items.push({k:'margine', t:`Margine netipăribilă, ${g.safe} mm (apare când muți un element)`});
   el.innerHTML = items.map(n => `<span><svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true">${LEGI[n.k] || ''}</svg>${esc(n.t)}</span>`).join('');
@@ -264,7 +316,7 @@ let miniT = 0, miniSeq = 0;
 function refreshMini(){
   clearTimeout(miniT);
   miniT = setTimeout(async () => {
-    if(!showTwo()) return;
+    if(!showTwo() || BOTH()) return;
     const k = S.side === 'f' ? 'b' : 'f', seq = ++miniSeq;
     $('miniL').textContent = k === 'f' ? 'Față' : (twoSides() ? 'Verso' : 'Verso, fără tipar');
     try{ const u = await mockPNG(k, 150, {objs:{f:sideObjs('f'), b:twoSides() ? sideObjs('b') : []}}); if(seq === miniSeq) $('miniImg').src = u; }catch(e){}
@@ -275,8 +327,8 @@ function setSide(k){
   C[S.side].discardActiveObject(); C[S.side].renderAll();
   S.side = k;
   $('paneF').classList.toggle('on', k === 'f'); $('paneB').classList.toggle('on', k === 'b');
-  $('sideF').setAttribute('aria-pressed', k === 'f'); $('sideB').setAttribute('aria-pressed', k === 'b'); stage.dataset.side = k;
+  sideState(); stage.dataset.side = k;
   if(stage.classList.contains('narrow')){ sizeCanvases(); fitView(); }
-  refreshMini();
+  refreshMini(); renderLegend();
   C[k].renderAll(); renderSel(); changed();
 }

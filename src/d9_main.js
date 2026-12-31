@@ -346,6 +346,7 @@ $('pRight').addEventListener('click', e => {
   else if(t.id === 'oUngroup'){ const sel = o.toActiveSelection(); sel.getObjects().forEach(x => { if(!x.kind) x.kind = x.type === 'i-text' ? 'text' : 'shape'; }); }
   else if(t.id === 'oDone'){ c.discardActiveObject(); c.requestRenderAll(); return; }
   else if(t.id === 'oRepl'){ REPLACE = o; $('fileIn').click(); return; }
+  else if(t.id === 'oOther'){ copyToOther(o); return; }
   o.setCoords && o.setCoords(); c.requestRenderAll(); c.fire('object:modified', {target:o}); renderSelCtx($('ctx'), c.getActiveObject() || o);
 });
 let REPLACE = null;
@@ -383,22 +384,47 @@ async function setFont(o, f){
 $('hDup').onclick = () => { const c = cv(), o = c.getActiveObject(); if(!o || o.kind === 'legal') return; o.clone(cl => { copyProps(o, cl); cl.set({left:o.left+6, top:o.top+6}); if(cl.type === 'activeSelection'){ cl.canvas = c; cl.forEachObject(x => c.add(x)); cl.setCoords(); } else c.add(cl); c.setActiveObject(cl); c.requestRenderAll(); }, PROPS); };
 $('hDel').onclick = () => { const c = cv(); c.getActiveObjects().filter(x => x.kind !== 'legal').forEach(x => c.remove(x)); c.discardActiveObject(); c.requestRenderAll(); };
 function copyProps(a, b){ const la = leaves(a), lb = leaves(b); ['kind','meta','inks','seps','under','ink','sink','strokeOnly'].forEach(p => { if(a[p] !== undefined) b[p] = a[p]; }); la.forEach((l,i) => { if(lb[i]) ['ink','sink','strokeOnly','kind'].forEach(p => { if(l[p] !== undefined) lb[i][p] = l[p]; }); }); }
-stage.addEventListener('click', e => { const t = e.target.closest('[data-pane]'); if(t){ setSide(t.dataset.pane); renderRight(); } });
+/* eticheta de pe fiecare față: numele (lucrezi pe ea), ochiul (o ascunzi) și săgețile (doar ea, mai mare) */
+stage.addEventListener('click', e => {
+  const fo = e.target.closest('[data-pfocus]'); if(fo){ setView(fo.dataset.pfocus); renderRight(); return; }
+  const hi = e.target.closest('[data-phide]'); if(hi){ setView(hi.dataset.phide === 'f' ? 'b' : 'f'); renderRight(); return; }
+  const t = e.target.closest('[data-pane]'); if(t){ setSide(t.dataset.pane); renderRight(); }
+});
+/* pune elementul selectat și pe cealaltă față, în același loc (verso-ul se bifează singur dacă nu era) */
+function copyToOther(o){
+  const to = S.side === 'f' ? 'b' : 'f', c2 = C[to];
+  if(!o || o.kind === 'legal') return;
+  o.clone(cl => {
+    copyProps(o, cl);
+    if(cl.type === 'activeSelection'){ cl.canvas = c2; cl.forEachObject(x => { fixObj(x); c2.add(x); }); c2.setActiveObject(cl); c2.discardActiveObject(); }
+    else { fixObj(cl); c2.add(cl); }
+    c2.requestRenderAll();
+    if(to === 'b' && !S.verso) setVerso(true, true);
+    if(!BOTH()) refreshMini();
+    flashPane(to);
+    toast(to === 'b' ? 'Am pus elementul și pe verso, în același loc.' : 'Am pus elementul și pe față, în același loc.');
+  }, PROPS);
+}
 /* verso-ul se vede mereu lângă față; se tipărește (și se poate edita) doar dacă e bifat. Fără mesaje: costul apare în preț. */
 function setVerso(on, keepSide){
   if(CFG.products[S.prod].kind === 'folie'){ layoutPanes(); return; }
   S.verso = !!on; if(on) S.versoOk = false;
-  layoutPanes(); drawBag(); if(on && !keepSide){ setSide('b'); renderRight(); } changed();
+  if(on && !keepSide) VWM = 'both';                 // la bifare, fețele apar una lângă alta
+  layoutPanes(); drawBag();
+  if(on && !keepSide){ setSide('b'); renderRight(); flashPane('b'); }
+  if(!on && S.side === 'b'){ setSide('f'); renderRight(); }
+  changed();
 }
 $('versoChk').addEventListener('change', e => setVerso(e.target.checked));
-$('sideF').onclick = () => { setSide('f'); renderRight(); };
-$('sideB').onclick = () => { setSide('b'); renderRight(); };
+$('sideF').onclick = () => { setView('f'); renderRight(); };
+$('sideB').onclick = () => { setView('b'); renderRight(); };
+$('sideA').onclick = () => { setView('both'); renderRight(); };
 $('mini').onclick = () => { setSide(S.side === 'f' ? 'b' : 'f'); renderRight(); };
 $('zpad').addEventListener('click', e => { const b = e.target.closest('[data-pan]'); if(!b) return; const d = b.dataset.pan;
   if(d === 'c'){ fitView(VIEW.z / VIEW.fit); return; } panBy(d === 'l' ? 1 : d === 'r' ? -1 : 0, d === 'u' ? 1 : d === 'd' ? -1 : 0); });
 /* zoom cu două degete pe telefon (în jurul punctului dintre degete) */
 { let pin = null; const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  stage.addEventListener('touchstart', e => { if(e.touches.length === 2){ const r = paneRect(); pin = {d:dist(e.touches), x:(e.touches[0].clientX + e.touches[1].clientX)/2 - r.left, y:(e.touches[0].clientY + e.touches[1].clientY)/2 - r.top}; cv().discardActiveObject(); cv().requestRenderAll(); e.stopPropagation(); e.preventDefault(); } }, {capture:true, passive:false});
+  stage.addEventListener('touchstart', e => { if(e.touches.length === 2){ const r = paneAt((e.touches[0].clientX + e.touches[1].clientX)/2); pin = {d:dist(e.touches), x:(e.touches[0].clientX + e.touches[1].clientX)/2 - r.left, y:(e.touches[0].clientY + e.touches[1].clientY)/2 - r.top}; cv().discardActiveObject(); cv().requestRenderAll(); e.stopPropagation(); e.preventDefault(); } }, {capture:true, passive:false});
   stage.addEventListener('touchmove', e => { if(pin && e.touches.length === 2){ const d = dist(e.touches); zoomAt(d / pin.d, pin.x, pin.y); pin.d = d; e.stopPropagation(); e.preventDefault(); } }, {capture:true, passive:false});
   stage.addEventListener('touchend', e => { if(pin && e.touches.length < 2){ pin = null; e.stopPropagation(); } }, {capture:true}); }
 /* spre comandă: verificările roșii trebuie rezolvate; verso-ul uitat îl prinde bunul de tipar (îl arată gol, marcat NETIPĂRIT) */
@@ -476,6 +502,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, setProduct, geo, shape, place, mkText};
+window.ELD = {renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

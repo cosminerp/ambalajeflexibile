@@ -165,7 +165,13 @@ textarea.in{min-height:64px;resize:vertical}
 .stage .cvw{position:absolute;inset:0}
 .stage svg.tex{mix-blend-mode:multiply}
 .stage svg.hil{mix-blend-mode:screen}
-.stage .ptag{position:absolute;left:10px;top:10px;border:0;background:var(--paper);border-radius:6px;padding:4px 9px;font-size:12px;font-weight:700;box-shadow:var(--float);display:none}
+/* eticheta fiecărei fețe, când se văd ambele: numele, ascunde, doar ea (mai mare); se mută odată cu ambalajul */
+.stage .ptag{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:1px;background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:2px;box-shadow:var(--float);white-space:nowrap}
+.ptag .ptn{border:0;background:none;border-radius:6px;padding:0 11px;min-height:28px;font-size:13px;font-weight:700;color:var(--ink2)}
+.ptag .ptn[aria-pressed=true]{background:var(--ink);color:#fff}
+.ptag .pti{border:0;background:none;border-radius:6px;width:28px;height:28px;display:grid;place-items:center;color:var(--ink2)}
+.ptag .ptn:not([aria-pressed=true]):hover,.ptag .pti:hover{background:var(--desk);color:var(--ink)}
+.ptag button:focus-visible{outline:2px solid var(--cy);outline-offset:1px}
 .stage .voffm{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.94);border:1px solid var(--rule);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600;color:var(--ink2);display:none;pointer-events:none;text-align:center;max-width:80%}
 .stage[data-voff="1"] .voffm{display:block}
 .stop{position:absolute;left:12px;top:12px;display:flex;gap:8px;align-items:center;z-index:5;flex-wrap:wrap}
@@ -463,6 +469,9 @@ textarea.in{min-height:64px;resize:vertical}
 /* ---------- încărcarea logo-ului (dialog) ---------- */
 .uprow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 @media (max-width:760px){.uprow{grid-template-columns:1fr}}
+/* iPhone mărește pagina când un câmp are text sub 16 px: pe telefon câmpurile au 16 px, inclusiv câmpul ascuns folosit la scrierea direct pe ambalaj */
+@media (max-width:760px){.in,.sel,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]){font-size:16px}}
+textarea[data-fabric-hiddentextarea]{font-size:16px!important}
 
 /* ---------- dialog, toast, subsol ---------- */
 dialog{border:0;border-radius:12px;padding:0;width:min(1040px,96vw);max-height:92vh;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(10,12,16,.35)}
@@ -560,6 +569,17 @@ dialog::backdrop{background:rgba(16,18,22,.55)}
 .stage .guide{opacity:0;transition:opacity .15s}
 .stage.editing .guide{opacity:1}
 .stage.two.narrow .pane:not(.on){display:none}
+/* ambele fețe una lângă alta: fața pe care lucrezi e încadrată, cealaltă se activează la o atingere */
+.stage.both .pane{right:auto;width:50%}
+.stage.both #paneB{left:50%;box-shadow:inset 1px 0 0 rgba(20,24,32,.07)}
+.stage.both .pane::before{content:"";position:absolute;inset:6px;border:1.5px solid transparent;border-radius:12px;pointer-events:none;transition:border-color .15s,background-color .15s}
+.stage.both .pane.on::before{border-color:rgba(11,110,153,.5);background:rgba(255,255,255,.22)}
+.stage.both .pane:not(.on):hover::before{border-color:rgba(11,110,153,.25)}
+.stage.both .ptag{display:inline-flex}
+.stage.both.zoomed .ptag,.stage.both .mini{display:none}
+@media (max-width:760px){.ptag .ptn{min-height:32px;padding:0 9px}.ptag .pti{width:32px;height:32px}
+  .edgrid[data-sheet=on] .stage.both .ptag,.edgrid[data-sheet=on] .zctl{display:none}}
+@media (prefers-reduced-motion:reduce){.stage.both .pane::before{transition:none}}
 .stage:not(.two) .sseg,.stage:not(.two) .vtag,.stage:not(.two) .mini{display:none}
 .pane.off .cvw{pointer-events:none}
 .pane.off .cvw canvas{opacity:.35}
