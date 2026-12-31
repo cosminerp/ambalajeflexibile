@@ -51,6 +51,7 @@ separate ale pachetului, cu baze de date noi și e-mail simulat; nu trimit nimic
 | `t20` | verso: acordul cu diferența de preț, „Renunț” fără efect, ascunderea fără pierderea elementelor |
 | `t21` | intrarea din campanie (produs, tiraj, mărime) și cererea de ofertă sub minim |
 | `t22` | bunul de tipar în PDF comparat cu editorul și cu clișeele, pe fiecare familie, pe față și pe ambele fețe |
+| `t23` | formularul de comandă: textul rămâne, cursorul la primul câmp greșit, mesaj la fiecare câmp marcat |
 | `diagnostic.py` | suita de reproducere a defectelor din auditul de interfață |
 | `matrix.py`, `axe.py` | capturi și măsurători la 13 dimensiuni de ecran; verificarea automată de accesibilitate (WCAG 2.2 A/AA) |
 
