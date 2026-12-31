@@ -1,0 +1,191 @@
+ELECTRIC · DESIGNER DE AMBALAJE · v2.0
+=======================================
+
+Ce este
+-------
+Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu, sacoșe banană, saci, saci menajeri și folie:
+încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
+iar comanda de clișee și livrarea pornesc singure.
+
+Ce e nou în v2.0
+----------------
+Interfața
+- Totul refăcut: o singură grafică (tipografie Archivo, roșul Electric doar pentru „Verifică și comandă” și plată,
+  albastrul de tipar pentru ce e selectat). Pași clari sus: 1 Configurezi și pui grafica, 2 Verifici și semnezi, 3 Plătești.
+- Pagina de start: fiecare produs randat realist, cu un model de logo, dimensiunile, cantitatea minimă și prețul „de la”.
+- Jos, mereu vizibil: rezumatul produsului, starea verificărilor, totalul cu TVA și butonul „Verifică și comandă”.
+- Telefonul are fluxul lui: sus ambalajul, dedesubt două file mari, „Produs și preț” și „Design”. Uneltele (Logo, Text,
+  Șabloane, Grafică, Culori) se deschid într-o foaie de jos, cu ambalajul vizibil deasupra; „Gata” o închide.
+  Când atingi un element, foaia se deschide cu proprietățile lui. Colțurile de selecție sunt mari, pentru deget.
+  Tableta are scena în stânga și un singur panou în dreapta, cu aceleași două file.
+- Încărcarea logo-ului e explicată pe loc: ce fișier e cel mai bun (vector: PDF, SVG, AI; imagine: minim 300 dpi la
+  mărimea de pe ambalaj), câte culori, grosimea minimă a liniilor și literelor, fundalul, codul QR. Se pot încărca și PDF
+  (prima pagină) și AI salvat cu compatibilitate PDF. După încărcare și la fiecare element, pagina arată rezoluția reală
+  la mărimea de pe ambalaj (dpi) și până la ce mărime iese clar.
+- Randări noi, calculate: relieful foliei (pernă, cute lungi, boțituri, încrețirea de lângă suduri și decupaje, pliurile
+  maieului, clapeta închisă a plicului, șnurul din tivul sacului menajer) și lumină de studio cu reflexii pe cute.
+  Imprimarea urmează relieful. Aceeași randare apare și în editor, pe pagina de start, la șabloane și în bunul de tipar.
+- Pe ambalaj nu mai sunt linii punctate: sudurile se văd ca benzi presate, cu striații, explicate în legendă; marginea
+  netipăribilă apare doar cât timp muți un element.
+- Repararea: logo-ul nu se mai micșorează când treci de la un produs la altul și înapoi. Fiecare element își ține minte
+  mărimea aleasă; pe un produs mai mic se micșorează doar cât să încapă, pe unul mai mare își recapătă mărimea.
+
+Vânzarea (administrare)
+- Produse: dimensiuni rând cu rând (lățime, lungime, pliu sau volum), gramajul automat afișat lângă gramajul vostru
+  cântărit (la 50 µm; pentru alte grosimi și materiale se calculează proporțional cu grosimea și densitatea), grosimi,
+  materiale (bife), cantități, minim, pas, culori pe față, vizibil pe site.
+- Prețuri și formule: formula explicată în cuvinte, toți parametrii grupați, simulator cu tot calculul la vedere
+  (material, confecție, tipar, clișee, reglaj, adaosuri) și prețurile pe cantități, inclusiv pentru un distribuitor ales.
+- Coduri de reducere și de recomandare: procent sau sumă fixă, valabilitate, folosiri maxime, comandă minimă, produse,
+  o folosire pe e-mail, dacă se cumulează cu prețul de distribuitor, cine a recomandat și comisionul lui. Lista arată câte
+  folosiri, vânzările, reducerile date și comisionul de plătit. Clientul scrie codul în panoul de preț sau la comandă.
+- Distribuitori: cont cu e-mail și parolă (o generezi din admin și o vezi o singură dată), reducere față de prețul public
+  sau adaos propriu, metodele de plată permise (card, OP în avans cu proformă, OP la termen cu N zile) și plafon de credit
+  pentru plata la termen. Distribuitorul intră din „Cont distribuitor” și vede prețurile lui peste tot.
+- Plata: în Setări alegi ce metode au clienții obișnuiți (card și/sau OP). La OP, comanda se înregistrează, clientul
+  primește proforma pe e-mail și o descarcă în PDF din pagina comenzii; în admin o deschizi și o tipărești. La termen,
+  comanda intră direct în lucru și apare la „De încasat la termen” până marchezi plata.
+- Setări noi: datele firmei pentru proformă (denumire, CUI, Reg. Com., adresă, bancă, IBAN, valabilitate).
+- Prețurile se calculează doar pe server: pagina nu mai primește costurile și adaosurile, doar prețurile finale.
+  Transportul afișat la comandă vine tot de la server (FAN Courier sau formula), deci e exact cel din comandă.
+
+De verificat după instalare
+- Setări → Firma, pe factura proformă: completează IBAN-ul și banca.
+- Setări → Metodele de plată: bifează ce vrei pentru clienții obișnuiți.
+- Distribuitori: creează conturile și trimite fiecăruia e-mailul, parola și adresa designerului.
+
+Ce era în v1.5
+--------------
+
+
+- Aspect profesional, unitar: culori neutre, roșul doar pentru cumpărare și selecții, butoane și raze la fel peste tot,
+  carduri de produs pe fundal de studio, fără desene colorate. Pe pagina de start apare și un card pentru alte ambalaje.
+- Editarea se face pe câte o față: comutator „Față / Verso” sus, lângă el bifa „Tipar pe verso”. Cealaltă față apare
+  ca miniatură în colțul din stânga jos; un clic pe ea te mută acolo. Verso-ul se tipărește doar dacă e bifat (sau dacă
+  pui ceva pe el); costul intră în preț, iar jos, la preț, scrie cu cât ar fi mai ieftin fără verso.
+- Zoom vizibil în colțul din dreapta jos: −, procent, +, încadrează. Când e mărit apar săgețile (sus, jos, stânga, dreapta)
+  și butonul de centrare. Pe telefon merge și zoom cu două degete. Ambalajul pornește mereu centrat.
+- BUN DE TIPAR (PDF): la finalizarea comenzii, pasul 4 arată bunul de tipar pe o pagină A4: fața și verso-ul de fiecare
+  dată (verso-ul netipărit apare gol, marcat „VERSO NETIPĂRIT”), specificațiile, culorile de tipar. Clientul îl semnează
+  online (cu degetul sau mouse-ul) și îl poate descărca. Fără semnătură nu se poate plăti. PDF-ul semnat se salvează la
+  comandă (bun-de-tipar-semnat.pdf) și apare în admin, la comandă, în rândul „Bun de tipar”.
+- Desenul e curat: pe ambalaj nu mai scrie nimic. Liniile (pliul clapetei, marginea clapetei închise, suduri, zona de tipar)
+  sunt explicate într-o legendă sub desen; clapeta are cotă proprie în dreapta.
+- Pe telefon: sus ambalajul, dedesubt setările produsului, deschise direct (nu mai apeși pe „Produs”).
+  Logo, Text, Grafică și Culori deschid modul de editare: ambalajul fix sus, unealta jos, „Gata” te întoarce.
+  Prețul și butonul „Cumpără” stau fixate jos.
+- Materialul se alege dintr-o listă cu prețul fiecărei variante: virgin, reciclat (cu % reciclat) sau compostabil.
+- Tabel de prețuri pe toate cantitățile, în panoul din stânga, plus „Toate prețurile”: toate materialele × toate cantitățile.
+  Un clic pe un preț alege materialul și cantitatea.
+- Plicul de curierat coextrudat (extruder AB, 2 straturi) se face doar în două feluri: plicul alb are interiorul negru,
+  plicurile colorate au interiorul alb. Clientul alege doar culoarea plicului; interiorul îl stabilește aplicația,
+  iar serverul îl impune la fel, orice ar trimite pagina. Randarea arată cum se vede un strat prin celălalt:
+  albul peste negru iese alb-gri, interiorul alb al unui plic roșu iese alb-rozaliu.
+  Proiectele vechi „alb, interior negru” se deschid la fel ca înainte.
+- Prețul la plicul coextrudat: exteriorul colorat adaugă jumătate din adaosul de culoare (un strat din două); interiorul negru sau alb nu adaugă nimic.
+- Numele proiectului se schimbă singur odată cu produsul, până când clientul îl redenumește.
+- Texte: „Grilă” în loc de „Ghidaje”, unități scrise cu spațiu (30 mm, 60 kg), telefonul peste tot în același format,
+  verso în loc de spate, mesaje de eroare care spun și ce ai de făcut.
+
+Ce e nou în v1.4
+
+- Plicul arată ca un plic: clapeta de 50 mm e deschisă deasupra corpului. Pe față se vede exteriorul clapetei, pe verso
+  interiorul ei (negru la folia alb-negru) cu banda adezivă. Linia punctată arată pliul clapetei; pe verso, a doua
+  linie punctată arată până unde ajunge clapeta când e închisă.
+- Sudurile se văd pe produs: sudurile laterale la plic, sudura de fund la sacul menajer, la sacul simplu și la maieu,
+  sudura tivului la sacul cu șnur. În modul „Dimensiuni” fiecare are eticheta ei.
+- Zona de tipar (linia punctată roșie) urmează conturul real al ambalajului: la maieu ocolește decupajul dintre mânere,
+  la banană gaura mânerului. Dacă clientul pune ceva acolo, editorul îl avertizează că partea aceea nu se tipărește.
+
+Ce e nou în v1.3
+
+- Randările sunt cele de pe bagstodoor.ro: conturul real al sacoșelor (tăiat curat), cutele din randarea albă și
+  reflexiile din randarea neagră a aceleiași scene, doar puțin netezite. Toate ambalajele pornesc albe.
+- Culorile foliei sunt cele de pe bagstodoor.ro: alb, galben, roșu, albastru, verde, mov, negru, transparent
+  (plicul și alb cu interior negru). Clientul poate alege și „Altă culoare” din paleta completă; nuanța se confirmă
+  la bunul de tipar. Costul fix pentru o culoare la cerere se setează în Prețuri.
+- Sacul menajer: clientul alege „Simplu” sau „Cu șnur”. Varianta cu șnur are tivul, decupajul din mijloc și șnurul.
+  Numele variantelor și costul în plus (lei / 1.000 buc) se editează în Prețuri → „Sac menajer: variante”.
+- La sacul menajer grosimea se alege din grosimile standard (10, 12, 15, 18, 20, 22, 25, 27, 30, 35, 40 µm), nu din
+  5 în 5. Lista se editează în Prețuri, în coloana „Grosime µm”.
+- Folia imprimată la rolă e scoasă de pe site. Se poate reactiva din Prețuri, bifa „activ pe site”.
+
+Ce e nou în v1.2
+
+- Achiziție directă: clientul vede prețul tot timpul (sus, lângă „Cumpără”), apasă Cumpără, completează datele
+  de facturare și livrare, aprobă bunul de tipar și plătește. Nu mai există pasul „cerere de ofertă”: prețul e
+  calculat automat după produs, mărime, material, grosime, culori, verso și cantitate. „Necesar de ofertă” a devenit
+  „Coșul meu” (proiectele în lucru și comenzile neplătite).
+- Verso: bifă „Verso” în bara editorului. Față și Verso apar unul lângă altul (pe telefon se comută din colț).
+  Costul verso-ului apare în preț doar când pui ceva pe el.
+- „Ghidaje” a devenit „Dimensiuni” (cotele). Butonul nou „Ghidaje” pune o grilă de 10 mm cu linii groase la 50 mm și
+  mijlocul marcat. Elementele se opresc puțin pe mijloc, pe margini și în dreptul altor elemente, cu o linie roz.
+- Randări netede: contur curat, ca la ștanță, cute moi, pliuri, suduri și luciu discret.
+- Chenarul și banda legală au textul centrat, cu simbolul materialului și omulețul cu coșul de o parte și de alta.
+
+Ce e nou în v1.1
+
+- Randări realiste făcute din pozele de pe bagstodoor.ro (fără tipar), redimensionate automat la fiecare
+  dimensiune aleasă, cu cotele scrise pe ele. Tiparul se poate pune pe toată suprafața (inclusiv pe mânere).
+- Plicul arată clapeta de 50 mm și banda adezivă; banda intră în preț (Prețuri → Bandă adezivă plic, lei/m).
+- Verso: implicit se tipărește doar fața. Dacă clientul alege „Față și verso”, se adaugă costurile din
+  Prețuri → Tipar verso (valori provizorii până primim formulele voastre).
+- Grosime: clientul alege din 5 în 5 µm, implicit 50 µm, între limitele puse la fiecare produs.
+  Sacoșele cu mânere sub 50 µm se pot comanda doar pentru export (Legea 87/2018); clientul bifează asta la comandă.
+- Gramaj automat: (lățime + 2×pliu) × lungime × grosime × 2 / 1.000.000 × densitatea materialului,
+  minus 12% ștanța la maieu. Pentru calculul exact din formula voastră, puneți densitatea 1 la material.
+  În Prețuri → Gramaje puteți trece gramajul vostru la 50 µm; acela anulează calculul.
+- Chenarul Bags to Door (sigla, www.bagstodoor.ro și www.electricsrl.ro una sub alta, textul legal, simbolurile)
+  se editează în administrare → Chenar. Se redimensionează singur după lățimea ambalajului.
+
+Ce se întâmplă automat
+----------------------
+1. Clientul cere ofertă → serverul recalculează prețul (clișeele și costurile fixe sunt incluse în prețul pe bucată,
+   nu apar separat) și trimite oferta pe e-mail. Biroul primește și el un e-mail.
+2. Clientul acceptă oferta (bun de tipar + termeni) → plătește:
+   - cu cardul prin Stripe sau prin BT iPay (pagina băncii; noi nu vedem datele cardului), sau
+   - prin ordin de plată: primește e-mail cu datele bancare, iar voi marcați plata în /admin când intră banii.
+3. După plată → clientul primește confirmarea, biroul primește comanda cu fișierele de tipar, iar comanda de clișee
+   (separațiile SVG, câte una pe culoare și față, plus fișa cu dimensiuni, distorsiune și unghiuri de rastru) pleacă
+   la furnizorul de clișee. Se poate pune și pe „manual”, după verificarea graficii.
+4. Când treceți comanda în „Expediată” → pentru FAN Courier se generează AWB-ul, iar clientul primește linkul de urmărire.
+   Din comandă mai puteți lua eticheta AWB (PDF) și comanda curierul pentru ridicare.
+
+Instalare (prin FTP, fără ajutor de la IT)
+------------------------------------------
+1. Dezarhivează. Copiază folderul htdocs/designer-ambalaje în htdocs pe server.
+   Designerul apare la  https://electricsrl.ro/designer-ambalaje/
+2. Folderul designer-ambalaje/data-… (numele exact e în config.php) trebuie să poată fi scris de PHP (drepturi 775 din programul de FTP, dacă e nevoie).
+3. Intră la  https://electricsrl.ro/designer-ambalaje/admin/
+   Parola inițială e în fișierul config.php (rândul admin_password). În Setări pune o parolă nouă.
+4. În Setări completează:
+   - Adresa designerului: https://electricsrl.ro/designer-ambalaje/
+   - E-mail: serverul SMTP al adresei office@electricsrl.ro (gazdă, port 587, tls, utilizator, parolă),
+     apoi apasă „Trimite e-mail de test”.
+   - E-mailul furnizorului de clișee.
+   - Plata: implicit „ordin de plată”. Pentru card:
+       Stripe: cheia secretă (sk_live_...) + secretul webhook; adresa webhook e afișată în pagină.
+       BT iPay: utilizatorul și parola API primite de la Banca Transilvania. Lasă bifat „sandbox” până la primul test reușit.
+   - FAN Courier: utilizator, parolă, Client ID (din contul FAN SelfAWB), apoi „Testează FAN Courier”.
+5. În Prețuri: valorile de acum sunt de test. Puneți prețurile reale la materiale (lei/kg), confecție, tipar, clișee
+   (lei/cm² și minim), adaosuri, transport. Simulatorul din aceeași pagină arată prețul și costurile interne.
+   Textele legale de pe sacoșe (Legea 249/2015) se pot corecta tot de acolo.
+
+Cerințe server: PHP 8.1 sau mai nou cu pdo_sqlite (sau MySQL), curl și openssl. zip e recomandat (arhiva de clișee).
+
+În meniul electricsrl.ro
+------------------------
+Adaugă în meniu „Designer ambalaje” cu linkul /designer-ambalaje/ . Pagina are deja antetul și subsolul site-ului.
+Varianta fără antet (pentru a fi pusă într-o pagină existentă a site-ului):
+  <iframe src="/designer-ambalaje/embed.html" style="width:100%;height:calc(100vh - 120px);border:0" title="Designer de ambalaje"></iframe>
+
+Site separat
+------------
+Copiază același folder pe alt subdomeniu sau domeniu (ex. designer.electricsrl.ro). Ca ambele să folosească aceleași
+proiecte și comenzi, pune în config.php-ul copiei același data_dir (calea completă spre primul folder data).
+
+Siguranță și copii de rezervă
+-----------------------------
+- Tot ce contează e în folderul data-… din designer-ambalaje (baza de date, comenzile, fișierele de tipar, jurnalul). Fă-i copie periodic.
+- Folderul de date, config.php, baza de date și jurnalul sunt blocate pentru acces din browser.
+- La actualizări viitoare nu suprascrie config.php și folderul data-….

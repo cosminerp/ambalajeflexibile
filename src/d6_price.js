@@ -1,0 +1,221 @@
+
+/* ===================== CLIȘEE, PREȚ, VERIFICĂRI ===================== */
+const SIDE_N = {f:'Față', b:'Verso'};
+const printSides = () => S.sides === 2 ? ['f','b'] : ['f'];
+function plateList(){ return plateListFor(printSides()); }
+function plateListFor(sides){
+  const list = [];
+  for(const k of sides){
+    const map = new Map();
+    for(const o of C[k].getObjects()){
+      if(o.visible === false) continue;
+      const b = o.getBoundingRect(true, true);
+      for(const id of objInks(o)){
+        const e = map.get(id) || {x1:1e9, y1:1e9, x2:-1e9, y2:-1e9, raster:false, solid:false};
+        e.x1 = Math.min(e.x1, b.left); e.y1 = Math.min(e.y1, b.top); e.x2 = Math.max(e.x2, b.left+b.width); e.y2 = Math.max(e.y2, b.top+b.height);
+        if(o.kind === 'photo' && !(id === 'alb' && o.under)){ e.raster = true; const sp = (o.seps||[]).find(x => x.ink === id); if(sp && sp.ang != null) e.ang = sp.ang; } else e.solid = true;
+        map.set(id, e);
+      }
+    }
+    let i = 0;
+    for(const [id, e] of map){
+      const w = e.x2-e.x1, h = e.y2-e.y1, pw = w+2*CFG.plateMargin, ph = h+2*CFG.plateMargin, cm2 = pw*ph/100;
+      list.push({side:k, ink:id, w, h, pw, ph, cm2, cost:Math.max(CFG.plateMin, cm2*CFG.plateCm2), raster:e.raster, solid:e.solid, ang:e.raster ? (e.ang ?? ANG[i++ % ANG.length]) : null});
+    }
+  }
+  return list;
+}
+function calc(qty, pl, o={}){
+  const P = CFG.products[S.prod], matId = o.mat || S.mat, M = CFG.mats[matId] || CFG.mats.ldpe, F = filmFor(Object.assign({prod:S.prod}, curFilm(), {mat:matId})), V = CFG.verso || {};
+  const thick = o.thick || S.thick;
+  const grams = gramsFor(P, S.size, matId, thick, S.var);            // g pe bucată (la folie: pe un raport)
+  const kgUnit = P.unit === 'kg';
+  const pieces = kgUnit ? Math.round(qty*1000/Math.max(grams, 0.01)) : qty;
+  const kgPrice = M.kg + (F.colShare || 0)*CFG.colorFilm;          // la plicul coextrudat, fiecare strat colorat e jumătate din folie
+  const mat = grams/1000 * kgPrice * (1 + CFG.scrap/100);
+  const conv = kgUnit ? P.conv*grams/1000 : P.conv/1000;
+  const tape = P.kind === 'plic' ? (P.sizes[S.size] || P.sizes[0])[0]/1000 * (CFG.tapeM || 0) : 0;
+  const plates = pl || plateList(), nInk = plates.length, half = plates.filter(p => p.raster).length;
+  const nF = plates.filter(p => p.side !== 'b').length, nB = nInk - nF;
+  const print = (nF*CFG.printInk + nB*(V.printInk ?? CFG.printInk) + half*CFG.printInk*CFG.halftone/100)/1000 + (nB ? (V.per1000 || 0)/1000 : 0);
+  const VV = (P.vars || []).find(v => v.id === S.var), varAdd = VV ? (+VV.add || 0)/1000 : 0;   // ex. șnurul la sacul menajer, lei/1000 buc
+  const varU = mat + conv + print + tape + varAdd;
+  const newInks = new Set(plates.map(p => p.ink).filter(id => inkById(id)?.custom)).size;
+  const platesCost = plates.reduce((s,p) => s+p.cost, 0);
+  const setup = nF*CFG.setupInk + nB*(V.setupInk ?? CFG.setupInk), prep = nInk ? CFG.prepress : 0, inkCost = newInks*CFG.newInk, versoFix = nB ? (V.fix || 0) : 0, filmFix = F.custom ? (+CFG.customFilmFix || 0) : 0;
+  const fixed = prep + setup + platesCost + inkCost + versoFix + filmFix;
+  const disc = (S.btd && P.btd) ? CFG.btdPct/100 : 0;
+  let pu = (varU*(1+CFG.margin/100) + (pieces > 0 ? fixed*(1+CFG.marginFix/100)/pieces : 0)) * (1-disc);
+  if(typeof DIST !== 'undefined' && DIST && !API && DIST.disc > 0) pu *= 1 - DIST.disc/100;   // demonstrația: prețul distribuitorului de probă (pe site îl calculează serverul)
+  let unit = kgUnit ? pu*pieces/Math.max(qty,1) : pu;
+  unit = Math.round(unit*10000)/10000;
+  const net = unit*qty, vat = net*CFG.vat/100;
+  const kg = kgUnit ? qty : grams*qty/1000;
+  return {grams, kg, pieces, kgPrice, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc'};
+}
+function qtyErr(q){
+  const P = CFG.products[S.prod];
+  const u = P.unit === 'kg' ? 'kg' : 'bucăți';
+  if(!q || q < P.moq) return `Cantitatea minimă pentru ${P.n.toLowerCase()} personalizat${P.unit === 'kg' ? 'ă' : ''} este ${ni(P.moq)} ${u}.`;
+  if(q % P.step) return `Cantitatea se comandă din ${ni(P.step)} în ${ni(P.step)} ${u}. Încearcă ${ni(Math.ceil(q/P.step)*P.step)}.`;
+  return '';
+}
+function leafScale(l){ let sx = l.scaleX||1, sy = l.scaleY||1, g = l.group; while(g){ sx *= g.scaleX||1; sy *= g.scaleY||1; g = g.group; } return {sx, sy}; }
+/* elementul cade (măcar parțial) în afara conturului real: decupajul maieului, gaura bananei, decupajul șnurului */
+const CUTX = document.createElement('canvas').getContext('2d');
+function cutHit(g, b, k){
+  if(!['maieu','banana','menajer'].includes(g.kind)) return false;
+  const p = new Path2D(g.path + ' ' + g.holes.join(' '));
+  for(let i = 0; i <= 6; i++) for(let j = 0; j <= 6; j++){
+    const x = b.left + b.width*i/6, y = b.top + b.height*j/6;
+    if(x > 1 && x < g.W - 1 && y > 1 && y < g.H - 1 && !CUTX.isPointInPath(p, x, y, 'evenodd')) return true;
+  }
+  return false;
+}
+function checks(pl){
+  const out = [], P = CFG.products[S.prod], g = geo(), film = filmFor(S), filmL = lab(hexRgb(film.hex));
+  const nm = o => ({text:'Textul „'+String(o.text||'').slice(0,18)+'”', shape:'O formă', icon:'O iconiță', logo:'Logo-ul', qr:'Codul QR', vec:'Grafica încărcată', photo:'Fotografia', legal:'Banda legală'}[o.kind] || 'Un element');
+  const legal = C.f.getObjects().find(o => o.kind === 'legal'), lb = legal && legal.getBoundingRect(true, true);
+  let any = false;
+  for(const k of printSides()){
+    const pr = g.pr[k], objs = C[k].getObjects().filter(o => o.visible !== false);
+    if(objs.length) any = true;
+    let outside = 0;
+    for(const o of objs){
+      const b = o.getBoundingRect(true, true), t = 0.6;
+      if(b.left < pr.x-t || b.top < pr.y-t || b.left+b.width > pr.x+pr.w+t || b.top+b.height > pr.y+pr.h+t){ outside++; out.push({l:'e', t:`${nm(o)} iese din zona de tipar (${SIDE_N[k].toLowerCase()}). Trage-l înăuntru sau micșorează-l.`}); }
+      else if(o.kind !== 'legal' && cutHit(g, b, k)) out.push({l:'w', t:`${nm(o)} intră în ${g.kind === 'maieu' ? 'decupajul dintre mânere' : g.kind === 'banana' ? 'gaura mânerului' : g.kind === 'plic' ? 'zona clapetei' : 'decupajul pentru șnur'} (${SIDE_N[k].toLowerCase()}). Partea aceea nu se tipărește: mută-l mai jos.`});
+      if(o.kind !== 'legal') for(const l of leaves(o)){
+        const {sx, sy} = leafScale(l);
+        if((l.type === 'i-text' || l.type === 'textbox' || l.type === 'text') && l.fontSize*sy*0.7 < 1.8) out.push({l:'w', t:`Text prea mic pe ${SIDE_N[k].toLowerCase()}: „${String(l.text).slice(0,16)}”. Literele mari trebuie să aibă cel puțin 1,8 mm.`});
+        if(l.sink && l.strokeWidth*Math.min(sx,sy) < 0.25) out.push({l:'w', t:`O linie de pe ${SIDE_N[k].toLowerCase()} e mai subțire de 0,25 mm și se poate rupe la tipar.`});
+      }
+      if(k === 'f' && lb && o !== legal){ const b2 = b; if(b2.left < lb.left+lb.width && b2.left+b2.width > lb.left && b2.top < lb.top+lb.height && b2.top+b2.height > lb.top) out.push({l:'w', t:`${nm(o)} se suprapune cu banda legală de jos. Mută-l puțin mai sus.`}); }
+      if(o.kind === 'qr' && o.getScaledWidth() < 29.5) out.push({l:'w', t:`Codul QR are ${Math.round(o.getScaledWidth())} mm. Pe folie recomandăm minimum 30 mm ca să se scaneze sigur.`});
+      if(o.kind === 'photo' && film.col && !o.under) out.push({l:'w', t:'Fotografia e pe folie colorată fără alb de bază: culorile vor ieși închise.'});
+    }
+    const inks = sideInks(k);
+    if(inks.length > P.maxInks) out.push({l:'e', t:`${SIDE_N[k]}: ${inks.length} culori. Pentru ${P.n.toLowerCase()} tipărim cel mult ${P.maxInks} pe o față.`});
+    for(const id of inks){
+      const ink = inkById(id); if(!ink) continue;
+      if(dE(lab(hexRgb(ink.hex)), filmL) < 12) out.push({l:'w', t:`${ink.n} pe folie ${film.n.toLowerCase()} aproape nu se vede (${SIDE_N[k].toLowerCase()}).`});
+    }
+    if(objs.length && !outside) out.push({l:'o', t:`${SIDE_N[k]}: toate elementele sunt în zona de tipar.`});
+  }
+  const tot = pl.length;
+  if(tot > CFG.stations) out.push({l:'e', t:`Ai ${tot} culori pe față și verso împreună. Mașina flexo are ${CFG.stations} stații de culoare.`});
+  else if(tot) out.push({l:'o', t:`${tot} ${tot===1?'clișeu':'clișee'} din ${CFG.stations} stații de culoare.`});
+  if(!S.verso && C.b.getObjects().some(o => o.visible !== false)) out.push({l:'w', t:'Ai grafică salvată pe verso, dar verso-ul nu e bifat, deci nu se tipărește. Bifează „Verso” dacă vrei să se tipărească.'});
+  if(P.handles && S.thick < 50) out.push({l:'w', t:`Sub 50 µm, sacoșele cu mâner nu se pot vinde în România (Legea 87/2018). Le producem doar pentru livrare în afara țării.`});
+  if(bandWarn) out.push({l:'w', t:bandWarn});
+  if(!C.f.getObjects().concat(S.sides === 2 ? C.b.getObjects() : []).some(o => o.kind !== 'legal')) out.push({l:'e', t:'Nu ai pus încă nimic pe ambalaj. Începe cu un șablon, un logo sau poza ta.'});
+  const qe = qtyErr(S.qty); if(qe) out.push({l:'e', t:qe});
+  return out.sort((a,b) => 'eow'.indexOf(a.l) - 'eow'.indexOf(b.l));
+}
+
+/* ===================== EXPORT SVG: COMPOZIT ȘI SEPARAȚII ===================== */
+function photoSvg(o, href){
+  const m = o.calcTransformMatrix().map(v => +v.toFixed(5));
+  return `<image transform="matrix(${m.join(' ')})" x="${-o.width/2}" y="${-o.height/2}" width="${o.width}" height="${o.height}" preserveAspectRatio="none" href="${href}"/>`;
+}
+function photoKO(o){ const m = o.calcTransformMatrix().map(v => +v.toFixed(5)); return `<rect transform="matrix(${m.join(' ')})" x="${-o.width/2}" y="${-o.height/2}" width="${o.width}" height="${o.height}" fill="#fff"/>`; }
+/* textele devin contururi (curbe) în fișierele de tipar: furnizorul de clișee nu are nevoie de fonturi */
+const OT = {}, OT_ALT = {'ț':'ţ','ţ':'ț','ș':'ş','ş':'ș','Ț':'Ţ','Ţ':'Ț','Ș':'Ş','Ş':'Ș'};
+const fsId = f => String(f).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+function otLoad(fam, w, st, sub){
+  const k = [fam, w, st, sub].join('|');
+  if(!OT[k]) OT[k] = fetch(`https://cdn.jsdelivr.net/npm/@fontsource/${fsId(fam)}@5/files/${fsId(fam)}-${sub}-${w}-${st}.woff`).then(r => r.ok ? r.arrayBuffer() : null).then(b => b ? opentype.parse(b) : null).catch(() => null);
+  return OT[k];
+}
+const OT_W = {'Playfair Display':[400,500,600,700,800,900], 'Oswald':[200,300,400,500,600,700], 'Dancing Script':[400,500,600,700], 'Caveat':[400,500,600,700], 'Merriweather':[300,400,500,600,700,800,900], 'Baloo 2':[400,500,600,700,800], 'Nunito':[200,300,400,500,600,700,800,900], 'Bebas Neue':[400], 'Anton':[400], 'Pacifico':[400], 'Lobster':[400], 'Archivo Black':[400], 'Shrikhand':[400]};
+const OT_I = ['Montserrat','Poppins','Playfair Display','Raleway','Merriweather','Nunito'];
+async function otFonts(fam, w, st){
+  if(st === 'italic' && !OT_I.includes(fam)) st = 'normal';
+  const av = OT_W[fam] || [100,200,300,400,500,600,700,800,900];
+  for(const ww of av.slice().sort((a, b) => Math.abs(a-w) - Math.abs(b-w) || b-a)){
+    const a = (await Promise.all(['latin', 'latin-ext'].map(s => otLoad(fam, ww, st, s)))).filter(Boolean);
+    if(a.length) return a;
+  }
+  return st !== 'normal' ? otFonts(fam, w, 'normal') : [];
+}
+async function outlineTexts(){
+  if(typeof opentype === 'undefined') return false;
+  let ok = true;
+  for(const k of ['f','b']) for(const o of C[k].getObjects()) for(const t of leaves(o)){
+    if(!(t.type === 'i-text' || t.type === 'text' || t.type === 'textbox')) continue;
+    t._olPath = null;
+    const w = Math.min(900, Math.max(100, Math.round((t.fontWeight === 'bold' ? 700 : +t.fontWeight || 400)/100)*100));
+    const fonts = await otFonts(t.fontFamily, w, t.fontStyle === 'italic' ? 'italic' : 'normal');
+    const fb = await otFonts('Inter', w, 'normal');
+    if(!fonts.length && !fb.length){ ok = false; continue; }
+    let d = '', top = -t.height/2;
+    for(let i = 0; i < t._textLines.length; i++){
+      const hl = t.getHeightOfLine(i), base = top + hl*(1 - t._fontSizeFraction)/t.lineHeight, left = -t.width/2 + t._getLineLeftOffset(i);
+      const line = t._textLines[i], cb = t.__charBounds[i] || [];
+      for(let j = 0; j < line.length; j++){
+        const ch = line[j]; if(!cb[j] || /\s/.test(ch)) continue;
+        let c2 = ch, f = fonts.find(x => x.charToGlyphIndex(ch) > 0);
+        if(!f && OT_ALT[ch]){ f = fonts.find(x => x.charToGlyphIndex(OT_ALT[ch]) > 0); if(f) c2 = OT_ALT[ch]; }
+        if(!f) f = fb.find(x => x.charToGlyphIndex(ch) > 0) || fonts[0] || fb[0];
+        d += f.getPath(c2, left + cb[j].left + (cb[j].kernedWidth - cb[j].width), base, t.getValueOfPropertyAt(i, j, 'fontSize') || t.fontSize).toPathData(3);
+      }
+      top += hl;
+    }
+    t._olPath = d;
+  }
+  return ok;
+}
+function clearOutlines(){ for(const k of ['f','b']) for(const o of C[k].getObjects()) for(const t of leaves(o)) delete t._olPath; }
+{ const ts = fabric.Text.prototype._toSVG; fabric.Text.prototype._toSVG = function(){ return this._olPath != null ? [`\t\t<path d="${this._olPath}" style="${this.getSvgStyles(true)}"/>\n`] : ts.call(this); }; }
+function designSvg(k, target){
+  let s = '';
+  for(const o of C[k].getObjects()){
+    if(o.visible === false) continue;
+    if(o.kind === 'photo'){
+      if(!target) s += photoSvg(o, o.getSrc());
+      else { const sp = (o.seps||[]).find(x => x.ink === target); s += sp ? photoSvg(o, sp.url) : photoKO(o); }
+      continue;
+    }
+    if(target){
+      for(const l of leaves(o)){
+        if(l.ink) l.set('fill', l.ink === target ? '#000000' : '#ffffff');
+        if(l.sink) l.set('stroke', l.sink === target ? '#000000' : '#ffffff');
+        if(!l.ink && !l.strokeOnly && l.fill && l.type !== 'group') l.set('fill', '#ffffff');
+      }
+    }
+    s += o.toSVG();
+    if(target) paint(o);
+  }
+  return s;
+}
+function plateSvg(p){
+  const g = geo(), pr = g.pr[p.side], x = pr.x - CFG.plateMargin, y = pr.y - CFG.plateMargin;
+  return `<svg viewBox="0 0 ${g.W} ${g.H}" xmlns="http://www.w3.org/2000/svg" width="${g.W}mm" height="${g.H}mm"><rect width="${g.W}" height="${g.H}" fill="#fff"/>${designSvg(p.side, p.ink)}</svg>`;
+}
+function compositeFile(k){
+  const g = geo();
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${g.W}mm" height="${g.H}mm" viewBox="0 0 ${g.W} ${g.H}">\n<title>${esc(prodName())} - ${SIDE_N[k]}</title>\n${designSvg(k)}\n</svg>`;
+}
+/* rastru: detaliu mărit dintr-o separație, cu punctele la unghiul și liniatura clișeului */
+function halftoneDetail(o, sep, ang, lpi, cb){
+  const im = new Image();
+  im.onload = () => {
+    const mmW = o.getScaledWidth(), pxmm = im.naturalWidth / mmW, crop = 14, Z = 22, N = crop*Z;
+    const src = document.createElement('canvas'); src.width = im.naturalWidth; src.height = im.naturalHeight;
+    const sx = src.getContext('2d', {willReadFrequently:true}); sx.drawImage(im, 0, 0);
+    const cx0 = Math.max(0, im.naturalWidth/2 - crop*pxmm/2), cy0 = Math.max(0, im.naturalHeight/2 - crop*pxmm/2);
+    const data = sx.getImageData(0, 0, src.width, src.height).data;
+    const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), out = x.createImageData(N, N);
+    const cell = 25.4/lpi*Z, ca = Math.cos(ang*Math.PI/180), sa = Math.sin(ang*Math.PI/180);
+    for(let py=0; py<N; py++) for(let px=0; px<N; px++){
+      const ix = Math.min(src.width-1, Math.floor(cx0 + px/Z*pxmm)), iy = Math.min(src.height-1, Math.floor(cy0 + py/Z*pxmm));
+      const cov = 1 - data[(iy*src.width+ix)*4]/255;
+      const u = (px*ca + py*sa)/cell, v = (-px*sa + py*ca)/cell;
+      const th = (2 - Math.cos(2*Math.PI*u) - Math.cos(2*Math.PI*v))/4;
+      const on = cov > 0 && th < cov;
+      const q = (py*N+px)*4, val = on ? 20 : 255; out.data[q]=out.data[q+1]=out.data[q+2]=val; out.data[q+3]=255;
+    }
+    x.putImageData(out, 0, 0); cb(c.toDataURL('image/png'));
+  };
+  im.src = sep.url;
+}

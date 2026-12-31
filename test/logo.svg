@@ -1,0 +1,2 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><defs><linearGradient id="g"><stop offset="0" stop-color="#0a7d3b"/><stop offset="1" stop-color="#7cc242"/></linearGradient></defs>
+<rect x="5" y="5" width="90" height="90" rx="12" fill="url(#g)"/><circle cx="50" cy="50" r="25" fill="#ffffff"/><path d="M110 30h80v12h-80zM110 55h60v12h-60z" fill="#333"/><text x="110" y="92" font-size="14" fill="#c00">Eco</text></svg>

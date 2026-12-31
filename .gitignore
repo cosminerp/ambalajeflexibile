@@ -1,0 +1,15 @@
+node_modules/
+dist/
+out/
+shots/
+test/out/
+__pycache__/
+*.pyc
+data-*/
+config.php
+*.sqlite*
+*.log
+.DS_Store
+raw/
+raw2/
+pub/
