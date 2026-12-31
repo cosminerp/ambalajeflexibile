@@ -257,7 +257,7 @@ let RT = 'logo', GTAB = 'forme';
 const KNAME = {text:'Text', shape:'Formă', icon:'Iconiță', logo:'Siglă', qr:'Cod QR', vec:'Siglă', photo:'Imagine', legal:'Banda legală'};
 const RTN = {logo:'Sigla ta', text:'Text', sabloane:'Șabloane', grafica:'Grafică', culori:'Culori de tipar', straturi:'Straturi', ajutor:'Ajutor', altele:'Altele'};
 const RAIL = [['logo','Logo','img'],['text','Text','text'],['sabloane','Șabloane','tpl'],['grafica','Grafică','graf'],['culori','Culori','cul'],['straturi','Straturi','layers']];
-function objName(o){ if(o.kind === 'text') return String(o.text || '').replace(/\n/g,' ').slice(0, 28) || 'Text'; if(o.kind === 'logo') return 'Siglă ' + (S.brand.name || ''); if(o.meta && o.meta.src) return o.meta.src; if(o.kind === 'icon') return 'Iconiță ' + ((ICONS.find(i => i.n === o.meta?.icon) || {}).l || ''); return KNAME[o.kind] || 'Element'; }
+function objName(o){ if(o.kind === 'text'){ const t = String(o.text || '').replace(/\s+/g, ' ').trim(); return t.length > 28 ? t.slice(0, 27).trimEnd() + '…' : (t || 'Text'); } if(o.kind === 'logo') return 'Siglă ' + (S.brand.name || ''); if(o.meta && o.meta.src) return o.meta.src; if(o.kind === 'icon') return 'Iconiță ' + ((ICONS.find(i => i.n === o.meta?.icon) || {}).l || ''); return KNAME[o.kind] || 'Element'; }
 const isSample = o => !!(o && o.meta && o.meta.sample);
 const railOn = () => { const m = $('edgrid').dataset.mtab; return m === 'produs' ? 'produs' : (cv().getActiveObject() ? '' : RT); };
 function renderRail(){
@@ -733,7 +733,9 @@ async function batBase(){
     for(const ik of L){ x.fillStyle = ik.hex; x.strokeStyle = '#0003'; x.beginPath(); x.arc(sx + 10, sy - 6, 10, 0, Math.PI*2); x.fill(); x.stroke(); T(`${ik.n}${ik.ref ? ' · ' + ik.ref : ''}`, sx + 30, sy, 17, 700); T(lbl.toLowerCase(), W - 60, sy, 16, 400, BATC.mut, 'right'); sy += 28; }
   }
   sy += 8; T('Elemente și poziții (mm)', sx, sy, 20, 700); sy += 30;
-  for(const [lbl, L] of [['Față', D.ef], ['Verso', D.eb]]) for(const e of L.slice(0, 6)){ if(sy > 1000) break; sy = wrap(`${lbl}: ${e.n}, ${mmf(e.w)} × ${mmf(e.h)}, la ${mmf(e.x)} din stânga și ${mmf(e.y)} de sus`, sx, sy, swd, 15, 400, BATC.ink, 21); }
+  { const all = [['Față', D.ef], ['Verso', D.eb]].flatMap(([lbl, L]) => L.map(e => `${lbl}: ${e.n}, ${mmf(e.w)} × ${mmf(e.h)}, la ${mmf(e.x)} din stânga și ${mmf(e.y)} de sus`)); let shown = 0;
+    for(const t of all){ if(sy > 980 || shown >= 12) break; sy = wrap(t, sx, sy, swd, 15, 400, BATC.ink, 21); shown++; }
+    if(shown < all.length) sy = wrap(`Încă ${all.length - shown} ${all.length - shown === 1 ? 'element' : 'elemente'}: lista completă e în PDF-ul bunului de tipar.`, sx, sy, swd, 15, 700, BATC.mut, 21); }
   // subsol
   x.fillStyle = '#dce1ea'; x.fillRect(60, 1150, W - 120, 2);
   T('Electric SRL · B-dul București nr. 16A, Focșani, jud. Vrancea · +40 237 22 10 82 · office@electricsrl.ro · www.electricsrl.ro', 60, 1188, 16, 400, BATC.mut);
@@ -774,7 +776,7 @@ async function batPdf(canvas){
       T(title, 14, 16, 20, true); T(`${S.name} · ${D.P.n}`, 14, 22.5, 10, false, mut);
       T(PROOF.id ? proofLabel() : `Proiect ${CUR.id || 'nou'}`, PW - 14, 14, 9.5, true, ink, 'right'); T(`Generat la ${D.when.toLocaleString('ro-RO')}`, PW - 14, 19.5, 8.5, false, mut, 'right');
       doc.setDrawColor(220, 225, 234); doc.setLineWidth(0.3); doc.line(14, 27, PW - 14, 27);
-      doc.line(14, PH - 12, PW - 14, PH - 12); T('Electric SRL · B-dul București nr. 16A, Focșani, jud. Vrancea · +40 237 22 10 82 · office@electricsrl.ro · www.electricsrl.ro', 14, PH - 7, 7.5, false, mut); T(`Pagina ${n} din 2`, PW - 14, PH - 7, 7.5, false, mut, 'right');
+      doc.line(14, PH - 12, PW - 14, PH - 12); T('Electric SRL · B-dul București nr. 16A, Focșani, jud. Vrancea · +40 237 22 10 82 · office@electricsrl.ro · www.electricsrl.ro', 14, PH - 7, 7.5, false, mut);
     };
     // pagina 1: desenele tehnice și datele
     head('Bun de tipar', 1);
@@ -800,8 +802,16 @@ async function batPdf(canvas){
       for(const ik of L){ const [r, g, b] = hexRgb(ik.hex); doc.setFillColor(r, g, b); doc.setDrawColor(150); doc.circle(sx + 1.8, y - 1.2, 1.8, 'FD'); T(`${ik.n}${ik.ref ? ' · ' + ik.ref : ''}`, sx + 5.5, y, 8.5, true); T(lbl.toLowerCase(), PW - 14, y, 8, false, mut, 'right'); y += 5; }
     }
     y += 2; T('Elemente și poziții, în mm', sx, y, 11, true); y += 5.5;
-    for(const [lbl, L] of [['Față', D.ef], ['Verso', D.eb]]) for(const e of L){ if(y > 150) break; y = TW(`${lbl}: ${e.n}, ${mmf(e.w)} × ${mmf(e.h)}, la ${mmf(e.x)} din stânga și ${mmf(e.y)} de sus`, sx, y, sw, 7.8, false, ink, 3.6) + 0.8; }
-    if(D.checks.length && y < 150){ y += 2; T('De știut', sx, y, 11, true); y += 5.5; for(const c of D.checks){ if(y > 152) break; y = TW(c, sx, y, sw, 7.8, false, mut, 3.6) + 0.8; } }
+    const elL = []; for(const [lbl, L] of [['Față', D.ef], ['Verso', D.eb]]) for(const e of L) elL.push(`${lbl}: ${e.n}, ${mmf(e.w)} × ${mmf(e.h)}, la ${mmf(e.x)} din stânga și ${mmf(e.y)} de sus`);
+    const hOf = t => { doc.setFont('DMSans', 'normal'); doc.setFontSize(7.8); return doc.splitTextToSize(t, sw).length*3.6 + 0.8; };
+    let restEl = [], restCk = [];
+    for(let i = 0; i < elL.length; i++){ if(y + hOf(elL[i]) > (i === elL.length - 1 ? 154 : 150)){ restEl = elL.slice(i); break; } y = TW(elL[i], sx, y, sw, 7.8, false, ink, 3.6) + 0.8; }
+    if(!elL.length){ y = TW('Fără elemente grafice.', sx, y, sw, 7.8, false, mut, 3.6) + 0.8; }
+    if(restEl.length) y = TW(`Încă ${restEl.length} ${restEl.length === 1 ? 'element' : 'elemente'}: lista continuă pe pagina 3.`, sx, y, sw, 7.8, true, mut, 3.6) + 0.8;
+    if(D.checks.length){
+      if(restEl.length || y > 146) restCk = D.checks.slice();
+      else { y += 2; T('De știut', sx, y, 11, true); y += 5.5; for(let i = 0; i < D.checks.length; i++){ if(y + hOf(D.checks[i]) > 154){ restCk = D.checks.slice(i); break; } y = TW(D.checks[i], sx, y, sw, 7.8, false, mut, 3.6) + 0.8; } }
+    }
     // semnătura
     const by = 158, bh2 = 36; doc.setDrawColor(...ink); doc.setLineWidth(0.4); doc.rect(sx, by, sw, bh2);
     T('Aprob pentru tipar', sx + 3, by + 5.5, 9.5, true);
@@ -817,6 +827,19 @@ async function batPdf(canvas){
     rs.forEach((cv, i) => { const k = Math.min(cw / cv.width, 160 / cv.height), w = cv.width*k, h = cv.height*k, bx = 14 + i*(cw + 8);
       const bg = cnv(cv.width, cv.height), gx = bg.getContext('2d'); gx.fillStyle = '#dedfe2'; gx.fillRect(0, 0, bg.width, bg.height); gx.drawImage(cv, 0, 0);
       doc.setFillColor(222, 223, 226); doc.rect(bx, 32, cw, 166, 'F'); doc.addImage(bg.toDataURL('image/jpeg', 0.88), 'JPEG', bx + (cw - w)/2, 34 + (162 - h)/2, w, h); T(i ? 'Verso' : 'Față', bx + 3, 37, 10, true); });
+    // paginile 3 și următoarele: continuarea listei de elemente și a verificărilor, în două coloane
+    if(restEl.length || restCk.length){
+      const cw2 = (PW - 28 - 10) / 2, rows = [...(restEl.length ? [['h', 'Elemente și poziții, în mm (continuare)']] : []), ...restEl.map(t => ['e', t]), ...(restCk.length ? [['h', 'De știut']] : []), ...restCk.map(t => ['c', t])];
+      let pg = 3, col = 0, yy = 36; doc.addPage('a4', 'landscape'); head('Bun de tipar (continuare)', pg);
+      for(const [k, t] of rows){
+        doc.setFont('DMSans', k === 'h' ? 'bold' : 'normal'); doc.setFontSize(k === 'h' ? 11 : 7.8);
+        const need = k === 'h' ? 7 : doc.splitTextToSize(t, cw2).length*3.6 + 0.8;
+        if(yy + need > PH - 20){ if(col === 0){ col = 1; yy = 36; } else { col = 0; yy = 36; pg++; doc.addPage('a4', 'landscape'); head('Bun de tipar (continuare)', pg); } }
+        const xx = 14 + col*(cw2 + 10);
+        if(k === 'h'){ T(t, xx, yy + 2, 11, true); yy += 7.5; } else yy = TW(t, xx, yy, cw2, 7.8, false, k === 'c' ? mut : ink, 3.6) + 0.8;
+      }
+    }
+    const NP = doc.getNumberOfPages(); for(let i = 1; i <= NP; i++){ doc.setPage(i); T(`Pagina ${i} din ${NP}`, PW - 14, PH - 7, 7.5, false, mut, 'right'); }
     doc.setProperties({title:'Bun de tipar · ' + S.name, author:'Electric SRL', subject:'Bun de tipar ' + (PROOF.id ? proofLabel() : ''), creator:'Designer de ambalaje Electric', keywords:'revizia ' + (PROOF.rev || '')});
     return doc.output('arraybuffer');
   }catch(e){
