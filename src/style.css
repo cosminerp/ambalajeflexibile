@@ -93,7 +93,7 @@ textarea.in{min-height:64px;resize:vertical}
 /* ---------- pagina de start ---------- */
 .st-hero{background:var(--paper);border-bottom:1px solid var(--rule)}
 .st-hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;padding-top:28px;padding-bottom:24px}
-.st-hero h1{font-size:40px;font-stretch:80%;font-weight:750;line-height:1.02;max-width:16ch}
+.st-hero h1{font-size:40px;font-stretch:80%;font-weight:750;line-height:1.02;max-width:22ch;text-wrap:balance}
 .st-hero p{font-size:16px;color:var(--ink2);margin-top:10px;max-width:58ch}
 .st-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,150px));gap:14px;counter-reset:st}
 .st-steps li{counter-increment:st;font-size:13px;color:var(--ink2);border-top:2px solid var(--ink);padding-top:8px}
