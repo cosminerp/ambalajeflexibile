@@ -5,6 +5,24 @@ fabric.Object.prototype.set({transparentCorners:false, cornerColor:'#ffffff', co
 fabric.Object.prototype.objectCaching = true;
 fabric.Object.NUM_FRACTION_DIGITS = 6;   // implicit 2: la anulare, salvare și randare, mărimea unui logo se rotunjea (până la câțiva mm)
 try{ const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'textBaseline'); Object.defineProperty(CanvasRenderingContext2D.prototype, 'textBaseline', {get:d.get, set(v){ d.set.call(this, v === 'alphabetical' ? 'alphabetic' : v); }, configurable:true}); }catch(e){}
+/* diacriticele românești (ă, ș, ț) stau în alt fișier de font decât literele de bază. Browserul îl aduce doar la cerere,
+   iar pânza nu-l cere singură: fără asta, literele acestea se desenau cu un font de rezervă (și ajungeau așa în bunul de tipar). */
+const RO_TXT = 'AaĂăÂâÎîȘșȚțŞşŢţ';
+const fontSpec = o => `${o.fontStyle === 'italic' ? 'italic ' : ''}${o.fontWeight || 400} 20px "${o.fontFamily}"`;
+function ensureFaces(o){
+  if(!document.fonts || !o) return;
+  const ts = []; (function walk(x){ if(x.getObjects && (x.type === 'group' || x.type === 'activeSelection')) x.getObjects().forEach(walk); else if(x.text != null && x.fontFamily) ts.push(x); })(o);
+  for(const t of ts){
+    const spec = fontSpec(t), txt = String(t.text || '') + RO_TXT;
+    let ok = true; try{ ok = document.fonts.check(spec, txt); }catch(e){}
+    if(ok) continue;
+    document.fonts.load(spec, txt).then(() => {
+      try{ fabric.util.clearFabricFontCache(t.fontFamily); }catch(e){}
+      t.initDimensions && t.initDimensions(); t.dirty = true; if(t.group) t.group.dirty = true; t.setCoords && t.setCoords();
+      const c = t.canvas || (t.group && t.group.canvas); if(c) c.requestRenderAll();
+    }).catch(() => {});
+  }
+}
 const PROPS = ['ink','sink','kind','inks','seps','under','meta','dsn','lay','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','locked'];
 const C = {
   f: new fabric.Canvas('cF', {preserveObjectStacking:true, selection:true, stopContextMenu:true, fireRightClick:false}),
@@ -255,10 +273,10 @@ function fixObj(o){
 }
 for(const k of ['f','b']){
   const c = C[k];
-  c.on('object:added', e => { pushHist(k); if(k === 'b' && !H.b.busy && !S.verso && e.target && e.target.kind !== 'legal' && typeof setVerso === 'function') setTimeout(() => { if(!S.verso) setVerso(true); }, 0); });
+  c.on('object:added', e => { ensureFaces(e.target); pushHist(k); if(k === 'b' && !H.b.busy && !S.verso && e.target && e.target.kind !== 'legal' && typeof setVerso === 'function') setTimeout(() => { if(!S.verso) setVerso(true); }, 0); });
   c.on('object:modified', () => pushHist(k));
   c.on('object:removed', () => pushHist(k));
-  c.on('text:changed', () => changed(true));
+  c.on('text:changed', e => { ensureFaces(e.target); changed(true); });
   const ed = () => stage.classList.toggle('editing', !!c.getActiveObject());
   c.on('selection:created', e => { ed(); renderSel(e); }); c.on('selection:updated', e => { ed(); renderSel(e); }); c.on('selection:cleared', e => { ed(); renderSel(e); });
   c.on('object:moving', snapMove);

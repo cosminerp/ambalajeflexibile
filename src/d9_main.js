@@ -90,7 +90,7 @@ function loadDesign(d){
 }
 let FONTS_OK = null;
 function fontsOk(){
-  if(!FONTS_OK) FONTS_OK = Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]).then(() => Promise.race([Promise.all(FONTS.map(f => document.fonts.load(`400 20px "${f}"`).catch(() => {}))), new Promise(r => setTimeout(r, 2500))])).then(() => fabric.util.clearFabricFontCache());
+  if(!FONTS_OK) FONTS_OK = Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]).then(() => Promise.race([Promise.all(FONTS.flatMap(f => [400, 600, 700, 800].map(w => document.fonts.load(`${w} 20px "${f}"`, RO_TXT).catch(() => {})))), new Promise(r => setTimeout(r, 2500))])).then(() => fabric.util.clearFabricFontCache());
   return FONTS_OK;
 }
 
@@ -329,7 +329,7 @@ $('pRight').addEventListener('click', e => {
   if(d.icon){ const x = iconObj(d.icon, defInk()); x.scaleToHeight(40); place(x); return; }
   if(d.licon){ b.icon = d.licon; document.querySelectorAll('[data-licon]').forEach(x => x.setAttribute('aria-pressed', x.dataset.licon === b.icon)); renderLogoThumbs(); return; }
   if(d.moreicons !== undefined){ ICON_ALL = !ICON_ALL; refreshCtx(); return; }
-  if(d.lfont){ b.font = d.lfont; document.querySelectorAll('[data-lfont]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lfont === b.font)); document.fonts.load(`700 20px "${b.font}"`).then(() => { fabric.util.clearFabricFontCache(b.font); renderLogoThumbs(); }); return; }
+  if(d.lfont){ b.font = d.lfont; document.querySelectorAll('[data-lfont]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lfont === b.font)); document.fonts.load(`700 20px "${b.font}"`, RO_TXT).then(() => { fabric.util.clearFabricFontCache(b.font); renderLogoThumbs(); }); return; }
   if(d.logo){ const x = makeLogo(d.logo, b), pr = workPr(S.side); sizeTo(x, pr.w*0.65, pr.h*0.4, pr.x+pr.w/2, pr.y+pr.h/2); c.add(x); c.setActiveObject(x); c.requestRenderAll(); return; }
   if(d.tpl){ const tp = TPLS.find(x => x.id === d.tpl), w = $('tplWhere').value; const has = (w === 'b' ? C.b : C.f).getObjects().some(x => x.kind !== 'legal'); if(has && !t.dataset.ok){ t.dataset.ok = 1; t.lastChild.textContent = 'Apasă din nou: înlocuiește'; setTimeout(() => { delete t.dataset.ok; t.lastChild.textContent = tp.n; }, 2600); return; } applyTpl(tp, w); toast('Am aplicat șablonul „' + tp.n + '”.'); return; }
   if(t.id === 'qrAdd'){ const x = qrObj($('qrText').value.trim(), $('qrInk').value); x.scaleToWidth(32); place(x); return; }
@@ -368,7 +368,7 @@ $('pRight').addEventListener('change', e => {
   const t = e.target, c = cv(), o = c.getActiveObject(), b = S.brand;
   if(t.id === 'bI1' || t.id === 'lI1'){ b.i1 = t.value; (RT === 'logo' || GTAB === 'logo') ? renderLogoThumbs() : renderTplThumbs(); return; }
   if(t.id === 'bI2' || t.id === 'lI2'){ b.i2 = t.value; (RT === 'logo' || GTAB === 'logo') ? renderLogoThumbs() : renderTplThumbs(); return; }
-  if(t.id === 'lFont'){ b.font = t.value; document.fonts.load(`400 20px "${t.value}"`).then(() => { fabric.util.clearFabricFontCache(t.value); renderLogoThumbs(); }); return; }
+  if(t.id === 'lFont'){ b.font = t.value; Promise.all([400, 700].map(w => document.fonts.load(`${w} 20px "${t.value}"`, RO_TXT))).then(() => { fabric.util.clearFabricFontCache(t.value); renderLogoThumbs(); }); return; }
   if(t.id === 'legalInk'){ S.legalInk = t.value; changed(); return; }
   if(!o) return;
   if(t.id === 'tFont') return setFont(o, t.value);
@@ -378,7 +378,7 @@ $('pRight').addEventListener('change', e => {
   if(['oSize','oSizeN','oRot','oRotN','tVal','tSize','strokeW'].includes(t.id) || t.id === 'tAl' || t.dataset.repl || t.id === 'strokeInk'){ c.requestRenderAll(); c.fire('object:modified', {target:o}); renderSelCtx($('ctx'), o); }
 });
 async function setFont(o, f){
-  try{ await Promise.race([document.fonts.load(`${o.fontWeight} 20px "${f}"`), new Promise(r => setTimeout(r, 2500))]); }catch(e){}
+  try{ await Promise.race([document.fonts.load(`${o.fontStyle === 'italic' ? 'italic ' : ''}${o.fontWeight} 20px "${f}"`, String(o.text || '') + RO_TXT), new Promise(r => setTimeout(r, 2500))]); }catch(e){}
   fabric.util.clearFabricFontCache(f); o.set('fontFamily', f); o.initDimensions && o.initDimensions(); o.setCoords(); cv().requestRenderAll(); pushHist(S.side); refreshCtx();
 }
 $('hDup').onclick = () => { const c = cv(), o = c.getActiveObject(); if(!o || o.kind === 'legal') return; o.clone(cl => { copyProps(o, cl); cl.set({left:o.left+6, top:o.top+6}); if(cl.type === 'activeSelection'){ cl.canvas = c; cl.forEachObject(x => c.add(x)); cl.setCoords(); } else c.add(cl); c.setActiveObject(cl); c.requestRenderAll(); }, PROPS); };

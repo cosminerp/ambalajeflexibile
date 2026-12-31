@@ -253,8 +253,8 @@ function syncLegal(){
   if(!tpl){ bandWarn = ''; if(cur){ H.f.busy++; C.f.remove(cur); H.f.busy--; C.f.requestRenderAll(); } return false; }
   const ink = S.legalInk && inkById(S.legalInk) ? S.legalInk : legalInkAuto();
   const g = geo(), fr = CARTUS.frameFor(tpl, g.W, g.H), data = bandData(ink);
-  const fok = !document.fonts || (document.fonts.check('600 12px "Montserrat"') && document.fonts.check('800 12px "Montserrat"'));
-  if(!fok && !syncLegal.wait){ syncLegal.wait = 1; Promise.all([document.fonts.load('600 12px "Montserrat"'), document.fonts.load('800 12px "Montserrat"')]).finally(() => { syncLegal.wait = 0; try{ fabric.util.clearFabricFontCache('Montserrat'); }catch(e){} changed(); }); }
+  const fok = !document.fonts || (document.fonts.check('600 12px "Montserrat"', RO_TXT) && document.fonts.check('800 12px "Montserrat"', RO_TXT));
+  if(!fok && !syncLegal.wait){ syncLegal.wait = 1; Promise.all([document.fonts.load('600 12px "Montserrat"', RO_TXT), document.fonts.load('800 12px "Montserrat"', RO_TXT)]).finally(() => { syncLegal.wait = 0; try{ fabric.util.clearFabricFontCache('Montserrat'); }catch(e){} changed(); }); }
   const key = JSON.stringify([tpl, fr, data, fok]);
   if(cur && cur.meta && cur.meta.key === key){ if(C.f.getObjects().indexOf(cur) !== C.f.getObjects().length-1){ H.f.busy++; cur.bringToFront(); H.f.busy--; } return false; }
   const seq = ++bandSeq, out = CARTUS.svg(tpl, fr.w, fr.h, data);
