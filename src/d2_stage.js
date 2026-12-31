@@ -1,7 +1,7 @@
 
 /* ===================== SCENA: două pânze Fabric (față, spate) peste desenul ambalajului ===================== */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-fabric.Object.prototype.set({transparentCorners:false, cornerColor:'#ffffff', cornerStrokeColor:'#0b6e99', cornerStyle:'circle', borderColor:'#0b6e99', borderScaleFactor:1.5, cornerSize:TOUCH ? 24 : 12, touchCornerSize:34, padding:TOUCH ? 6 : 3});
+fabric.Object.prototype.set({transparentCorners:false, cornerColor:'#ffffff', cornerStrokeColor:'#0b6e99', cornerStyle:'circle', borderColor:'#0b6e99', borderScaleFactor:1.5, cornerSize:TOUCH ? 14 : 12, touchCornerSize:40, padding:TOUCH ? 6 : 3});
 fabric.Object.prototype.objectCaching = true;
 fabric.Object.NUM_FRACTION_DIGITS = 6;   // implicit 2: la anulare, salvare și randare, mărimea unui logo se rotunjea (până la câțiva mm)
 try{ const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'textBaseline'); Object.defineProperty(CanvasRenderingContext2D.prototype, 'textBaseline', {get:d.get, set(v){ d.set.call(this, v === 'alphabetical' ? 'alphabetic' : v); }, configurable:true}); }catch(e){}
