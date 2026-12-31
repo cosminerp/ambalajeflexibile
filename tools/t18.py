@@ -39,7 +39,9 @@ async def main():
         await pg.click('#apF button[type=submit]'); await pg.wait_for_timeout(2500)
         link = await pg.input_value('#aLink') if await pg.query_selector('#aLink') else ''
         check('legătura de aprobare e creată', '#aprobare-' in link, link[-60:])
-        await pg.keyboard.press('Escape')
+        check('în varianta de probă, butonul „Deschide pagina clientului aici”', await pg.is_visible('#aOpen'))
+        await pg.click('#aOpen'); await pg.wait_for_timeout(1500)
+        check('…deschide pagina de aprobare în aceeași pagină', (await pg.evaluate("location.hash")).startswith('#aprobare-') and await pg.is_visible('#apBody') and not await pg.evaluate("document.getElementById('dlg').open"))
         await pg.evaluate("location.hash='#clienti'"); await pg.wait_for_timeout(1200)
         await shot(pg, 'clienti-1366')
         t = await pg.inner_text('#clDet'); check('în pagina clientului: proiectul cu „De aprobat”', 'De aprobat' in t, t[:200])

@@ -697,6 +697,7 @@ $('apBody').addEventListener('submit', async e => {
   try{ AP.d = await DB.apprComment(AP.tok, {side:$('apSide').value, elem:$('apElem').value, x:AP.pin ? AP.pin.x : 0, y:AP.pin ? AP.pin.y : 0, body, author:$('apName').value.trim()}); const n = $('apName').value; AP.pin = null; apDraw(); if($('apName')) $('apName').value = n; toast('Am adăugat comentariul.'); }catch(er){ $('apErr').textContent = er.message; }
 });
 $('clChip').addEventListener('click', () => { if(CUR && CUR.clientId) CLSEL = CUR.clientId; });
+$('dlgB').addEventListener('click', e => { if(!e.target.closest('#aOpen')) return; const v = $('aLink').value, i = v.indexOf('#aprobare-'); if(i < 0) return; closeDlg(); location.hash = v.slice(i); });
 /* ===================== PORNIRE ===================== */
 async function start(hot){
   $('logoImg').src = IMG.logo; $('logoImg2').src = IMG.logo;
