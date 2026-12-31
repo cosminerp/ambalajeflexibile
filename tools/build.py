@@ -1,5 +1,7 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import os, sys, json, base64
-R='/home/claude/eld'
+R=ROOT
 mode = sys.argv[1] if len(sys.argv)>1 else 'demo'   # demo | site | embed | artifact
 sh=open(R+'/src/shell.html').read()
 order=['d1_config','d1b_art','cartus','d2_stage','d3_tools','d4_mock','d4f_film','d5_upload','d6_price','d7_ui','d8_api','d9_main']

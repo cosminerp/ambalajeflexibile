@@ -1,6 +1,8 @@
 # randări pentru evaluare vizuală: fiecare produs cu o grafică de probă
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys, base64
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 import run
 from playwright.async_api import async_playwright
 OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/shots'

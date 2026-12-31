@@ -1,14 +1,16 @@
 # v2.0: vânzarea cap-coadă pe site (server PHP): cod de reducere, OP cu proformă, distribuitor cu plată la termen,
 # totaluri identice între pagină și comanda salvată pe server, codul numărat, comanda în lista „de încasat”.
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys, subprocess, time, json, re, urllib.request, urllib.parse, http.cookiejar
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 import run
 from playwright.async_api import async_playwright
-D='/home/claude/eld/dist/designer-ambalaje'; B='http://127.0.0.1:8093'
+D=ROOT + '/dist/designer-ambalaje'; B='http://127.0.0.1:8093'
 srv = subprocess.Popen(['php','-S','127.0.0.1:8093','-t',D], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 cj=http.cookiejar.CookieJar(); op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
 get=lambda p: op.open(B+p).read().decode(); post=lambda p,d: op.open(B+p, urllib.parse.urlencode(d, doseq=True).encode()).read().decode()
-post('/admin/', {'p':open('/home/claude/eld/dist/parola-initiala.txt').read().strip()})
+post('/admin/', {'p':open(ROOT + '/dist/parola-initiala.txt').read().strip()})
 tok=re.search(r'name="csrf" value="([a-f0-9]+)"', get('/admin/?t=coduri&code=nou')).group(1)
 post('/admin/', {'csrf':tok,'save_code':1,'old':'','code':'PRIMAVARA','c[type]':'pct','c[value]':'7.5','c[maxUses]':'0','c[minNet]':'0','c[on]':'1','c[ref][name]':'Agent Ion','c[ref][pct]':'3'})
 post('/admin/', {'csrf':tok,'save_dist':1,'id':0,'email':'magazin@test.ro','pass':'parola-sigura-9','d[firma]':'Magazin Test SRL','d[cui]':'RO999','d[nume]':'Ana Test','d[tel]':'0722111222','d[disc]':'12','d[pay][]':['op','termen'],'d[termDays]':'45','d[limit]':'200000','d[on]':'1'})
@@ -27,7 +29,7 @@ async def fill_order(pg, pay):
     return shown
 async def main():
     async with async_playwright() as pw:
-        b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        b=await pw.chromium.launch(**run.CHROME,args=['--no-sandbox'])
         ctx=await b.new_context(viewport={'width':1400,'height':900}, accept_downloads=True); pg=await ctx.new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route('**/*', route)

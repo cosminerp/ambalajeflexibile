@@ -1,6 +1,8 @@
 # fețele una lângă alta când se tipărește și verso-ul: ambele vizibile, lucrezi pe una, o ascunzi, o mărești, copiezi pe cealaltă
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 from run import *
 S='/tmp/shots/'
 ST = """(()=>{ const st=document.getElementById('stage').getBoundingClientRect(), f=document.getElementById('paneF').getBoundingClientRect(), b=document.getElementById('paneB').getBoundingClientRect();

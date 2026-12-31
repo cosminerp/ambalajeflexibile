@@ -1,14 +1,16 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 from run import *
-S='/home/claude/eld/shots/'
+S=ROOT + '/shots/'
 async def main():
     async with async_playwright() as pw:
         b,pg,errs=await page(pw)
         await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1200)
         await pg.screenshot(path=S+'20_plic.png')
         # logo upload
-        await pg.set_input_files('#fileIn','/home/claude/eld/test/logo.png'); await pg.wait_for_timeout(2500)
+        await pg.set_input_files('#fileIn',ROOT + '/test/logo.png'); await pg.wait_for_timeout(2500)
         await pg.screenshot(path=S+'21_upload.png')
         await pg.click('#upAdd'); await pg.wait_for_timeout(900)
         # btd discount

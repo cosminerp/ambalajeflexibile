@@ -19,6 +19,10 @@ TPLS.push(
   {id:'iconmare', n:'O iconiță mare', f:(pr,b) => { const ic = iconObj(b.icon, b.i1); ic.scaleToHeight(Math.min(pr.w, pr.h)*0.62); ic.set({left:pr.x+pr.w/2, top:pr.y+pr.h/2}); return [ic]; }}
 );
 
+document.addEventListener('click', e => {
+  if(e.target.closest('#qRetry')){ QST.err = ''; refreshPrice(); }
+  if(e.target.closest('#shipRetry')){ readCerere(); ensureShip(true); }
+});
 /* ===================== RUTARE ===================== */
 const VIEWS = ['alege','editor','preview','cerere','oferta','plata','comanda','proiecte'];
 let VIEW_NOW = '';
@@ -36,7 +40,7 @@ async function route(){
   if(view === 'alege') renderAlege();
   if(view === 'editor'){ requestAnimationFrame(() => { layoutPanes(); cv().renderAll(); }); }
   if(view === 'preview') renderPreview();
-  if(view === 'cerere'){ if(!CUR.id){ location.hash = '#editor'; return; } if(VIEW_NOW !== 'cerere'){ BATBASE = null; SIG.has = false; SIG.strokes = []; } renderCerere(); }
+  if(view === 'cerere'){ if(!CUR.id){ location.hash = '#editor'; return; } renderCerere(); }       // semnătura și acordurile țin de revizie (ensureProof)
   if(view === 'proiecte') renderProiecte();
   if(view === 'oferta' || view === 'plata' || view === 'comanda'){
     let o = null; try{ o = await DB.getOrder(n); }catch(e){}
@@ -144,7 +148,8 @@ $('burger').onclick = () => $('nav').classList.toggle('open');
 
 /* finalizarea comenzii: comanda se creează cu prețul calculat automat, apoi se plătește */
 $('crForm').addEventListener('click', async e => {
-  if(e.target.closest('#sigClear')){ SIG.has = false; SIG.strokes = []; initSigPad(); batPreview(); }
+  if(e.target.closest('#sigClear')){ SIG.has = false; SIG.strokes = []; SIG.rev = ''; initSigPad(); batPreview(); }
+  if(e.target.closest('#proofRetry')){ ensureProof(true).then(() => { batPreview(); renderCrSum(); }); batPreview(); }
   if(e.target.closest('#batOpen')){ const im = $('batImg'); if(im && im.src) openDlg('Bun de tipar', `<img src="${im.src}" alt="Bunul de tipar" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px">`); }
   const dl = e.target.closest('#batDl');
   if(dl){ dl.disabled = true; const l = dl.textContent; dl.textContent = 'Pregătim PDF-ul…';
@@ -168,7 +173,9 @@ $('crSum').addEventListener('click', async e => {
     if(miss.length) return err('Completează ' + miss.join(', ') + '.');
     if(CFG.products[S.prod].handles && S.thick < 50 && !c.export) return err('Confirmă că sacoșele sub 50 µm sunt pentru livrare în afara României, sau alege 50 µm.');
     if(!CR.pay) return err('Alege metoda de plată (pasul 3).');
-    if(!SIG.has) return err('Semnează bunul de tipar (pasul 4). Semnătura aprobă tiparul.');
+    if(PROOF.key !== revKey()){ resetApproval(); renderCerere(); return err('Proiectul s-a schimbat. Verifică noua versiune a bunului de tipar și semnează din nou.'); }
+    if(!PROOF.id) return err(PROOF.err || 'Bunul de tipar se pregătește. Încearcă din nou peste câteva secunde.');
+    if(!SIG.has || SIG.rev !== PROOF.rev) return err('Semnează bunul de tipar (pasul 4). Semnătura aprobă tiparul.');
     if(!c.terms) return err('Bifează termenii și condițiile.');
     if(!c.gdpr) return err('Bifează acordul pentru folosirea datelor.');
     const btn = e.target.closest('#crSend'), label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Pregătim comanda…';
@@ -184,7 +191,8 @@ $('crSum').addEventListener('click', async e => {
       if(!BATBASE) BATBASE = await batBase();
       const bat = b64(await batPdf(batWithSig(BATBASE, batWho())));
       await saveNow();
-      const o = await DB.createOrder({bat, batBy:batWho(), projectId:CUR.id, name:S.name, client:Object.assign({tip:CR.tip}, c), delivery:CR.delivery, job:jobSpec(), spec, thumb, files, design:designState(), customInks:S.custom, checkout:true, consent:{bat:true, terms:true}, payMethod:CR.pay, code:(PRICE && PRICE.code && PRICE.code.ok) ? PRICE.code.code : ''});
+      const o = await DB.createOrder({bat, batBy:batWho(), projectId:CUR.id, name:S.name, client:Object.assign({tip:CR.tip}, c), delivery:CR.delivery, job:jobSpec(), spec, thumb, files, design:designState(), customInks:S.custom || [], checkout:true, consent:{bat:true, terms:true}, payMethod:CR.pay, code:(PRICE && PRICE.code && PRICE.code.ok) ? PRICE.code.code : '',
+        proofId:PROOF.id, sig:$('sigPad').toDataURL('image/png'), signer:{nume:c.nume, firma:CR.tip === 'pj' ? c.firma : ''}, expect:{total:CRTOT ? CRTOT.total : null}});
       CUR.orderN = o.n; await saveNow();
       if(CR.pay !== 'card'){ location.hash = '#comanda-' + o.n; return; }
       btn.textContent = 'Te ducem la plată…';
@@ -429,6 +437,7 @@ $('zpad').addEventListener('click', e => { const b = e.target.closest('[data-pan
   stage.addEventListener('touchend', e => { if(pin && e.touches.length < 2){ pin = null; e.stopPropagation(); } }, {capture:true}); }
 /* spre comandă: verificările roșii trebuie rezolvate; verso-ul uitat îl prinde bunul de tipar (îl arată gol, marcat NETIPĂRIT) */
 function goBuy(){
+  if(!priceOk()){ refreshPrice(); toast('Așteptăm prețul confirmat pentru configurația curentă.'); return; }
   if(lastChecks.some(c => c.l === 'e')){ if(location.hash !== '#editor') location.hash = '#editor'; showChecks(); return; }
   cv().discardActiveObject(); location.hash = '#cerere';
 }

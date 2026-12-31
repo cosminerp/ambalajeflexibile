@@ -1,6 +1,8 @@
 # v2.0: logo-ul își păstrează mărimea la schimbări repetate de produs și dimensiune (înainte se micșora la fiecare schimbare)
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 import run
 from playwright.async_api import async_playwright
 async def main():

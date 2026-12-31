@@ -85,6 +85,14 @@ try{
     out(['project' => ['id' => $p['id'], 'name' => $p['name'], 'prod' => $p['prod'], 'created' => (int)$p['created'], 'orderN' => $p['order_n'] ? (int)$p['order_n'] : null, 'design' => json_decode((string)$p['design'], true)]]);
   }
 
+  /* ---------- bunul de tipar: revizia de verificat și semnat (hash pe server al datelor de producție) ---------- */
+  if($r === '/proofs' && $m === 'POST'){
+    needTok($tok); $b = body();
+    $pid = str($b['projectId'] ?? '', 32); if(!preg_match('/^FP-\d{1,9}$/', $pid)) fail('Proiect invalid.');
+    $job = cleanJob((array)($b['job'] ?? [])); checkDesign($job, $b['design'] ?? null);
+    out(['proof' => proofCreate($tok, $pid, $job, $b['design'] ?? null, $b['customInks'] ?? [])]);
+  }
+
   /* ---------- cerere de ofertă → ofertă automată ---------- */
   if($r === '/orders' && $m === 'POST'){
     needTok($tok); $b = body();
@@ -107,12 +115,29 @@ try{
     // bunul de tipar semnat online (PDF generat în pagină): obligatoriu la cumpărarea directă
     $batPdf = ''; $batRaw = (string)($b['bat'] ?? '');
     if($batRaw !== '' && strlen($batRaw) < 16000000){ $x = base64_decode($batRaw, true); if($x !== false && str_starts_with($x, '%PDF')) $batPdf = $x; }
-    if($checkout && $batPdf === '') fail('Lipsește bunul de tipar semnat. Semnează-l la pasul 4 și încearcă din nou.');
+    if($checkout && $batPdf === '') fail('Lipsește bunul de tipar semnat. Semnează-l și încearcă din nou.');
+    // revizia: proba înregistrată pe server trebuie să aibă exact aceleași date ca această comandă
+    $proof = null; $sigPng = ''; $signer = [];
+    if($checkout){
+      $proof = proofForOrder($tok, $pid, (int)($b['proofId'] ?? 0), $job, $b['design'] ?? null, $b['customInks'] ?? []);
+      $sg = (string)($b['sig'] ?? ''); if(preg_match('#^data:image/png;base64,#', $sg) && strlen($sg) < 3000000){ $x = base64_decode(substr($sg, 22), true); if($x !== false && str_starts_with($x, "\x89PNG")) $sigPng = $x; }
+      if($sigPng === '') fail('Lipsește semnătura. Semnează bunul de tipar și încearcă din nou.');
+      $signer = ['nume' => str($b['signer']['nume'] ?? '', 120), 'firma' => str($b['signer']['firma'] ?? '', 160), 'ip' => str($_SERVER['REMOTE_ADDR'] ?? '', 60), 'ua' => str($_SERVER['HTTP_USER_AGENT'] ?? '', 200), 't' => now()];
+      if($signer['nume'] === '') fail('Scrie numele persoanei care semnează.');
+    }
     $price = calcJob($job); $ship = shipping($method, $price['kg']*1.04, $cl); $C = cfg(); $D = ctx()['dist'];
     $methods = payMethodsFor($D); $pm = (string)($b['payMethod'] ?? ''); if(!in_array($pm, $methods, true)) fail('Alege o metodă de plată: ' . implode(', ', array_map(fn($x) => mb_strtolower(PAY_N[$x]), $methods)) . '.');
     $cd = ['ok' => false]; if(trim((string)($b['code'] ?? '')) !== ''){ $cd = codeEval((string)$b['code'], $job, (float)$price['net'], $cl['mail'], $D); if(!$cd['ok']) fail($cd['msg']); }
     $tot = orderTotals($price, $cd, (float)$ship['cost']);
-    if($pm === 'termen' && $D && (float)$D['limit'] > 0){ $open = distOpen((int)$D['id']); if($open + $tot['total'] > (float)$D['limit'] + 0.005) fail('Comanda depășește plafonul de credit: ai ' . nf($open) . ' lei de plătit din ' . nf((float)$D['limit']) . ' lei. Alege plata în avans sau sună-ne.'); }
+    // clientul confirmă exact suma pe care a văzut-o; dacă tariful s-a schimbat între timp, nu continuăm în tăcere
+    if($checkout && isset($b['expect']['total']) && abs((float)$b['expect']['total'] - (float)$tot['total']) > 0.005) fail('Totalul s-a actualizat la ' . nf($tot['total']) . ' lei (ai văzut ' . nf((float)$b['expect']['total']) . ' lei). Verifică noul total și trimite din nou.', 409);
+    $pdo = db(); $locked = false;
+    if($pm === 'termen' && $D){
+      // rezervarea creditului în aceeași tranzacție cu înregistrarea comenzii: două comenzi simultane nu pot depăși plafonul
+      $pdo->beginTransaction(); $locked = true; kvSet('lock_credit_' . (int)$D['id'], (string)now());
+      if((float)$D['limit'] > 0){ $open = distOpen((int)$D['id']); if($open + $tot['total'] > (float)$D['limit'] + 0.005){ $pdo->rollBack(); fail('Comanda depășește plafonul de credit: ai ' . nf($open) . ' lei de plătit din ' . nf((float)$D['limit']) . ' lei. Alege plata în avans sau sună-ne.'); } }
+    }
+    try{
     $n = nextSeq('seq_order', 1000);
     $sp = (array)($b['spec'] ?? []);
     $plates = []; $d = orderDir($n); $i = 0;
@@ -128,23 +153,28 @@ try{
     $thumb = (string)($b['thumb'] ?? ''); if(preg_match('#^data:image/png;base64,#', $thumb)) file_put_contents("$d/previzualizare.png", base64_decode(substr($thumb, 22)));
     file_put_contents("$d/design.json", json_encode(['design' => $b['design'] ?? null, 'customInks' => $b['customInks'] ?? []], JSON_UNESCAPED_UNICODE));
     if($batPdf !== '') file_put_contents("$d/bun-de-tipar-semnat.pdf", $batPdf);
+    if($sigPng !== '') file_put_contents("$d/semnatura.png", $sigPng);
     $inks = array_values(array_unique(array_filter(array_map(fn($p) => $p['hex'], $plates))));
     $o = ['n' => $n, 'id' => $pid, 'offer' => 'OF-' . $n, 'projectId' => $pid, 'name' => str($b['name'] ?? 'Proiect', 200), 'status' => 'oferta', 'created' => now(), 'validUntil' => now() + (int)$C['offerDays']*86400000,
       'client' => $cl, 'delivery' => $ship, 'bat' => $batPdf !== '' ? ['file' => 'bun-de-tipar-semnat.pdf', 'by' => str($b['batBy'] ?? '', 160), 't' => now()] : null,
       'spec' => ['prod' => $job['prod'], 'label' => geo($C['products'][$job['prod']], $job['size'], $job['var'])['label'], 'size' => $job['size'], 'mat' => $job['mat'], 'thick' => $job['thick'], 'film' => $job['film'], 'filmHex' => $job['filmHex'], 'filmIn' => $job['filmIn'], 'filmInHex' => $job['filmInHex'], 'var' => $job['var'], 'qty' => $job['qty'], 'btd' => $job['btd'], 'sides' => $job['sides'], 'grams' => round($price['_grams'], 2), 'inks' => $inks, 'imp' => str($sp['imp'] ?? '', 80)],
       'price' => $tot, 'payMethod' => $pm, 'dist' => $D ? ['id' => (int)$D['id'], 'firma' => $D['firma'], 'disc' => (float)$D['disc']] : null,
       'internal' => ['outlined' => !empty($b['files']['outlined']), 'fixed' => round($price['_fixed'], 2), 'plates' => round($price['_plates'], 2), 'grams' => round($price['_grams'], 3)],
-      'plates' => $plates, 'consent' => $checkout ? ['bat' => true, 'terms' => true, 't' => now()] : null,
+      'plates' => $plates, 'consent' => $checkout ? ['bat' => true, 'terms' => true, 't' => now()] : null, 'job' => $job,
+      'proof' => $proof ? ['id' => (int)$proof['id'], 'ver' => (int)$proof['ver'], 'rev' => (string)$proof['rev'], 'signedAt' => now(), 'by' => trim($signer['nume'] . ($signer['firma'] ? ', ' . $signer['firma'] : ''))] : null,
       'events' => $checkout ? [['t' => now(), 's' => 'oferta', 'm' => 'comandă din coș, preț calculat automat; bun de tipar aprobat, termeni acceptați']] : [['t' => now(), 's' => 'oferta']], '_token' => $tok];
     // OP: comanda e fermă, așteaptă plata pe proformă; la termen: intră direct în lucru
     if($checkout && $pm === 'op'){ setStatus($o, 'acceptata', 'plată prin OP, factura proformă PF-' . $n); }
     if($checkout && $pm === 'termen'){ $o['pay'] = ['provider' => 'termen', 'due' => now() + (int)$D['termDays']*86400000, 'days' => (int)$D['termDays']]; setStatus($o, 'verificare', 'plată la termen, ' . (int)$D['termDays'] . ' zile'); }
+    if($proof) proofClaim((int)$proof['id'], $n, $signer);
     saveOrder($o);
+    if($locked) $pdo->commit();
+    }catch(Throwable $e){ if($locked && $pdo->inTransaction()) $pdo->rollBack(); if(!empty($proof) && isset($n)) proofRelease((int)$proof['id'], $n); throw $e; }
     db()->prepare('UPDATE eld_projects SET order_n = ? WHERE id = ? AND token = ?')->execute([$n, $pid, $tok]);
     if($checkout && $pm !== 'card'){
       codeUse($o); mailClient($o, $pm === 'op' ? 'acceptata' : 'termen');
       notifyOffice(($pm === 'op' ? 'Comandă nouă, plată prin OP' : 'Comandă nouă de la distribuitor, plată la termen') . " · {$o['id']} · " . ($cl['firma'] ?: $cl['nume']), officeSummary($o) . ($pm === 'op' ? '<p>Clientul a primit factura proformă PF-' . $n . '. După ce intră banii, marchează comanda ca plătită în administrare.</p>' : '<p>Comanda a intrat direct în lucru; scadența plății: ' . date('d.m.Y', (int)($o['pay']['due']/1000)) . '.</p>'), $pm === 'termen' ? orderFiles($n) : []);
-      if($pm === 'termen' && settings()['platesAuto'] === 'plata'){ try{ sendPlates($n); }catch(Throwable $e){ logLine('Clișee ' . $n . ': ' . $e->getMessage()); } }
+      if($pm === 'termen' && settings()['platesAuto'] === 'plata'){ plateEnqueue($o, 'semnare autorizată, plată la termen, credit rezervat'); try{ plateRun($n); }catch(Throwable $e){ logLine('Clișee ' . $n . ': ' . $e->getMessage()); } }
     }
     elseif($checkout) notifyOffice("Comandă nouă, în curs de plată cu cardul · {$o['id']} · " . ($cl['firma'] ?: $cl['nume']), officeSummary($o) . '<p>Clientul a trecut la plată. Când plata e confirmată, comanda intră în lucru singură.</p>');
     else { mailClient($o, 'oferta'); notifyOffice("Ofertă nouă · {$o['offer']} · " . ($cl['firma'] ?: $cl['nume']), officeSummary($o) . '<p>Clientul a primit oferta automat. Dacă o acceptă și plătește, comanda intră în lucru singură.</p>'); }
@@ -160,6 +190,13 @@ try{
     if(!$o || !hash_equals($o['_token'], $tok)) fail('Comanda nu a fost găsită în acest cont.', 404);
     if($o['status'] === 'expirata') fail('Oferta a expirat. Cere o ofertă nouă din proiect; prețul se recalculează pe loc.');
     if($o['status'] !== 'oferta' && $o['status'] !== 'acceptata') out(['status' => $o['status']]);
+    proofOkForPay($o);
+    // prețul ofertei se verifică din nou: dacă tarifele s-au schimbat, clientul acceptă o ofertă nouă
+    if(!empty($o['job'])){
+      $D0 = !empty($o['dist']['id']) ? distGet((int)$o['dist']['id']) : null; $prev = ctx(); ctx(['dist' => $D0]);
+      try{ $fresh = calcJob($o['job']); } finally { ctx($prev); }
+      if(abs((float)$fresh['net'] - (float)$o['price']['net']) > 0.005){ $o['validUntil'] = now() - 1; $o['events'][] = ['t' => now(), 's' => 'pret-schimbat', 'm' => 'tarif nou ' . nf($fresh['net']) . ' lei fără TVA']; saveOrder($o); fail('Tariful s-a schimbat de la emiterea ofertei (' . nf($o['price']['net']) . ' → ' . nf($fresh['net']) . ' lei fără TVA). Deschide proiectul ca să vezi oferta nouă și să o accepți.', 409); }
+    }
     $p = settings()['pay']; $pm = $o['payMethod'] ?? (cardOn() ? 'card' : 'op');
     if(empty($o['consent'])) $o['events'][] = ['t' => now(), 's' => 'acceptare', 'm' => 'bun de tipar aprobat, termeni acceptați'];
     if($pm === 'card' && $p === 'stripe'){ saveOrder($o); out(['redirect' => stripeCheckout($o)]); }

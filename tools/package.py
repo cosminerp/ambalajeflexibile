@@ -1,5 +1,7 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import os, shutil, subprocess, secrets, json, zipfile
-R='/home/claude/eld'; D=R+'/dist/designer-ambalaje'
+R=ROOT; D=R+'/dist/designer-ambalaje'
 subprocess.run(['node', R+'/tools/defjson.js', R+'/server/api/config.default.json'], check=True)
 for m in ['site','embed']: subprocess.run(['python3', R+'/tools/build.py', m], check=True)
 if os.path.exists(R+'/dist'): shutil.rmtree(R+'/dist')
@@ -7,7 +9,7 @@ os.makedirs(D+'/assets'); os.makedirs(D+'/api'); os.makedirs(D+'/admin'); dd='da
 shutil.copy(R+'/out/site.html', D+'/index.html'); shutil.copy(R+'/out/embed.html', D+'/embed.html')
 shutil.rmtree(D+'/assets'); shutil.copytree(R+'/assets', D+'/assets', ignore=shutil.ignore_patterns('*.json'))
 shutil.copy(R+'/src/cartus.js', D+'/assets/cartus.js'); shutil.copy(R+'/server/assets/cartus-admin.js', D+'/assets/cartus-admin.js')
-for f in ['index.php','lib.php','commerce.php','config.default.json']: shutil.copy(R+'/server/api/'+f, D+'/api/'+f)
+for f in ['index.php','lib.php','commerce.php','proofs.php','config.default.json']: shutil.copy(R+'/server/api/'+f, D+'/api/'+f)
 shutil.copy(R+'/server/admin/index.php', D+'/admin/index.php')
 pw = 'Electric-' + secrets.token_hex(4)
 open(R+'/dist/parola-initiala.txt','w').write(pw)
@@ -49,7 +51,7 @@ open(D+'/.user.ini','w').write("post_max_size = 64M\nupload_max_filesize = 64M\n
 open(D+'/'+dd+'/.htaccess','w').write("Require all denied\nDeny from all\n")
 open(D+'/'+dd+'/index.html','w').write('')
 shutil.copy(R+'/server/CITESTE-MA.txt', D+'/CITESTE-MA.txt')
-z = R+'/dist/designer-ambalaje-v2.0.zip'
+z = R+'/dist/designer-ambalaje-v3.0.zip'
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zf:
   for root,_,files in os.walk(R+'/dist/htdocs-root'):
     pass

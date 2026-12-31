@@ -1,6 +1,8 @@
 # v2.0: telefonul are fluxul lui: ambalajul sus, filele Produs și preț / Design, uneltele într-o foaie de jos
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 from run import *
 S='/tmp/shots/'
 async def main():

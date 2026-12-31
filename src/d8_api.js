@@ -44,8 +44,21 @@ function orderTotalsLocal(r, cd, ship){
   const codeDisc = cd && cd.ok ? cd.disc : 0, netAfter = +(r.net - codeDisc).toFixed(2), vat = +((netAfter + ship)*CFG.vat/100).toFixed(2);
   return {unit:r.unit, net:+r.net.toFixed(2), code:cd && cd.ok ? cd.code : '', codeLabel:cd && cd.ok ? cd.label : '', codeDisc, netAfter, ship:+ship.toFixed(2), vatPct:CFG.vat, vat, disc:r.disc ? Math.round(r.disc*100) : 0, distDisc:DIST ? DIST.disc : 0, total:+(netAfter + ship + vat).toFixed(2)};
 }
+/* demonstrație: aceleași reguli ca pe server pentru revizii (proba de semnat), ca să se poată verifica fluxul fără server */
+const demoRev = (job, design, inks) => cyrb53(JSON.stringify([job, (design && design.f && design.f.objects) || [], job.sides === 2 ? ((design && design.b && design.b.objects) || []) : [], inks || []]));
 const DB = {
   remote: !!API,
+  async proof(p){
+    if(API){ const r = await call('/proofs', p); return r.proof; }
+    const all = store.get('eld_proofs') || {}, rev = demoRev(p.job, p.design, p.customInks), now = Date.now();
+    const mine = Object.values(all).filter(x => x.pid === p.projectId).sort((a, b) => b.ver - a.ver), last = mine[0];
+    if(last && last.status === 'activa' && last.rev === rev && last.exp > now) return {id:last.id, ver:last.ver, rev, expires:last.exp, projectId:p.projectId};
+    for(const x of mine) if(x.status === 'activa') x.status = 'inlocuita';
+    const id = (store.get('eld_proof_seq') || 5000) + 1; store.set('eld_proof_seq', id);
+    const pr = {id, pid:p.projectId, ver:last ? last.ver + 1 : 1, rev, exp:now + CFG.offerDays*864e5, status:'activa'};
+    all[id] = pr; store.set('eld_proofs', all);
+    return {id, ver:pr.ver, rev, expires:pr.exp, projectId:p.projectId};
+  },
   async config(){ return API ? call('/config') : null; },
   async quote(job, code){ if(API) return call('/quote', Object.assign({}, job, code ? {code} : {})); const r = calcLocal(job); if(code) r.code = codeLocal(code, r.net); return r; },
   async ship(job, delivery, client){ if(API) return call('/ship', {job, delivery, client}); const r = calcLocal(job); return shipLocal(r.kg*1.04, delivery); },
@@ -76,21 +89,37 @@ const DB = {
   async nextId(){ if(API){ const r = await call('/projects/new', {}); return r.id; } const n = (store.get('eld_seq') || 1047) + 1; store.set('eld_seq', n); return 'FP-' + n; },
   async createOrder(payload){
     if(API){ const r = await call('/orders', payload); return r.order; }
+    // aceleași verificări ca serverul: proba aparține proiectului, e activă, neexpirată și are exact datele comenzii
+    const proofs = store.get('eld_proofs') || {}, pr = proofs[payload.proofId];
+    if(!pr || pr.pid !== payload.projectId) throw new Error('Bunul de tipar nu aparține acestui proiect. Verifică-l din nou și semnează.');
+    if(pr.status === 'inlocuita') throw new Error('Există o versiune mai nouă a proiectului, deschisă în altă filă. Reîncarcă pagina și semnează ultima versiune.');
+    if(pr.status !== 'activa') throw new Error('Această versiune a bunului de tipar a fost deja folosită pentru o comandă. Verifică-l din nou și semnează.');
+    if(pr.exp < Date.now()) throw new Error('Bunul de tipar a expirat. Verifică versiunea actuală și semnează din nou.');
+    if(pr.rev !== demoRev(payload.job, payload.design, payload.customInks)) throw new Error('Proiectul s-a schimbat după generarea bunului de tipar. Verifică noua versiune și semnează din nou.');
+    if(!/^data:image\/png;base64,/.test(payload.sig || '')) throw new Error('Lipsește semnătura. Semnează bunul de tipar și încearcă din nou.');
     const r = calcLocal(payload.job), kg = r.kg*1.04, sh = shipLocal(kg, payload.delivery);
     if(!sh.ok) throw new Error(sh.label + '. Alege alt mod de livrare.');
     const cd = payload.code ? codeLocal(payload.code, r.net) : null; if(cd && !cd.ok) throw new Error(cd.msg);
     const pm = payload.payMethod, allowed = PAY || ['card', 'op']; if(!allowed.includes(pm)) throw new Error('Alege o metodă de plată.');
     const n = payload.projectId.replace(/\D/g,''), price = orderTotalsLocal(r, cd, sh.cost || 0);
+    if(payload.expect && payload.expect.total != null && Math.abs(payload.expect.total - price.total) > 0.005) throw new Error(`Totalul s-a actualizat la ${nf(price.total)} lei. Verifică noul total și trimite din nou.`);
     if(pm === 'termen' && DIST && DIST.limit > 0 && DIST.open + price.total > DIST.limit) throw new Error(`Comanda depășește plafonul de credit (${nf(DIST.limit)} lei).`);
     const o = {n, id:payload.projectId, offer:'OF-'+n, projectId:payload.projectId, name:payload.name, status:pm === 'op' ? 'acceptata' : pm === 'termen' ? 'verificare' : 'oferta', created:Date.now(), validUntil:Date.now() + CFG.offerDays*864e5,
       client:payload.client, delivery:{method:payload.delivery, label:sh.label, cost:sh.cost||0}, thumb:payload.thumb, spec:payload.spec, price, payMethod:pm,
       dist:DIST ? {id:0, firma:DIST.firma, disc:DIST.disc} : null, pay:pm === 'termen' ? {provider:'termen', due:Date.now() + DIST.termDays*864e5, days:DIST.termDays} : null,
-      consent:payload.consent || null, bat:payload.bat ? {by:payload.batBy || '', t:Date.now()} : null, events:[{t:Date.now(), s:'oferta'}]};
+      consent:payload.consent || null, bat:payload.bat ? {by:payload.batBy || '', t:Date.now()} : null, events:[{t:Date.now(), s:'oferta'}],
+      proof:{id:pr.id, ver:pr.ver, rev:pr.rev, signedAt:Date.now(), by:[payload.signer && payload.signer.nume, payload.signer && payload.signer.firma].filter(Boolean).join(', ')}};
+    pr.status = 'semnata'; pr.order = n; store.set('eld_proofs', proofs);
     const all = store.get('eld_orders') || {}; all[n] = o; store.set('eld_orders', all);
     return o;
   },
   async getOrder(n){ if(API){ const r = await call('/orders/' + encodeURIComponent(n)); return r.order; } return (store.get('eld_orders') || {})[n]; },
-  async pay(n){ if(API) return call('/orders/' + encodeURIComponent(n) + '/pay', {}); return {demo:true}; },
+  async pay(n){
+    if(API) return call('/orders/' + encodeURIComponent(n) + '/pay', {});
+    const o = (store.get('eld_orders') || {})[n], pr = o && o.proof ? (store.get('eld_proofs') || {})[o.proof.id] : null;
+    if(!o || !pr || pr.status !== 'semnata' || String(pr.order) !== String(n) || pr.rev !== o.proof.rev) throw new Error('Pentru plată e nevoie de bunul de tipar semnat pentru versiunea curentă. Deschide proiectul, verifică bunul de tipar și semnează.');
+    return {demo:true};
+  },
   async demoPaid(n){ const all = store.get('eld_orders') || {}, o = all[n]; if(!o) return; o.status = 'verificare'; o.events.push({t:Date.now(), s:'platita'}, {t:Date.now(), s:'verificare'}); store.set('eld_orders', all); return o; },
   async magic(mail){ return call('/magic', {mail}); }
 };

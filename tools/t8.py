@@ -1,19 +1,21 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys, subprocess, time
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 import run
 from playwright.async_api import async_playwright
-D='/home/claude/eld/dist/designer-ambalaje'
+D=ROOT + '/dist/designer-ambalaje'
 srv = subprocess.Popen(['php','-S','127.0.0.1:8092','-t',D], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 async def route(r):
     if '127.0.0.1:8092' in r.request.url: return await r.continue_()
     return await run.route(r)
 async def main():
     async with async_playwright() as pw:
-        b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        b=await pw.chromium.launch(**run.CHROME,args=['--no-sandbox'])
         ap=await (await b.new_context(viewport={'width':1366,'height':860})).new_page(); errs=[]
         ap.on('pageerror', lambda e: errs.append(str(e))); ap.on('console', lambda m: m.type=='error' and errs.append(m.text))
         await ap.route('**/*', route)
-        await ap.goto('http://127.0.0.1:8092/admin/'); await ap.fill('input[name=p]', open('/home/claude/eld/dist/parola-initiala.txt').read().strip()); await ap.click('button'); await ap.wait_for_timeout(600)
+        await ap.goto('http://127.0.0.1:8092/admin/'); await ap.fill('input[name=p]', open(ROOT + '/dist/parola-initiala.txt').read().strip()); await ap.click('button'); await ap.wait_for_timeout(600)
         await ap.goto('http://127.0.0.1:8092/admin/?t=chenar'); await ap.wait_for_timeout(1500)
         await ap.screenshot(path='/tmp/a_chenar.png')
         sw = await ap.evaluate("document.documentElement.scrollWidth - innerWidth"); print('hscroll', sw)

@@ -85,6 +85,13 @@ function renderAlege(){
 
 /* ===================== EDITOR: PANOUL DIN STÂNGA ===================== */
 let PRICE = null, QTY_CUSTOM = false;
+/* prețul afișat e întotdeauna cel confirmat de server pentru configurația curentă: la orice schimbare se invalidează
+   pe loc (chiar înainte de recalculare), răspunsurile pentru o configurație veche se ignoră, iar la eroare apare reîncercarea */
+const QST = {key:'', busy:false, err:''};
+const quoteKey = () => JSON.stringify([jobSpec(), S.code || '', DIST ? DIST.email : '', CFG.v || 0]);
+const priceOk = () => !!(PRICE && PRICE._key === QST.key && QST.key === quoteKey() && !QST.err && !QST.busy);
+function invalidatePrice(){ const k = quoteKey(); if(k === QST.key && (PRICE || QST.busy)) return; QST.key = k; QST.err = ''; PRICE = null; gateOrder(); }
+function gateOrder(){ const b = $('btnOrder'); if(!b) return; const e = lastChecks.some(c => c.l === 'e'); b.disabled = e || !priceOk(); b.title = e ? 'Rezolvă întâi verificările marcate cu roșu' : !priceOk() ? 'Așteptăm prețul confirmat' : ''; const bi = $('buyInfo'); if(bi) bi.innerHTML = buyBarHtml(); }
 const PSHORT = {plic:'Plic curier', maieu:'Maieu', banana:'Banană', sac:'Sac', menajer:'Sac menajer', folie:'Folie'};
 function sizeLabel(P, z){ return P.kind === 'plic' ? `${z[0]} × ${z[1]} mm + clapetă ${P.flap}` : P.kind === 'folie' ? `lățime ${z[0]} mm · raport ${z[1]}` : typeof z[2] === 'string' ? `${z[2]} · ${z[0]} × ${z[1]} mm` : `${z[0]} × ${z[1]} mm${z[2] ? ` · pliuri ${z[2]}` : ''}`; }
 /* plăcuțele de tipar cu costul lor (ca la server) */
@@ -164,7 +171,8 @@ const r2 = v => Math.round(v*100)/100;
 function totalsOf(r, ship){ const cd = r && r.code && r.code.ok ? r.code.disc : 0, net = r2(r.net - cd), vat = r2((net + (ship || 0))*CFG.vat/100); return {cd, net, vat, total:r2(net + (ship || 0) + vat)}; }
 function buyBarHtml(){
   const P = CFG.products[S.prod], r = PRICE, u = P.unit === 'kg' ? 'kg' : 'buc';
-  if(!r) return `<span class="bq">Calculăm prețul…</span>`;
+  if(QST.err) return `<span class="bq err" role="alert">Nu am primit prețul. <button type="button" class="lnk" id="qRetry">Reîncearcă</button></span>`;
+  if(!r || !priceOk()) return `<span class="bq" role="status">Recalculăm prețul…</span>`;
   const t = totalsOf(r);
   return `<span class="bq">${ni(S.qty)} ${u} × ${nf(r.unit, P.unit === 'kg' ? 2 : 4)} lei + TVA</span><b class="bt">${nf(t.total)} lei<small>cu TVA</small></b>`;
 }
@@ -347,23 +355,29 @@ function jobSpec(qty){
 }
 
 function refreshPrice(){
-  clearTimeout(qT);
+  clearTimeout(qT); invalidatePrice(); QST.busy = true; gateOrder();
   qT = setTimeout(async () => {
-    const seq = ++qSeq;
+    const seq = ++qSeq, key = quoteKey(); QST.key = key; QST.busy = true; QST.err = '';
     try{
       const r = await DB.quote(jobSpec(), S.code || '');
-      if(seq !== qSeq) return;
-      PRICE = r; PRICE._prod = S.prod; $('buyInfo').innerHTML = buyBarHtml();
+      if(seq !== qSeq || key !== quoteKey()) return;               // răspuns pentru o configurație veche: îl ignorăm
+      PRICE = r; PRICE._prod = S.prod; PRICE._key = key; QST.busy = false; gateOrder();
       const ae = document.activeElement;
       if(ae && ae.closest && ae.closest('#pLeft') && ae.tagName === 'INPUT' && !/checkbox|radio|button|color/.test(ae.type)){ const pb = $('pbox'); if(pb) pb.innerHTML = priceBoxHtml(); } else renderLeft();
       if(VIEW_NOW === 'cerere') renderCrSum();
-    }catch(e){ const pb = $('pbox'); if(pb) pb.innerHTML = `<div class="err">Prețul nu s-a putut calcula: ${esc(e.message)} Modifică opțiunea sau sună-ne la +40 237 22 10 82.</div>`; }
+    }catch(e){
+      if(seq !== qSeq) return;
+      PRICE = null; QST.busy = false; QST.err = e.message || 'eroare'; gateOrder();
+      const pb = $('pbox'); if(pb) pb.innerHTML = `<div class="err" role="alert">Nu am primit prețul (${esc(QST.err)}). <button type="button" class="lnk" id="qRetry">Reîncearcă</button> Grafica și opțiunile tale rămân salvate.</div>`;
+      if(VIEW_NOW === 'cerere') renderCrSum();
+    }
   }, 180);
 }
 
 /* ===================== VERIFICĂRI + ACTUALIZARE GENERALĂ ===================== */
 let chT = 0, lastChecks = [];
 function changed(fast){ if(typeof refreshMini === 'function') refreshMini();
+  try{ invalidatePrice(); }catch(e){}
   clearTimeout(chT);
   chT = setTimeout(() => {
     purgeCustom();
@@ -373,7 +387,7 @@ function changed(fast){ if(typeof refreshMini === 'function') refreshMini();
     lastChecks = checks(pl);
     const e = lastChecks.filter(c => c.l === 'e').length, w = lastChecks.filter(c => c.l === 'w').length;
     $('ckline').innerHTML = `<button type="button" class="ck ${e ? 'e' : w ? 'w' : ''}" id="ckBtn">${e ? `${e} de rezolvat` : w ? `${w} ${w===1?'atenționare':'atenționări'}` : '✓ Gata de tipar'}</button>`;
-    $('btnOrder').disabled = !!e; $('btnOrder').title = e ? 'Rezolvă întâi verificările marcate cu roșu' : ''; $('buyInfo').innerHTML = buyBarHtml();
+    gateOrder();
     const ae = document.activeElement, typing = (id) => ae && ae.closest && ae.closest(id) && ((ae.tagName === 'INPUT' && !/checkbox|radio|button/.test(ae.type)) || ae.tagName === 'TEXTAREA');
     if(!typing('#pLeft')) renderLeft(); else { const pb = $('pbox'); if(pb) pb.innerHTML = priceBoxHtml(); renderPbSum(); }
     if(!typing('#pRight')){ if(cv().getActiveObject() || RT === 'culori') refreshCtx(); renderLayers(); }
@@ -444,12 +458,16 @@ const PAYI = {card:['Card bancar', () => `Pe pagina securizată a ${CFG.payProvi
   termen:['Ordin de plată la termen', () => { const d = new Date(Date.now() + ((DIST && DIST.termDays) || 30)*864e5); return `Comanda intră direct în producție; plătești până la ${d.toLocaleDateString('ro-RO')} (${(DIST && DIST.termDays) || 30} zile).${DIST && DIST.limit > 0 ? ` Plafon: ${nf(DIST.limit)} lei, din care ai de plătit ${nf(DIST.open)} lei.` : ''}`; }]};
 function payList(){ return (PAY && PAY.length ? PAY : ['card', 'op']).filter(m => m !== 'termen' || DIST); }
 function shipKey(){ const c = CR.c || {}; return [CR.delivery, c.jud, c.oras, S.prod, S.size, S.mat, S.thick, S.qty, S.var].join('|'); }
-async function ensureShip(){
-  const k = shipKey(); if(SHIP.key === k) return; SHIP = {key:k, r:null};
-  try{ const r = await DB.ship(jobSpec(), CR.delivery, CR.c || {}); if(SHIP.key === k){ SHIP.r = r; renderCrSum(); } }
-  catch(e){ if(SHIP.key === k){ SHIP.r = {ok:false, label:e.message}; renderCrSum(); } }
+async function ensureShip(force){
+  const k = shipKey(); if(SHIP.key === k && !force && !(SHIP.r && SHIP.r.err)) return; SHIP = {key:k, r:null};
+  if(VIEW_NOW === 'cerere') renderCrSum();
+  const lim = new Promise((_, no) => setTimeout(() => no(new Error('serverul nu a răspuns la timp')), 12000));
+  try{ const r = await Promise.race([DB.ship(jobSpec(), CR.delivery, CR.c || {}), lim]); if(SHIP.key === k){ SHIP.r = r; renderCrSum(); } }
+  catch(e){ if(SHIP.key === k){ SHIP.r = {ok:false, err:true, label:e.message}; renderCrSum(); } }
 }
 async function renderCerere(){
+  const proofReady = ensureProof();
+  if(PROOF.key !== revKey()) resetApproval();
   const P = CFG.products[S.prod], r = PRICE, kg = (r ? r.kg : 0)*1.04, fanOk = kg <= CFG.ship.fanMaxKg, c = CR.c || {};
   if(CR.delivery === 'fan' && !fanOk) CR.delivery = 'pallex';
   const pays = payList(); if(!pays.includes(CR.pay)) CR.pay = pays[0];
@@ -484,16 +502,19 @@ async function renderCerere(){
     <p class="err" id="crErr" role="alert"></p></form>`;
   await renderCrSum(true);
   initSigPad(); batPreview(); ensureShip();
+  proofReady.then(() => { initSigPad(); batPreview(); renderCrSum(); });
 }
-let CRTH = {key:'', f:'', b:''};
+let CRTH = {key:'', f:'', b:''}, CRTOT = null;
 async function renderCrSum(fresh){
   const P = CFG.products[S.prod], pl = plateList(), r = PRICE, u = P.unit === 'kg' ? 'kg' : 'buc';
-  if(!r){ $('crSum').innerHTML = '<div class="cb">Calculăm prețul…</div>'; return; }
+  CRTOT = null;
+  if(!r || !priceOk()){ $('crSum').innerHTML = QST.err ? `<div class="cb"><p class="err" role="alert">Nu am primit prețul (${esc(QST.err)}).</p><button type="button" class="btn" id="qRetry">Reîncearcă</button> <a class="lnk" href="#editor">Înapoi la proiect</a></div>` : '<div class="cb" role="status">Recalculăm prețul…</div>'; return; }
   const two = P.kind !== 'folie', thk = JSON.stringify([S.prod, S.size, S.film, S.mat, S.sides, sideObjs('f').length, sideObjs('b').length, S.name]);
   if(fresh || CRTH.key !== thk){ const [tf, tb] = await Promise.all([mockPNG('f', 300), two ? mockPNG('b', 300) : null]); CRTH = {key:thk, f:tf, b:tb}; }
   const sh = SHIP.key === shipKey() ? SHIP.r : null, ship = sh && sh.ok ? sh.cost : null, t = totalsOf(r, ship || 0), cd = r.code && r.code.ok ? r.code : null;
-  const ready = sh && sh.ok, card = CR.pay === 'card';
-  const label = !ready ? 'Calculăm transportul…' : card ? svgI('lock',18) + 'Plătește ' + nf(t.total) + ' lei' : CR.pay === 'op' ? 'Trimite comanda și primește proforma' : 'Trimite comanda';
+  const ready = sh && sh.ok, card = CR.pay === 'card', shErr = sh && !sh.ok;
+  if(ready) CRTOT = t;
+  const label = !sh ? 'Calculăm transportul…' : shErr ? 'Alege o livrare disponibilă' : card ? svgI('lock',18) + 'Plătește ' + nf(t.total) + ' lei' : CR.pay === 'op' ? 'Trimite comanda și primește proforma' : 'Trimite comanda';
   $('crSum').innerHTML = `<div class="ch"><h3>Comanda ta</h3><a class="lnk" href="#editor">Modifică</a></div><div class="cb">
     <div class="thumbs2"><figure><img src="${CRTH.f}" alt="Fața ambalajului"><figcaption>Față</figcaption></figure>${CRTH.b ? `<figure><img src="${CRTH.b}" alt="Verso-ul ambalajului"><figcaption>Verso${S.sides === 2 ? '' : ', fără tipar'}</figcaption></figure>` : ''}</div>
     <h3 style="font-size:18px;margin:0 0 2px">${esc(S.name)}</h3>
@@ -503,7 +524,8 @@ async function renderCrSum(fresh){
     ${r.disc ? `<div class="coline sub"><span>Reducere Bags to Door</span><b class="g">−${Math.round(r.disc*100)}%, inclusă</b></div>` : ''}
     ${r.dist && r.dist.disc ? `<div class="coline sub"><span>Preț de distribuitor</span><b class="g">−${nf(r.dist.disc, 0)}%, inclus</b></div>` : ''}
     ${cd ? `<div class="coline sub"><span>Cod ${esc(cd.code)}, ${esc(cd.label)}</span><b class="g">−${nf(cd.disc)} lei</b></div>` : ''}
-    <div class="coline"><span>Livrare: ${esc(sh ? sh.label : 'se calculează…')}</span><b>${sh ? (sh.ok ? (sh.cost ? nf(sh.cost) + ' lei' : 'gratuit') : '—') : '…'}</b></div>
+    <div class="coline"><span>Livrare: ${esc(sh ? (sh.err ? 'nu am primit tariful' : sh.label) : 'se calculează…')}</span><b>${sh ? (sh.ok ? (sh.cost ? nf(sh.cost) + ' lei' : 'gratuit') : '—') : '…'}</b></div>
+    ${shErr ? `<div class="note y" role="alert"><span>${sh.err ? `Nu am primit tariful de transport (${esc(sh.label)}). Adresa ta rămâne completată.` : esc(sh.label) + '.'} <button type="button" class="lnk" id="shipRetry">Reîncearcă</button>${CR.delivery !== 'ridicare' ? ' sau <button type="button" class="lnk" data-dm="ridicare">ridică din fabrică, gratuit</button>' : ''}</span></div>` : ''}
     <div class="coline sub"><span>TVA ${CFG.vat}%</span><b>${ready ? nf(t.vat) + ' lei' : '…'}</b></div>
     <div class="coline tot"><span>Total de plată</span><b>${ready ? nf(t.total) + ' lei' : '…'}</b></div>
     ${codeFieldHtml(r.code)}
@@ -515,8 +537,34 @@ async function renderCrSum(fresh){
 /* ===================== BUNUL DE TIPAR (PDF de semnat online) =====================
    O pagină A4 culcată: fața și verso-ul unul lângă altul (verso-ul apare mereu; dacă nu se tipărește e gol și marcat NETIPĂRIT),
    specificațiile, culorile de tipar și semnătura clientului. Se generează în browser și pleacă împreună cu comanda. */
-const SIG = {has:false, strokes:[]};
+const SIG = {has:false, strokes:[], rev:''};
 let BATBASE = null, BATSEQ = 0;
+/* revizia curentă: bunul de tipar, semnătura și acordurile țin de o singură versiune a proiectului.
+   Cheia locală detectează orice schimbare (produs, cantitate, material, grosime, folie, fețe, culori, grafică); serverul
+   înregistrează proba și îi dă un hash propriu, iar comanda se acceptă doar pentru acea revizie, semnată. */
+const PROOF = {key:'', pid:'', id:0, ver:0, rev:'', exp:0, seq:0, err:'', busy:false};
+function cyrb53(str, seed = 0){
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for(let i = 0, ch; i < str.length; i++){ ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+}
+function proofPayload(){ const d = designState(); return {job:jobSpec(), design:{f:d.f, b:d.b}, customInks:S.custom || []}; }
+function revKey(pl){ pl = pl || proofPayload(); return cyrb53(JSON.stringify([CUR.id, pl.job, pl.design.f.objects, pl.job.sides === 2 ? pl.design.b.objects : [], pl.customInks])); }
+function resetApproval(){ SIG.has = false; SIG.strokes = []; SIG.rev = ''; BATBASE = null; const c = CR.c || {}; c.terms = false; c.gdpr = false; c.export = false; c.bat = false; }
+async function ensureProof(force){
+  const pl = proofPayload(), key = revKey(pl);
+  if(!force && PROOF.key === key && PROOF.id && PROOF.exp > Date.now()) return true;
+  if(PROOF.key !== key || PROOF.pid !== CUR.id) resetApproval();
+  const seq = ++PROOF.seq; Object.assign(PROOF, {key, pid:CUR.id, id:0, ver:0, rev:'', exp:0, err:'', busy:true});
+  try{
+    const r = await DB.proof(Object.assign({projectId:CUR.id}, pl));
+    if(seq !== PROOF.seq) return false;                                    // răspuns întârziat pentru o versiune veche: îl ignorăm
+    Object.assign(PROOF, {id:r.id, ver:r.ver, rev:r.rev, exp:r.expires, busy:false}); BATBASE = null; return true;
+  }catch(e){ if(seq === PROOF.seq){ PROOF.err = e.message; PROOF.busy = false; } return false; }
+}
+const proofLabel = () => PROOF.id ? `Proiect ${CUR.id} · versiunea ${PROOF.ver} · revizia ${String(PROOF.rev).slice(0, 8).toUpperCase()}` : '';
 const loadScript = (src) => new Promise((ok, no) => { if([...document.scripts].some(x => x.src === src)) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(new Error('Nu s-a putut încărca generatorul de PDF. Verifică internetul și încearcă din nou.')); document.head.appendChild(e); });
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 const imgOf = src => new Promise(r => { if(!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
@@ -527,6 +575,7 @@ async function batBase(){
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#e6332a'; x.fillRect(0, 0, W, 12);
   const lg = await imgOf(IMG.logo); if(lg) x.drawImage(lg, 60, 44, 70*lg.width/lg.height, 70);
   T('BUN DE TIPAR', 300, 92, 44, 800); T(`${S.name} · ${P.n} · ${g.label}`, 300, 128, 22, 500, '#4b5262');
+  if(PROOF.id) T(proofLabel(), W - 60, 132, 17, 600, '#4b5262', 'right');
   const d = new Date(), dd = `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;
   T(`Data: ${dd}`, W - 60, 82, 20, 600, '#4b5262', 'right'); T(`Proiect: ${CUR.id || 'nou'}`, W - 60, 110, 20, 500, '#4b5262', 'right');
   x.fillStyle = '#e3e6eb'; x.fillRect(60, 160, W - 120, 2);
@@ -598,7 +647,9 @@ async function batPdf(canvas){
 const b64 = buf => { let s = '', u = new Uint8Array(buf); for(let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 function batWho(){ const c = CR.c || {}; return [c.nume, CR.tip === 'pj' ? c.firma : ''].filter(Boolean).join(', '); }
 async function batPreview(){
-  const seq = ++BATSEQ;
+  const seq = ++BATSEQ, st = $('batSt');
+  if(st){ st.hidden = !(PROOF.busy || PROOF.err); st.innerHTML = PROOF.err ? `${esc(PROOF.err)} <button type="button" class="lnk" id="proofRetry">Reîncearcă</button>` : PROOF.busy ? 'Pregătim bunul de tipar pentru versiunea curentă…' : ''; }
+  if(!PROOF.id){ if($('batImg')) $('batImg').removeAttribute('src'); return; }
   if(!BATBASE) BATBASE = await batBase();
   if(seq !== BATSEQ || !$('batImg')) return;
   $('batImg').src = batWithSig(BATBASE, batWho()).toDataURL('image/jpeg', 0.82);
@@ -613,13 +664,14 @@ function initSigPad(){
   const pt = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left)/b.width, (e.clientY - b.top)/b.height]; };
   c.onpointerdown = e => { c.setPointerCapture(e.pointerId); cur = [pt(e)]; SIG.strokes.push(cur); e.preventDefault(); };
   c.onpointermove = e => { if(!cur) return; cur.push(pt(e)); redraw(); e.preventDefault(); };
-  c.onpointerup = c.onpointercancel = () => { if(!cur) return; if(cur.length > 2){ SIG.has = SIG.strokes.reduce((n, s) => n + s.length, 0) > 12; } cur = null; $('sigW').classList.toggle('on', SIG.has); batPreview(); };
+  c.onpointerup = c.onpointercancel = () => { if(!cur) return; if(cur.length > 2){ SIG.has = SIG.strokes.reduce((n, s) => n + s.length, 0) > 12; SIG.rev = SIG.has ? PROOF.rev : ''; } cur = null; $('sigW').classList.toggle('on', SIG.has); batPreview(); };
 }
 
 function batSectionHtml(){
   return `<div class="stepc"><i>4</i>Bun de tipar</div>
     <div class="bat"><button type="button" class="batp" id="batOpen" title="Mărește bunul de tipar"><img id="batImg" alt="Bunul de tipar: fața și verso-ul, specificațiile și culorile"></button>
     <div class="batr"><p>Verifică fața și verso-ul exact cum vor fi tipărite. <b>Semnătura ta aprobă tiparul</b>: grafica, dimensiunile și culorile din bunul de tipar.</p>
+      <p class="note" id="batSt" role="status" hidden></p>
       <div class="sigw" id="sigW"><canvas id="sigPad" aria-label="Semnătura ta"></canvas><span>Semnează aici, cu degetul sau cu mouse-ul</span></div>
       <div class="sigb"><button type="button" class="btn sm" id="sigClear">Șterge semnătura</button><button type="button" class="btn sm" id="batDl">${svgI('doc',16)}Descarcă PDF</button></div></div></div>`;
 }

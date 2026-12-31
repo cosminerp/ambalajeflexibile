@@ -1,7 +1,9 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 from run import *
-S='/home/claude/eld/shots/'
+S=ROOT + '/shots/'
 async def main():
     async with async_playwright() as pw:
         b,pg,errs=await page(pw)

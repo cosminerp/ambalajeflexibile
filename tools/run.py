@@ -1,6 +1,10 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+# navigatorul: variabila ELD_CHROME (calea unui Chrome/Chromium local) sau Chromium-ul instalat de Playwright
+CHROME = {'executable_path': _os.environ['ELD_CHROME']} if _os.environ.get('ELD_CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if _os.path.exists('/usr/bin/google-chrome') else {})
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
-ROOT='/home/claude/eld'
+ROOT=ROOT
 MAP={'fabric@5.3.0/dist/fabric.min.js':'node_modules/fabric/dist/fabric.min.js','imagetracerjs@1.2.6/imagetracer_v1.2.6.js':'node_modules/imagetracerjs/imagetracer_v1.2.6.js','qrcode-generator@1.4.4/qrcode.js':'node_modules/qrcode-generator/qrcode.js','opentype.js@1.3.4/dist/opentype.min.js':'node_modules/opentype.js/dist/opentype.min.js','jspdf/2.5.1/jspdf.umd.min.js':'node_modules/jspdf/dist/jspdf.umd.min.js','pdf.js/3.11.174/pdf.min.js':'node_modules/pdfjs-dist/build/pdf.min.js','pdf.js/3.11.174/pdf.worker.min.js':'node_modules/pdfjs-dist/build/pdf.worker.min.js'}
 def fontfile(u):
     if '@fontsource/' not in u: return None
@@ -37,7 +41,7 @@ async def sign(pg):
     for i in range(24): await pg.mouse.move(b['x']+20+i*10, b['y']+70+((i%6)-3)*9)
     await pg.mouse.up(); await pg.wait_for_timeout(600)
 async def page(pw, w=1400, h=900, mobile=False):
-    b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await pw.chromium.launch(**CHROME,args=['--no-sandbox'])
     ctx=await b.new_context(viewport={'width':w,'height':h}, device_scale_factor=1, is_mobile=mobile, has_touch=mobile)
     pg=await ctx.new_page(); errs=[]
     pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') else None)

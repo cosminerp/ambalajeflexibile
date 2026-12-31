@@ -1,10 +1,12 @@
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys, os, subprocess, time, json, re
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 from run import MAP, ROOT, fontfile
 import run
 from playwright.async_api import async_playwright
-S='/home/claude/eld/shots/'
-D='/home/claude/eld/dist/designer-ambalaje'
+S=ROOT + '/shots/'
+D=ROOT + '/dist/designer-ambalaje'
 srv = subprocess.Popen(['php','-S','127.0.0.1:8090','-t',D], stdout=subprocess.DEVNULL, stderr=open('/tmp/php.log','w'))
 time.sleep(1)
 async def route(r):
@@ -19,7 +21,7 @@ async def route(r):
     return await r.abort()
 async def main():
     async with async_playwright() as pw:
-        b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        b=await pw.chromium.launch(**run.CHROME,args=['--no-sandbox'])
         ctx=await b.new_context(viewport={'width':1400,'height':900})
         pg=await ctx.new_page(); errs=[]
         pg.on('console', lambda m: errs.append(m.type+': '+m.text) if m.type in ('error','warning') else None)
@@ -29,7 +31,7 @@ async def main():
         print('remote', await pg.evaluate('ELD.DB.remote'), await pg.evaluate('ELD.CUR.id'))
         await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(2000)
         print('price', await pg.evaluate("document.getElementById('pbox').innerText.split('\\n').slice(0,2).join(' | ')"))
-        await pg.set_input_files('#fileIn','/home/claude/eld/test/logo.png'); await pg.wait_for_timeout(2500)
+        await pg.set_input_files('#fileIn',ROOT + '/test/logo.png'); await pg.wait_for_timeout(2500)
         await pg.click('#upAdd'); await pg.wait_for_timeout(1500)
         await pg.check('#btdChk'); await pg.wait_for_timeout(1500)
         print('price2', await pg.evaluate("document.getElementById('pbox').innerText.split('\\n').slice(0,4).join(' | ')"))
@@ -45,7 +47,7 @@ async def main():
         await pg.screenshot(path=S+'62_srv_proiecte.png')
         # admin
         ap=await ctx.new_page(); await ap.route('**/*', route)
-        await ap.goto('http://127.0.0.1:8090/admin/'); await ap.fill('input[name=p]', open('/home/claude/eld/dist/parola-initiala.txt').read().strip()); await ap.click('button')
+        await ap.goto('http://127.0.0.1:8090/admin/'); await ap.fill('input[name=p]', open(ROOT + '/dist/parola-initiala.txt').read().strip()); await ap.click('button')
         await ap.wait_for_timeout(800); await ap.screenshot(path=S+'63_adm_list.png', full_page=True)
         await ap.click('table.list tr:nth-child(2) a'); await ap.wait_for_timeout(800)
         await ap.fill('input[name=ref]','OP 123'); await ap.click('button.b.g'); await ap.wait_for_timeout(1500)

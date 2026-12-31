@@ -1,9 +1,11 @@
 # v1.5: plicul coextrudat (exterior + interior) — preț identic server/client, combinațiile închise refuzate, verso afișat mereu
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys, os, subprocess, time
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 import run
 from playwright.async_api import async_playwright
-D='/home/claude/eld/dist/designer-ambalaje'
+D=ROOT + '/dist/designer-ambalaje'
 srv = subprocess.Popen(['php','-S','127.0.0.1:8092','-t',D], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 async def route(r):
     u=r.request.url
@@ -12,7 +14,7 @@ async def route(r):
 JOB = """(()=>{ const S=ELD.S; const pl=ELD.plateList(); const j=ELD.jobSpec(); j.plates=pl.map(p=>({side:p.side,ink:p.ink,custom:false,w:+p.w.toFixed(1),h:+p.h.toFixed(1),raster:!!p.raster})); return j; })()"""
 async def main():
     async with async_playwright() as pw:
-        b=await pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        b=await pw.chromium.launch(**run.CHROME,args=['--no-sandbox'])
         pg=await (await b.new_context(viewport={'width':1400,'height':900})).new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route('**/*', route)

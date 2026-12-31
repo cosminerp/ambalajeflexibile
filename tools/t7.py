@@ -1,10 +1,12 @@
 # v2.0: același preț pe server și în pagină (demonstrație), pentru toate produsele, grosimile, culorile, verso, cod și distribuitor.
 # Pe site, pagina nu mai primește costurile; de aceea comparăm calculul din varianta demonstrativă cu serverul PHP.
+import os as _os
+ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys, os, subprocess, time, json, urllib.request
-sys.path.insert(0,'/home/claude/eld/tools')
+sys.path.insert(0,ROOT + '/tools')
 import run
 from playwright.async_api import async_playwright
-D='/home/claude/eld/dist/designer-ambalaje'
+D=ROOT + '/dist/designer-ambalaje'
 srv = subprocess.Popen(['php','-S','127.0.0.1:8091','-t',D], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
 def quote(job, hdr={}):
     rq = urllib.request.Request('http://127.0.0.1:8091/api/index.php?r=/quote', json.dumps(job).encode(), {'Content-Type':'application/json', **hdr})

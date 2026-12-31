@@ -3,8 +3,9 @@
    Prețuri, proiecte, oferte, plăți (Stripe / BT iPay / ordin de plată), FAN Courier, e-mailuri. */
 declare(strict_types=1);
 
-const ELD_VER = '2.0';
+const ELD_VER = '3.0';
 require __DIR__ . '/commerce.php';
+require __DIR__ . '/proofs.php';
 date_default_timezone_set('Europe/Bucharest');
 function isSvg(string $s): bool { return strlen($s) < 30*1024*1024 && (bool)preg_match('/^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]/', $s) && !preg_match('/<script|\son\w+\s*=|javascript:/i', $s); }
 const ELD_ROOT = __DIR__ . '/..';
@@ -48,7 +49,7 @@ function db(): PDO {
   $pdo->exec('CREATE TABLE IF NOT EXISTS eld_projects (id VARCHAR(32) PRIMARY KEY, token VARCHAR(64), name VARCHAR(200), prod VARCHAR(20), label VARCHAR(200), qty BIGINT, created BIGINT, updated BIGINT, order_n BIGINT, thumb LONGTEXT, design LONGTEXT)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS eld_orders (n BIGINT PRIMARY KEY, token VARCHAR(64), project_id VARCHAR(32), status VARCHAR(20), created BIGINT, updated BIGINT, email VARCHAR(200), data LONGTEXT)');
   foreach(['CREATE INDEX eld_p_tok ON eld_projects (token)', 'CREATE INDEX eld_o_tok ON eld_orders (token)', 'CREATE INDEX eld_o_mail ON eld_orders (email)'] as $q){ try{ $pdo->exec($q); }catch(Throwable $e){} }
-  commerceSchema($pdo);
+  commerceSchema($pdo); proofSchema($pdo);
   return $pdo;
 }
 function kv(string $k, $def = null){
@@ -62,10 +63,10 @@ function kvSet(string $k, ?string $v): void {
   if(!$u->rowCount()){ try{ $d->prepare('INSERT INTO eld_kv (k, v) VALUES (?, ?)')->execute([$k, $v]); }catch(Throwable $e){ $d->prepare('UPDATE eld_kv SET v = ? WHERE k = ?')->execute([$v, $k]); } }
 }
 function nextSeq(string $k, int $start): int {
-  $d = db(); $d->beginTransaction();
+  $d = db(); $own = !$d->inTransaction(); if($own) $d->beginTransaction();
   try{
-    $v = (int)kv($k, (string)$start) + 1; kvSet($k, (string)$v); $d->commit(); return $v;
-  }catch(Throwable $e){ $d->rollBack(); throw $e; }
+    $v = (int)kv($k, (string)$start) + 1; kvSet($k, (string)$v); if($own) $d->commit(); return $v;
+  }catch(Throwable $e){ if($own) $d->rollBack(); throw $e; }
 }
 
 /* ---------------- configurație: implicită + modificările din administrare ---------------- */
@@ -443,7 +444,7 @@ function markPaid(int $n, string $provider, string $ref, float $amount): bool {
   saveOrder($o); codeUse($o);
   mailClient($o, 'platita');
   notifyOffice("Comandă plătită · {$o['id']} · " . nf($o['price']['total']) . ' lei', officeSummary($o) . '<p><a href="' . h(siteUrl() . 'admin/?n=' . $o['n']) . '">Deschide comanda în administrare</a></p>', orderFiles($o['n']));
-  if(settings()['platesAuto'] === 'plata'){ try{ sendPlates($o['n']); }catch(Throwable $e){ logLine('Clișee ' . $n . ': ' . $e->getMessage()); } }
+  if(settings()['platesAuto'] === 'plata'){ plateEnqueue($o, 'plată confirmată ' . $provider); try{ plateRun($n); }catch(Throwable $e){ logLine('Clișee ' . $n . ': ' . $e->getMessage()); } }
   return true;
 }
 function orderFiles(int $n): array { $d = orderDir($n); $out = []; foreach(['fata.svg', 'verso.svg', 'previzualizare.png'] as $f) if(is_file("$d/$f")) $out[] = "$d/$f"; return $out; }
@@ -456,8 +457,10 @@ function plateOrderText(array $o): string {
   $t .= "\nFișierele de separație (SVG, la scară 1:1 în mm) sunt atașate. Negru = zonă cu cerneală. " . (!empty($o['internal']['outlined']) ? "Textele sunt convertite în contururi.\n" : "ATENȚIE: unele texte nu au putut fi convertite în contururi; verificați fonturile.\n") . "Vă rugăm confirmați termenul de livrare la " . settings()['officeMail'] . ".\n";
   return $t;
 }
+/* trimiterea directă de altădată, păstrată doar pentru compatibilitate: acum totul trece prin coada din proofs.php */
 function sendPlates(int $n): void {
   $o = loadOrder($n); if(!$o) return;
+  plateEnqueue($o, 'manual'); plateRun($n); return;
   $d = orderDir($n); $txt = plateOrderText($o); file_put_contents("$d/comanda-clisee.txt", $txt);
   $files = glob("$d/cliseu-*.svg") ?: [];
   $att = $files;
