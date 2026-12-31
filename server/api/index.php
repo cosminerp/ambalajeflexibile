@@ -17,9 +17,10 @@ function body(): array {
 }
 function needTok(string $t): string { if(!$t) fail('Sesiune lipsă. Reîncarcă pagina.', 401); return $t; }
 function back(string $url): never { header('Location: ' . $url, true, 303); exit; }
+function orderMine(array $o, string $tok): bool { if($tok !== '' && hash_equals((string)$o['_token'], $tok)) return true; $w = who(); $a = $o['acct'] ?? null; return $w && $a && $a['kind'] === $w['kind'] && (int)$a['org'] === $w['org'] && ($w['kind'] !== 'electric' || $w['role'] === 'admin' || (int)$a['uid'] === $w['uid']); }
 
 try{
-  ctx(['dist' => distFromToken($dtok)]);
+  ctx(sessionFromToken($dtok));
   /* ---------- configurație publică: fără costuri și adaosuri (prețurile le calculează serverul) ---------- */
   // reîncercările programate ale cozii de clișee rulează și fără vizite în administrare (cel mult o dată pe minut)
   if((int)kv('plate_tick', '0') < now() - 60000){ kvSet('plate_tick', (string)now()); try{ plateRun(); }catch(Throwable $e){ logLine('Coada de clișee: ' . $e->getMessage()); } }
@@ -30,7 +31,7 @@ try{
     foreach($c['products'] as &$pp) unset($pp['conv']); unset($pp);
     $c['payProvider'] = $s['pay']; $c['fanApi'] = fanOn(); $c['remotePrice'] = 1;
     $c['fromPrice'] = [];
-    foreach(cfg()['products'] as $k => $P){ if(isset($P['on']) && !$P['on']) continue; try{ $g = geo($P, (int)$P['d']['size'], $P['d']['var'] ?? ''); $q = max($P['tiers']);
+    foreach(cfg()['products'] as $k => $P){ if(isset($P['on']) && !$P['on']) continue; try{ $g = geo($P, (int)$P['d']['size'], $P['d']['var'] ?? ''); $q = (int)$P['moq'];   // prețul de pe carduri, la cantitatea minimă reală
       $j = ['prod' => $k, 'size' => (int)$P['d']['size'], 'mat' => $P['d']['mat'], 'thick' => (int)$P['d']['thick'], 'film' => $P['d']['film'], 'filmIn' => '', 'var' => $P['d']['var'] ?? '', 'qty' => $q, 'btd' => false, 'sides' => 1, 'plates' => [['side' => 'f', 'ink' => 'negru', 'custom' => false, 'w' => $g['pr']['f'][2]*0.5, 'h' => $g['pr']['f'][3]*0.3, 'raster' => false]]];
       $c['fromPrice'][$k] = ['unit' => calcJob($j)['unit'], 'qty' => $q]; }catch(Throwable $e){} }
     $D = ctx()['dist'];
@@ -50,19 +51,21 @@ try{
     catch(EldError $e){ out(['ok' => false, 'label' => $e->getMessage()]); }
   }
   /* ---------- contul de distribuitor ---------- */
-  if($r === '/dist/login' && $m === 'POST'){ $b = body(); out(distLogin(str($b['email'] ?? '', 160), (string)($b['pass'] ?? ''))); }
-  if($r === '/dist/me'){ $D = ctx()['dist']; out(['dist' => $D ? distPublic($D) : null, 'pay' => payMethodsFor($D)]); }
+  if($r === '/dist/login' && $m === 'POST'){ $b = body(); out(accountLogin(str($b['email'] ?? '', 160), (string)($b['pass'] ?? ''))); }
+  if($r === '/dist/me'){ $D = ctx()['dist']; out(['dist' => $D ? distPublic($D) : null, 'pay' => payMethodsFor($D), 'user' => userPublic(ctx()['user'] ?? null, $D)]); }
   if($r === '/dist/logout' && $m === 'POST'){ distLogout($dtok); out(['ok' => true]); }
 
   /* ---------- proiecte ---------- */
   if($r === '/projects/new' && $m === 'POST'){ needTok($tok); out(['id' => 'FP-' . nextSeq('seq_project', 1047)]); }
   if($r === '/projects' && $m === 'GET'){
-    needTok($tok);
-    $s = db()->prepare('SELECT id, name, prod, label, qty, created, updated, order_n, thumb FROM eld_projects WHERE token = ? ORDER BY updated DESC LIMIT 300'); $s->execute([$tok]);
+    needTok($tok); $w = who();
+    if($w){ $s = db()->prepare('SELECT id, name, prod, label, qty, created, updated, order_n, thumb, org_kind, org_id, client_id, owner_user FROM eld_projects WHERE org_kind = ? AND org_id = ? ORDER BY updated DESC LIMIT 500'); $s->execute([$w['kind'], $w['org']]); }
+    else { $s = db()->prepare("SELECT id, name, prod, label, qty, created, updated, order_n, thumb, org_kind FROM eld_projects WHERE token = ? AND (org_kind IS NULL OR org_kind = '') ORDER BY updated DESC LIMIT 300"); $s->execute([$tok]); }
     $list = [];
     foreach($s->fetchAll() as $p){
+      if($w && !projCan($w, $p)) continue;
       $o = $p['order_n'] ? loadOrder((int)$p['order_n']) : null;
-      $list[] = ['id' => $p['id'], 'name' => $p['name'], 'prod' => $p['prod'], 'label' => $p['label'], 'qty' => (int)$p['qty'], 'created' => (int)$p['created'], 'updated' => (int)$p['updated'], 'orderN' => $p['order_n'] ? (int)$p['order_n'] : null, 'thumb' => $p['thumb'],
+      $list[] = ['id' => $p['id'], 'name' => $p['name'], 'prod' => $p['prod'], 'label' => $p['label'], 'qty' => (int)$p['qty'], 'created' => (int)$p['created'], 'updated' => (int)$p['updated'], 'orderN' => $p['order_n'] ? (int)$p['order_n'] : null, 'thumb' => $p['thumb'], 'clientId' => (int)($p['client_id'] ?? 0),
         'order' => $o ? ['n' => $o['n'], 'status' => $o['status'], 'events' => $o['events']] : null];
     }
     out(['projects' => $list]);
@@ -70,27 +73,82 @@ try{
   if($r === '/projects' && $m === 'POST'){
     needTok($tok); $b = body();
     $id = str($b['id'] ?? '', 32); if(!preg_match('/^FP-\d{1,9}$/', $id)) fail('Cod de proiect invalid.');
-    $own = db()->prepare('SELECT token FROM eld_projects WHERE id = ?'); $own->execute([$id]); $t = $own->fetchColumn();
-    if($t !== false && $t !== $tok) fail('Proiectul aparține altui cont.', 403);
+    $ex = projFind($id); $t = $ex ? (string)$ex['token'] : false; $w = who();
+    if($ex && !projAccess($ex, $tok)) fail('Proiectul aparține altui cont.', 403);
+    $cid = (int)($b['clientId'] ?? 0); if($cid && $w) clientLoad($cid, $w); elseif(!$w) $cid = 0;
     $thumb = (string)($b['thumb'] ?? ''); if(!str_starts_with($thumb, 'data:image/') || strlen($thumb) > 600000) $thumb = '';
     $design = json_encode($b['design'] ?? null, JSON_UNESCAPED_UNICODE);
     $row = [str($b['name'] ?? 'Proiect', 200), str($b['prod'] ?? '', 20), str($b['label'] ?? '', 200), (int)($b['qty'] ?? 0), (int)($b['created'] ?? now()), now(), ($b['orderN'] ?? null) ? (int)$b['orderN'] : null, $thumb, $design];
-    if($t === false) db()->prepare('INSERT INTO eld_projects (name, prod, label, qty, created, updated, order_n, thumb, design, id, token) VALUES (?,?,?,?,?,?,?,?,?,?,?)')->execute(array_merge($row, [$id, $tok]));
-    else db()->prepare('UPDATE eld_projects SET name=?, prod=?, label=?, qty=?, created=?, updated=?, order_n=COALESCE(?, order_n), thumb=?, design=? WHERE id=?')->execute(array_merge($row, [$id]));
-    out(['ok' => true]);
+    // conflict: proiectul a fost salvat între timp din altă filă sau de pe alt dispozitiv (revizia de bază e mai veche)
+    $d = db(); $d->beginTransaction();
+    try{
+      $cur = $d->prepare('SELECT rev, updated, name FROM eld_projects WHERE id = ?'); $cur->execute([$id]); $c = $cur->fetch();
+      $base = isset($b["base"]) ? (int)$b["base"] : null; $force = !empty($b["force"]);
+      if($c && $base !== null && !$force && (int)$c['rev'] > $base){ $d->rollBack(); out(['error' => 'Proiectul a fost salvat între timp din altă filă sau de pe alt dispozitiv.', 'conflict' => ['rev' => (int)$c['rev'], 'updated' => (int)$c['updated'], 'name' => $c['name']]], 409); }
+      $rev = ($c ? (int)$c['rev'] : 0) + 1;
+      if($t === false) $d->prepare('INSERT INTO eld_projects (name, prod, label, qty, created, updated, order_n, thumb, design, rev, id, token, org_kind, org_id, client_id, owner_user) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute(array_merge($row, [$rev, $id, $tok, $w ? $w['kind'] : null, $w ? $w['org'] : null, $cid ?: null, $w ? $w['uid'] : null]));
+      else { $d->prepare('UPDATE eld_projects SET name=?, prod=?, label=?, qty=?, created=?, updated=?, order_n=COALESCE(?, order_n), thumb=?, design=?, rev=? WHERE id=?')->execute(array_merge($row, [$rev, $id]));
+        if($w && $cid) $d->prepare('UPDATE eld_projects SET client_id = ? WHERE id = ?')->execute([$cid, $id]); }
+      $d->commit();
+    }catch(Throwable $e){ if($d->inTransaction()) $d->rollBack(); throw $e; }
+    out(['ok' => true, 'rev' => $rev]);
   }
   if(preg_match('#^/projects/(FP-\d{1,9})$#', $r, $mm)){
     needTok($tok);
-    if($m === 'DELETE'){ db()->prepare('DELETE FROM eld_projects WHERE id = ? AND token = ? AND order_n IS NULL')->execute([$mm[1], $tok]); out(['ok' => true]); }
-    $s = db()->prepare('SELECT * FROM eld_projects WHERE id = ? AND token = ?'); $s->execute([$mm[1], $tok]); $p = $s->fetch();
-    if(!$p) fail('Proiectul nu a fost găsit.', 404);
-    out(['project' => ['id' => $p['id'], 'name' => $p['name'], 'prod' => $p['prod'], 'created' => (int)$p['created'], 'orderN' => $p['order_n'] ? (int)$p['order_n'] : null, 'design' => json_decode((string)$p['design'], true)]]);
+    $p = projFind($mm[1]); if(!$p || !projAccess($p, $tok)) fail('Proiectul nu a fost găsit.', 404);
+    if($m === 'DELETE'){ db()->prepare('DELETE FROM eld_projects WHERE id = ? AND order_n IS NULL')->execute([$mm[1]]); out(['ok' => true]); }
+    out(['project' => ['id' => $p['id'], 'name' => $p['name'], 'prod' => $p['prod'], 'created' => (int)$p['created'], 'updated' => (int)$p['updated'], 'rev' => (int)($p['rev'] ?? 0), 'orderN' => $p['order_n'] ? (int)$p['order_n'] : null, 'clientId' => (int)($p['client_id'] ?? 0), 'design' => json_decode((string)$p['design'], true)]]);
+  }
+  if(preg_match('#^/projects/(FP-\d{1,9})/repeat$#', $r, $mm) && $m === 'POST'){ needTok($tok); out(projRepeat(who() ?? [], $tok, $mm[1])); }
+  if(preg_match('#^/projects/(FP-\d{1,9})/client$#', $r, $mm) && $m === 'POST'){ needTok($tok); $w = needWho(); $p = projFind($mm[1]); if(!$p || !projCan($w, $p)) fail('Proiectul nu a fost găsit.', 404);
+    $cid = (int)(body()['clientId'] ?? 0); if($cid) clientLoad($cid, $w); db()->prepare('UPDATE eld_projects SET client_id = ? WHERE id = ?')->execute([$cid ?: null, $mm[1]]); event('proiect_client', 'proiect:' . $mm[1], ['client' => $cid]); out(['ok' => true]); }
+
+  /* ---------- clienți și portofolii (în cont) ---------- */
+  if($r === '/clients' && $m === 'GET'){ $w = needWho(); out(['clients' => clientList($w, (string)($_GET['q'] ?? '')), 'me' => userPublic(ctx()['user'] ?? null, ctx()['dist']), 'team' => $w['kind'] === 'electric' && $w['role'] === 'admin' ? array_values(array_filter(userList('electric'), fn($u) => $u['active'])) : []]); }
+  if($r === '/clients' && $m === 'POST'){ $w = needWho(); out(['id' => clientSave($w, body())]); }
+  if(preg_match('#^/clients/(\d{1,12})$#', $r, $mm) && $m === 'GET'){
+    $w = needWho(); $c = clientLoad((int)$mm[1], $w);
+    $s = db()->prepare('SELECT * FROM eld_projects WHERE client_id = ? AND org_kind = ? AND org_id = ? ORDER BY updated DESC LIMIT 200'); $s->execute([(int)$mm[1], $w['kind'], $w['org']]);
+    $ps = []; foreach($s->fetchAll() as $p){ if(!projCan($w, $p)) continue; $ps[] = ['id' => $p['id'], 'name' => $p['name'], 'prod' => $p['prod'], 'label' => $p['label'], 'qty' => (int)$p['qty'], 'updated' => (int)$p['updated'], 'thumb' => $p['thumb']] + projStatus($p); }
+    $owner = (int)$c['owner_user'] ? userGet((int)$c['owner_user']) : null;
+    out(['client' => clientRow($c) + ['ownerN' => $owner ? $owner['name'] : ''], 'projects' => $ps, 'events' => eventsFor('client:' . (int)$mm[1])]);
+  }
+  if(preg_match('#^/clients/(\d{1,12})/owner$#', $r, $mm) && $m === 'POST'){ $w = needWho(); clientTransfer($w, (int)$mm[1], (int)(body()['uid'] ?? 0)); out(['ok' => true]); }
+
+  /* ---------- aprobarea externă ---------- */
+  if($r === '/approvals' && $m === 'POST'){ needTok($tok); $w = needWho(); out(apprCreate($w, $tok, body())); }
+  if(preg_match('#^/approvals/project/(FP-\d{1,9})$#', $r, $mm)){ $w = needWho(); $p = projFind($mm[1]); if(!$p || !projCan($w, $p)) fail('Proiectul nu a fost găsit.', 404); out(['approvals' => apprForProject($w, $mm[1]), 'events' => eventsFor('proiect:' . $mm[1])]); }
+  if(preg_match('#^/approvals/(\d{1,12})/revoke$#', $r, $mm) && $m === 'POST'){ $w = needWho(); apprRevoke($w, (int)$mm[1]); out(['ok' => true]); }
+  if(preg_match('#^/approval/([a-f0-9]{48})$#', $r, $mm) && $m === 'GET'){ out(['approval' => apprPublic(apprByToken($mm[1]))]); }
+  if(preg_match('#^/approval/([a-f0-9]{48})/comment$#', $r, $mm) && $m === 'POST'){ out(['approval' => apprComment($mm[1], body())]); }
+  if(preg_match('#^/approval/([a-f0-9]{48})/decide$#', $r, $mm) && $m === 'POST'){ out(['approval' => apprDecide($mm[1], body())]); }
+  /* ---------- cerere de ofertă pentru un tiraj sub minim (nu e comandă, nu promite producția) ---------- */
+  if($r === '/leads' && $m === 'POST'){
+    needTok($tok); $b = body();
+    $mail = str($b['mail'] ?? '', 200); if(!filter_var($mail, FILTER_VALIDATE_EMAIL)) fail('Scrie o adresă de e-mail validă.');
+    $nume = str($b['nume'] ?? '', 120); if($nume === '') fail('Scrie numele tău.');
+    $recent = db()->prepare('SELECT COUNT(*) FROM eld_leads WHERE token = ? AND created > ?'); $recent->execute([$tok, now() - 3600*1000]);
+    if((int)$recent->fetchColumn() >= 5) fail('Ai trimis deja câteva cereri în ultima oră. Te contactăm noi în curând.', 429);
+    $job = cleanJob($b['job'] ?? [], true);
+    $lead = ['nume' => $nume, 'firma' => str($b['firma'] ?? '', 200), 'mail' => $mail, 'tel' => str($b['tel'] ?? '', 40), 'msg' => str($b['msg'] ?? '', 2000), 'job' => $job,
+      'name' => str($b['name'] ?? '', 200), 'label' => str($b['label'] ?? '', 200), 'campaign' => str($b['campaign'] ?? '', 80), 'projectId' => str($b['projectId'] ?? '', 32)];
+    $id = nextSeq('seq_lead', 0);
+    db()->prepare('INSERT INTO eld_leads (id, created, token, project_id, status, email, data) VALUES (?,?,?,?,?,?,?)')->execute([$id, now(), $tok, $lead['projectId'], 'noua', $mail, json_encode($lead, JSON_UNESCAPED_UNICODE)]);
+    $P = cfg()['products'][$job['prod']] ?? ['n' => $job['prod']];
+    notifyOffice("Cerere de ofertă #$id: " . ni($job['qty']) . " buc. {$P['n']}", '<p>Cerere de ofertă pentru un tiraj sub minimul de comandă online. <b>Nu e o comandă</b>: verifică dacă se poate produce înainte de ofertă.</p><table>'
+      . '<tr><td>Produs</td><td><b>' . h($P['n']) . '</b>, ' . h($lead['label']) . '</td></tr><tr><td>Cantitate</td><td><b>' . ni($job['qty']) . '</b></td></tr>'
+      . '<tr><td>Client</td><td>' . h($nume) . ($lead['firma'] ? ', ' . h($lead['firma']) : '') . '</td></tr><tr><td>E-mail</td><td>' . h($mail) . '</td></tr><tr><td>Telefon</td><td>' . h($lead['tel']) . '</td></tr>'
+      . '<tr><td>Proiect</td><td>' . h($lead['projectId']) . ' (' . h($lead['name']) . ')</td></tr>' . ($lead['campaign'] ? '<tr><td>Campanie</td><td>' . h($lead['campaign']) . '</td></tr>' : '') . '</table>'
+      . ($lead['msg'] ? '<p><b>Mesaj:</b><br>' . nl2br(h($lead['msg'])) . '</p>' : ''));
+    out(['ok' => true, 'id' => $id]);
   }
 
   /* ---------- bunul de tipar: revizia de verificat și semnat (hash pe server al datelor de producție) ---------- */
   if($r === '/proofs' && $m === 'POST'){
     needTok($tok); $b = body();
     $pid = str($b['projectId'] ?? '', 32); if(!preg_match('/^FP-\d{1,9}$/', $pid)) fail('Proiect invalid.');
+    // un proiect salvat poate primi bun de tipar doar de la cine are acces la el (altfel s-ar putea retrage aprobările altcuiva)
+    $px = projFind($pid); if($px && !projAccess($px, $tok)) fail('Proiectul aparține altui cont.', 403);
     $job = cleanJob((array)($b['job'] ?? [])); checkDesign($job, $b['design'] ?? null);
     out(['proof' => proofCreate($tok, $pid, $job, $b['design'] ?? null, $b['customInks'] ?? [])]);
   }
@@ -134,10 +192,18 @@ try{
     // clientul confirmă exact suma pe care a văzut-o; dacă tariful s-a schimbat între timp, nu continuăm în tăcere
     if($checkout && isset($b['expect']['total']) && abs((float)$b['expect']['total'] - (float)$tot['total']) > 0.005) fail('Totalul s-a actualizat la ' . nf($tot['total']) . ' lei (ai văzut ' . nf((float)$b['expect']['total']) . ' lei). Verifică noul total și trimite din nou.', 409);
     $pdo = db(); $locked = false;
+    if(($pm === 'termen' && $D) || !empty($cd['ok'])){ $pdo->beginTransaction(); $locked = true; }
     if($pm === 'termen' && $D){
       // rezervarea creditului în aceeași tranzacție cu înregistrarea comenzii: două comenzi simultane nu pot depăși plafonul
-      $pdo->beginTransaction(); $locked = true; kvSet('lock_credit_' . (int)$D['id'], (string)now());
+      kvSet('lock_credit_' . (int)$D['id'], (string)now());
       if((float)$D['limit'] > 0){ $open = distOpen((int)$D['id']); if($open + $tot['total'] > (float)$D['limit'] + 0.005){ $pdo->rollBack(); fail('Comanda depășește plafonul de credit: ai ' . nf($open) . ' lei de plătit din ' . nf((float)$D['limit']) . ' lei. Alege plata în avans sau sună-ne.'); } }
+    }
+    if(!empty($cd['ok'])){
+      // codul se rezervă odată cu comanda, sub același zăvor: două comenzi simultane nu pot folosi un cod cu o singură utilizare
+      kvSet('lock_code_' . $cd['code'], (string)now());
+      $cg = codeGet($cd['code']); $cn = $pdo->prepare('SELECT COUNT(*) FROM eld_code_uses WHERE code = ?'); $cn->execute([$cd['code']]); $used = max((int)($cg['uses'] ?? 0), (int)$cn->fetchColumn());
+      if($cg && (int)$cg['maxUses'] > 0 && $used >= (int)$cg['maxUses']){ $pdo->rollBack(); fail('Codul a fost deja folosit de numărul maxim de ori.'); }
+      if($cg && !empty($cg['perEmail'])){ $pe = $pdo->prepare('SELECT 1 FROM eld_code_uses WHERE code = ? AND email = ?'); $pe->execute([$cd['code'], mb_strtolower($cl['mail'])]); if($pe->fetchColumn()){ $pdo->rollBack(); fail('Ai folosit deja acest cod la o comandă anterioară.'); } }
     }
     try{
     $n = nextSeq('seq_order', 1000);
@@ -165,15 +231,18 @@ try{
       'internal' => ['outlined' => !empty($b['files']['outlined']), 'fixed' => round($price['_fixed'], 2), 'plates' => round($price['_plates'], 2), 'grams' => round($price['_grams'], 3)],
       'plates' => $plates, 'consent' => $checkout ? ['bat' => true, 'terms' => true, 't' => now()] : null, 'job' => $job,
       'proof' => $proof ? ['id' => (int)$proof['id'], 'ver' => (int)$proof['ver'], 'rev' => (string)$proof['rev'], 'signedAt' => now(), 'by' => trim($signer['nume'] . ($signer['firma'] ? ', ' . $signer['firma'] : ''))] : null,
-      'events' => $checkout ? [['t' => now(), 's' => 'oferta', 'm' => 'comandă din coș, preț calculat automat; bun de tipar aprobat, termeni acceptați']] : [['t' => now(), 's' => 'oferta']], '_token' => $tok];
+      'events' => $checkout ? [['t' => now(), 's' => 'oferta', 'm' => 'comandă din coș, preț calculat automat; bun de tipar aprobat, termeni acceptați']] : [['t' => now(), 's' => 'oferta']], '_token' => $tok,
+      // cine a comandat (organizația și utilizatorul) și clientul final, dacă e diferit de plătitor
+      'acct' => ($w0 = who()) ? ['kind' => $w0['kind'], 'org' => $w0['org'], 'uid' => $w0['uid']] : null, 'clientId' => ($pp0 = projFind($pid)) && $w0 && projCan($w0, $pp0) ? (int)($pp0['client_id'] ?? 0) : 0];
     // OP: comanda e fermă, așteaptă plata pe proformă; la termen: intră direct în lucru
     if($checkout && $pm === 'op'){ setStatus($o, 'acceptata', 'plată prin OP, factura proformă PF-' . $n); }
     if($checkout && $pm === 'termen'){ $o['pay'] = ['provider' => 'termen', 'due' => now() + (int)$D['termDays']*86400000, 'days' => (int)$D['termDays']]; setStatus($o, 'verificare', 'plată la termen, ' . (int)$D['termDays'] . ' zile'); }
     if($proof) proofClaim((int)$proof['id'], $n, $signer);
     saveOrder($o);
+    if(!empty($cd['ok'])) $pdo->prepare('INSERT INTO eld_code_uses (order_n, code, email, net, disc, t, firm) VALUES (?,?,?,?,?,?,0)')->execute([$n, $cd['code'], mb_strtolower($cl['mail']), (float)$tot['net'], (float)$tot['codeDisc'], now()]);
     if($locked) $pdo->commit();
     }catch(Throwable $e){ if($locked && $pdo->inTransaction()) $pdo->rollBack(); if(!empty($proof) && isset($n)) proofRelease((int)$proof['id'], $n); throw $e; }
-    db()->prepare('UPDATE eld_projects SET order_n = ? WHERE id = ? AND token = ?')->execute([$n, $pid, $tok]);
+    $px = projFind($pid); if($px && projAccess($px, $tok)) db()->prepare('UPDATE eld_projects SET order_n = ? WHERE id = ?')->execute([$n, $pid]);
     if($checkout && $pm !== 'card'){
       codeUse($o); mailClient($o, $pm === 'op' ? 'acceptata' : 'termen');
       notifyOffice(($pm === 'op' ? 'Comandă nouă, plată prin OP' : 'Comandă nouă de la distribuitor, plată la termen') . " · {$o['id']} · " . ($cl['firma'] ?: $cl['nume']), officeSummary($o) . ($pm === 'op' ? '<p>Clientul a primit factura proformă PF-' . $n . '. După ce intră banii, marchează comanda ca plătită în administrare.</p>' : '<p>Comanda a intrat direct în lucru; scadența plății: ' . date('d.m.Y', (int)($o['pay']['due']/1000)) . '.</p>'), $pm === 'termen' ? orderFiles($n) : []);
@@ -185,12 +254,12 @@ try{
   }
   if(preg_match('#^/orders/(\d{1,9})$#', $r, $mm)){
     needTok($tok); $o = loadOrder((int)$mm[1]);
-    if(!$o || !hash_equals($o['_token'], $tok)) fail('Comanda nu a fost găsită în acest cont.', 404);
+    if(!$o || !orderMine($o, $tok)) fail('Comanda nu a fost găsită în acest cont.', 404);
     out(['order' => publicOrder($o)]);
   }
   if(preg_match('#^/orders/(\d{1,9})/pay$#', $r, $mm) && $m === 'POST'){
     needTok($tok); $o = loadOrder((int)$mm[1]);
-    if(!$o || !hash_equals($o['_token'], $tok)) fail('Comanda nu a fost găsită în acest cont.', 404);
+    if(!$o || !orderMine($o, $tok)) fail('Comanda nu a fost găsită în acest cont.', 404);
     if($o['status'] === 'expirata') fail('Oferta a expirat. Cere o ofertă nouă din proiect; prețul se recalculează pe loc.');
     if($o['status'] !== 'oferta' && $o['status'] !== 'acceptata') out(['status' => $o['status']]);
     proofOkForPay($o);

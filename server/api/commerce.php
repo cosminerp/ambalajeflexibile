@@ -173,9 +173,23 @@ function codeEval(string $code, array $job, float $net, string $email = '', ?arr
 /* folosirea se numără când comanda devine fermă: la OP și la termen imediat, la card după plată */
 function codeUse(array $o): void {
   $code = (string)($o['price']['code'] ?? ''); if($code === '') return;
-  $d = db(); $s = $d->prepare('SELECT 1 FROM eld_code_uses WHERE order_n = ?'); $s->execute([$o['n']]); if($s->fetchColumn()) return;
-  $d->prepare('INSERT INTO eld_code_uses (order_n, code, email, net, disc, t) VALUES (?,?,?,?,?,?)')->execute([$o['n'], $code, mb_strtolower((string)$o['client']['mail']), (float)$o['price']['net'], (float)$o['price']['codeDisc'], now()]);
+  $d = db(); $s = $d->prepare('SELECT firm FROM eld_code_uses WHERE order_n = ?'); $s->execute([$o['n']]); $f = $s->fetchColumn();
+  if($f !== false && (int)$f === 1) return;                                                       // deja numărat
+  if($f === false) $d->prepare('INSERT INTO eld_code_uses (order_n, code, email, net, disc, t, firm) VALUES (?,?,?,?,?,?,1)')->execute([$o['n'], $code, mb_strtolower((string)$o['client']['mail']), (float)$o['price']['net'], (float)$o['price']['codeDisc'], now()]);
+  else $d->prepare('UPDATE eld_code_uses SET firm = 1 WHERE order_n = ?')->execute([$o['n']]);        // rezervarea devine folosire
   $d->prepare('UPDATE eld_codes SET uses = uses + 1 WHERE code = ?')->execute([$code]);
+}
+/* comanda anulată sau expirată eliberează codul: rezervarea mereu; folosirea fermă doar dacă nu s-a încasat nimic
+   (o proformă neplătită sau o comandă la termen anulată nu consumă un cod de unică folosință) */
+function codeRelease(int $n, bool $unpaid = false): void {
+  try{
+    $d = db(); $s = $d->prepare('SELECT code, firm FROM eld_code_uses WHERE order_n = ?'); $s->execute([$n]); $r = $s->fetch();
+    if(!$r) return;
+    if((int)$r['firm'] === 0){ $d->prepare('DELETE FROM eld_code_uses WHERE order_n = ? AND firm = 0')->execute([$n]); return; }
+    if(!$unpaid) return;
+    $d->prepare('DELETE FROM eld_code_uses WHERE order_n = ?')->execute([$n]);
+    $d->prepare('UPDATE eld_codes SET uses = CASE WHEN uses > 0 THEN uses - 1 ELSE 0 END WHERE code = ?')->execute([(string)$r['code']]);
+  }catch(Throwable $e){ logLine('Cod eliberat ' . $n . ': ' . $e->getMessage()); }
 }
 
 /* ---------------- totalul comenzii: produse, cod, transport, TVA ---------------- */

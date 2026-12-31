@@ -5,7 +5,7 @@ CHROME = {'executable_path': _os.environ['ELD_CHROME']} if _os.environ.get('ELD_
 import asyncio, sys, json, os
 from playwright.async_api import async_playwright
 ROOT=ROOT
-MAP={'fabric@5.3.0/dist/fabric.min.js':'node_modules/fabric/dist/fabric.min.js','imagetracerjs@1.2.6/imagetracer_v1.2.6.js':'node_modules/imagetracerjs/imagetracer_v1.2.6.js','qrcode-generator@1.4.4/qrcode.js':'node_modules/qrcode-generator/qrcode.js','opentype.js@1.3.4/dist/opentype.min.js':'node_modules/opentype.js/dist/opentype.min.js','jspdf/2.5.1/jspdf.umd.min.js':'node_modules/jspdf/dist/jspdf.umd.min.js','pdf.js/3.11.174/pdf.min.js':'node_modules/pdfjs-dist/build/pdf.min.js','pdf.js/3.11.174/pdf.worker.min.js':'node_modules/pdfjs-dist/build/pdf.worker.min.js'}
+MAP={'fabric@5.3.0/dist/fabric.min.js':'node_modules/fabric/dist/fabric.min.js','imagetracerjs@1.2.6/imagetracer_v1.2.6.js':'node_modules/imagetracerjs/imagetracer_v1.2.6.js','qrcode-generator@1.4.4/qrcode.js':'node_modules/qrcode-generator/qrcode.js','opentype.js@1.3.4/dist/opentype.min.js':'node_modules/opentype.js/dist/opentype.min.js','jspdf/2.5.1/jspdf.umd.min.js':'node_modules/jspdf/dist/jspdf.umd.min.js','pdf.js/3.11.174/pdf.min.js':'node_modules/pdfjs-dist/build/pdf.min.js','pdf.js/3.11.174/pdf.worker.min.js':'node_modules/pdfjs-dist/build/pdf.worker.min.js','svg2pdf.js@2.2.3/dist/svg2pdf.umd.min.js':'node_modules/svg2pdf.js/dist/svg2pdf.umd.min.js'}
 def fontfile(u):
     if '@fontsource/' not in u: return None
     f=os.path.join(ROOT,'test/fonts',u.rsplit('/',1)[1])
@@ -40,6 +40,8 @@ async def sign(pg):
     await pg.mouse.move(b['x']+20, b['y']+70); await pg.mouse.down()
     for i in range(24): await pg.mouse.move(b['x']+20+i*10, b['y']+70+((i%6)-3)*9)
     await pg.mouse.up(); await pg.wait_for_timeout(600)
+    # v3.0: modelul de exemplu rămas pe ambalaj se tipărește doar cu bifa explicită
+    if await pg.query_selector('#cSample'): await pg.check('#cSample')
 async def page(pw, w=1400, h=900, mobile=False):
     b=await pw.chromium.launch(**CHROME,args=['--no-sandbox'])
     ctx=await b.new_context(viewport={'width':w,'height':h}, device_scale_factor=1, is_mobile=mobile, has_touch=mobile)

@@ -2,6 +2,10 @@
 Adaptări, cu aceeași cerință de comportament:
   - raster/mare: rezoluția se măsoară pe sursa de producție a fotografiei (originalul, ELD.photoSrcPx),
     nu pe previzualizarea de 520 px din editor, care rămâne doar pentru afișare.
+  - aviz: cantitatea implicită este acum minimul real (10.000 la maieu, fără preselectarea unei trepte mai mari,
+    cum cere etapa 2), așa că testul alege prima treaptă diferită de cea curentă, nu fix 10.000.
+  - sign: când pe ambalaj a rămas modelul de exemplu, bunul de tipar cere bifa explicită „vreau acest model”
+    (nicio comandă accidentală cu grafica exemplului); dacă bifa apare, testul o bifează ca un client.
 Originalul neschimbat și rezultatele de dinainte se păstrează în afara depozitului."""
 import argparse
 import asyncio
@@ -24,6 +28,7 @@ JS = {
     "jspdf.umd.min.js": "jspdf/dist/jspdf.umd.min.js",
     "pdf.min.js": "pdfjs-dist/build/pdf.min.js",
     "pdf.worker.min.js": "pdfjs-dist/build/pdf.worker.min.js",
+    "svg2pdf.umd.min.js": "svg2pdf.js/dist/svg2pdf.umd.min.js",
 }
 CAMPURI = dict(cFirma="Atelier Demo SRL", cCui="RO000000", cNume="Client Demo",
                cTel="0000000000", cMail="demo@example.com", cOras="Focșani", cAdr="Strada Exemplu 1")
@@ -40,7 +45,7 @@ def demo(repo, folder):
             imgs[key] = "data:image/" + f.suffix[1:] + ";base64," + base64.b64encode(f.read_bytes()).decode()
     html = read("src/shell.html")
     for marker, data in {
-        "__DATA__": "", "__STYLE__": read("src/style.css"),
+        "__DATA__": "", "__STYLE__": read("src/style.css"), **({"__FONTS__": read("src/fonts.css")} if (repo/"src/fonts.css").is_file() else {}),
         "__ICONS__": read("src/icons.json").replace("</",r"<\/"),
         "__IMG__": json.dumps(imgs).replace("</",r"<\/"),
         "__GEO__": read("assets/r/geo.json"),
@@ -119,6 +124,8 @@ async def sign(p, details=True):
     if details:
         await p.check("#cTerms")
         await p.check("#cGdpr")
+        if await p.locator("#cSample").count():
+            await p.check("#cSample")
     await p.wait_for_timeout(650)
 
 
@@ -150,7 +157,7 @@ async def aviz(p, note, shot):
     before = await receipt(p)
     await p.click('a[href="#editor"]:visible')
     await p.wait_for_timeout(850)
-    await p.click('tr[data-q="10000"]')
+    await p.click('tr[data-q]:not(.on)')
     await p.wait_for_timeout(1100)
     await checkout(p)
     after = await receipt(p)

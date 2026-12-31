@@ -28,10 +28,13 @@ async def main():
         await pg.screenshot(path=S+'a3_verso.png')
         print('sides after verso on (empty)', await pg.evaluate("ELD.S.sides"), await pg.evaluate("document.getElementById('buyInfo').innerText"))
         # adaugă text pe verso
-        await pg.click('[data-rt="text"]'); await pg.wait_for_timeout(500)
+        await pg.click('#rail [data-rt="text"]'); await pg.wait_for_timeout(500)
         btns = await pg.query_selector_all('#ctx button')
         print('ctx buttons', len(btns))
         await pg.evaluate("""(()=>{const b=[...document.querySelectorAll('#ctx button')].find(b=>/Adaugă|Titlu|text/i.test(b.innerText)); b && b.click();})()"""); await pg.wait_for_timeout(1500)
+        # prima adăugare pe versoul alb cere acordul, cu diferența de preț (v3.0)
+        if await pg.evaluate("document.getElementById('dlg').open"):
+            print('acord verso:', (await pg.inner_text('#dlgB')).replace(chr(10), ' | ')[:200]); await pg.click('[data-vqa="ok"]'); await pg.wait_for_timeout(1200)
         print('b objects', await pg.evaluate("ELD.C.b.getObjects().length"), 'sides', await pg.evaluate("ELD.S.sides"))
         await pg.wait_for_timeout(800)
         print('buy', await pg.evaluate("document.getElementById('buyInfo').innerText"))

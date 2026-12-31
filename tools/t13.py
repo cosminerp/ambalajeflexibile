@@ -53,7 +53,7 @@ async def main():
         unit_pub = await pg.evaluate("(async()=>{ const r = await ELD.DB.quote(ELD.jobSpec()); return r.unit; })()")
         await pg.click('#distBtn'); await pg.wait_for_timeout(400); await pg.fill('#dMail', 'magazin@test.ro'); await pg.fill('#dPass', 'parola-sigura-9'); await pg.click('#distF button[type=submit]'); await pg.wait_for_timeout(2500)
         unit_d = await pg.evaluate("(async()=>{ const r = await ELD.DB.quote(ELD.jobSpec()); return r.unit; })()")
-        print('distribuitor: insignă', await pg.evaluate("document.getElementById('distBadge').textContent"), '| preț', unit_pub, '→', unit_d, 'cu −12%:', abs(unit_d - round(unit_pub*0.88, 4)) < 0.00011)
+        print('distribuitor: insignă', await pg.evaluate("document.querySelector('#distBtn .hbl').textContent"), '| preț', unit_pub, '→', unit_d, 'cu −12%:', abs(unit_d - round(unit_pub*0.88, 4)) < 0.00011)
         await pg.evaluate("(()=>{ const b=[...document.querySelectorAll('[data-codedel]')].find(x=>x.offsetParent); if(b) b.click(); })()"); await pg.wait_for_timeout(1200)
         print('cod peste prețul de distribuitor:', await pg.evaluate("(document.querySelector('#pbox .codeerr')||{}).textContent || 'scos'"))
         shown = await fill_order(pg, 'termen')

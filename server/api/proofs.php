@@ -40,6 +40,8 @@ function proofCreate(string $tok, string $pid, array $job, $design, $inks): arra
     $s = $pdo->prepare('SELECT * FROM eld_proofs WHERE project_id = ? AND token = ? ORDER BY ver DESC LIMIT 1'); $s->execute([$pid, $tok]); $last = $s->fetch() ?: null;
     if($last && $last['status'] === 'activa' && hash_equals((string)$last['rev'], $rev) && (int)$last['expires'] > $t){ $pdo->commit(); return proofOut($last); }
     $pdo->prepare("UPDATE eld_proofs SET status = 'inlocuita' WHERE project_id = ? AND token = ? AND status = 'activa'")->execute([$pid, $tok]);
+    // o revizie nouă retrage legăturile de aprobare externă date pentru reviziile anterioare
+    try{ $pdo->prepare("UPDATE eld_approvals SET status = 'retras' WHERE project_id = ? AND status = 'activ' AND rev <> ?")->execute([$pid, $rev]); }catch(Throwable $e){}
     $ver = $last ? (int)$last['ver'] + 1 : 1; $exp = $t + max(1, (int)cfg()['offerDays']) * 86400000;
     $pdo->prepare('INSERT INTO eld_proofs (id, project_id, token, ver, rev, created, expires, status, signed_at, order_n, data) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
       ->execute([$id, $pid, $tok, $ver, $rev, $t, $exp, 'activa', null, null, json_encode(['job' => $job], JSON_UNESCAPED_UNICODE)]);

@@ -1,0 +1,16 @@
+{
+  "name": "designer-ambalaje-electric",
+  "private": true,
+  "description": "Designerul de ambalaje Electric SRL: dependențele folosite doar la testele locale (paginile le încarcă din CDN).",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "fabric": "5.3.0",
+    "imagetracerjs": "1.2.6",
+    "qrcode-generator": "1.4.4",
+    "opentype.js": "1.3.4",
+    "jspdf": "2.5.1",
+    "pdfjs-dist": "3.11.174",
+    "svg2pdf.js": "2.2.3",
+    "axe-core": "4.10.2"
+  }
+}

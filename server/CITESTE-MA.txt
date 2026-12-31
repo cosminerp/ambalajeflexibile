@@ -1,14 +1,101 @@
-ELECTRIC · DESIGNER DE AMBALAJE · v2.0
+ELECTRIC · DESIGNER DE AMBALAJE · v3.0
 =======================================
 
 Ce este
 -------
-Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu, sacoșe banană, saci, saci menajeri și folie:
+Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu, sacoșe banană, saci și saci menajeri:
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
-iar comanda de clișee și livrarea pornesc singure.
+iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
+proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
 
-Ce e nou în v2.0
+Ce e nou în v3.0
 ----------------
+Interfața („Atelier grafic”)
+- Grafică nouă: masa de lucru gri deschis, bleumarin pentru text, albastru pentru ce e selectat, roșul doar pentru
+  „Comandă” și plată. Litere DM Sans și Space Grotesk, incluse în pachet (licența OFL e lângă fișierele de font).
+- Editorul: bara de unelte în stânga, uneltele lângă ea, ambalajul la mijloc, produsul și prețul în dreapta.
+  Pe tabletă un singur panou lateral; pe telefon ambalajul sus, uneltele într-o foaie de jos și bara de unelte jos.
+  Ținte de atingere de cel puțin 44 px, câmpuri de 16 px (telefonul nu mai mărește pagina la scriere), dublă atingere
+  pentru zoom, ciupire cu două degete. Fără derulare orizontală între 320 și 1920 px.
+- Ambalajul se încadrează singur ca să nu stea sub butoane, rigle sau cote, la orice mărime de ecran.
+- Modelul de pornire (sigla de exemplu) e marcat ca exemplu: sigla încărcată îl înlocuiește, nu se pune peste el.
+  Dacă rămâne pe ambalaj, comanda cere o bifă explicită „vreau acest model”.
+- Verso: se poate activa oricând. La prima grafică pusă pe verso, o fereastră arată prețul acum, cât costă în plus și
+  totalul cu ambele fețe; „Renunț” nu schimbă nimic.
+- Salvarea arată starea: „Se salvează”, „Salvat”, „Salvat doar aici” (fără legătură cu serverul) cu „Reîncearcă”.
+  Dacă același proiect a fost salvat între timp din altă filă sau de pe alt dispozitiv, nu se suprascrie nimic:
+  clientul alege versiunea (păstrează-le pe amândouă, a mea sau cealaltă).
+- Intrarea din campanii: ?produs=maieu&cantitate=5000&marime=2 deschide direct produsul, la cantitatea din campanie
+  sau la minimul de comandă; sub minim, clientul trimite o cerere de ofertă (nu o comandă), care apare în administrare.
+
+Bunul de tipar și comanda
+- Comanda are trei pași clari: datele, bunul de tipar, plata. Câmpurile greșite sunt marcate pe loc, cu mesaj lângă
+  câmp, iar cursorul sare la primul de completat.
+- Bunul de tipar are ecranul lui: documentul tehnic (contur, margine de siguranță, suduri, clapetă, cote, culori cu
+  codurile lor, elementele cu poziția în mm, verificările) și aspectul ambalajului. Semnătură desenată sau scrisă.
+- PDF-ul bunului de tipar e vectorial: desenele tehnice și textele rămân clare la orice mărire, cu fontul inclus.
+
+Conturi, clienți, aprobări (pentru distribuitori și echipa Electric)
+- Conturi: contul principal al distribuitorului (ca până acum), utilizatori ai distribuitorului (administrator sau
+  agent) și echipa Electric (administrator sau vânzări). Fiecare vede doar organizația lui; un vânzător Electric vede
+  doar clienții din portofoliul lui, administratorul Electric vede tot și poate muta portofoliile (cu istoric).
+- „Clienți”: lista clienților, căutare, proiectele fiecăruia cu starea lor (în lucru, de aprobat, aprobat, comandat),
+  proiect nou pentru un client, repetarea unei comenzi.
+- Aprobarea externă: din bunul de tipar, „Trimite clientului la aprobare” creează o legătură individuală pentru revizia
+  curentă, valabilă 3–30 de zile. Clientul final vede doar bunul de tipar și datele tehnice (fără prețuri, adaos,
+  plafon, note sau alte proiecte), comentează pe față și pe element (atinge locul pe imagine) și aprobă sau cere
+  modificări, o singură dată. Orice versiune nouă a proiectului retrage legătura veche. Legătura se poate retrage oricând.
+  În baza de date se păstrează doar amprenta legăturii, nu legătura însăși.
+- Repetarea unei comenzi pornește un proiect nou cu aceeași grafică. Prețul include clișee noi, cu excepția cazului în
+  care furnizorul a confirmat că le păstrează (bifă în administrare, la comandă); și atunci refolosirea se confirmă la
+  verificarea comenzii.
+
+Administrare
+- Pagini noi: Cereri de ofertă, Utilizatori, Clienți (cu mutarea portofoliilor și istoricul mutărilor), Aprobări.
+- Prețuri → Tehnic: toleranțele pentru fișiere (rezoluția minimă a imaginilor, linia minimă, litera minimă). Nu se pot
+  coborî sub pragurile sigure pentru flexo (300 dpi, 0,1 mm, 1 mm).
+- La comandă: „Furnizorul păstrează clișeele” (după confirmarea primirii), folosit la repetări.
+- Codurile de o singură folosință rezistă la comenzi simultane: doar una primește codul. O proformă neplătită sau o
+  comandă la termen anulată ori expirată eliberează codul; o comandă plătită și apoi anulată nu.
+
+Actualizare de la v2.0 (fără ajutor de la IT)
+---------------------------------------------
+1. Copie de siguranță ÎNAINTE de orice: descarcă prin FTP tot folderul designer-ambalaje (în special folderul data-…
+   și config.php). Dacă folosiți MySQL (rândul 'db' din config.php nu e gol), fă și o copie a bazei:
+     mysqldump -u UTILIZATOR -p NUME_BAZĂ > designer-inainte-de-v3.sql
+   (sau din phpMyAdmin: Export, format SQL).
+2. Urcă peste cel vechi conținutul noului folder designer-ambalaje, CU EXCEPȚIA lui config.php și a folderului data-…
+   (acelea rămân ale voastre). Fișiere noi: api/migrate.php, api/orgs.php, assets/fonts/.
+3. Deschide designerul o dată. La prima pornire, baza de date se actualizează singură (pașii 1–6, doar adaugă tabele
+   și coloane, nu șterg nimic). La SQLite, înainte de primul pas se face automat o copie a bazei, lângă ea:
+   data-…/designer.sqlite.inainte-de-v1-AAAALLZZ-OOMMSS.
+4. Verifică: un proiect vechi se deschide, o comandă veche apare în administrare, pagina Utilizatori se deschide.
+Revenirea la v2.0, dacă e nevoie: urcă înapoi fișierele vechi din copia de la pasul 1; la SQLite, pune înapoi
+designer.sqlite din copia de la pasul 1 (sau redenumește copia automată designer.sqlite.inainte-de-v1-… în
+designer.sqlite, după ce ștergi designer.sqlite-wal și designer.sqlite-shm); la MySQL, reîncarcă fișierul .sql.
+Coloanele noi nu deranjează v2.0, deci și fără restaurarea bazei versiunea veche pornește.
+
+Înainte de lansare (condiții)
+-----------------------------
+- Prețuri: valorile din configurare sunt de test. Puneți prețurile, adaosurile, tarifele de transport și costurile
+  de clișee reale; simulatorul din Prețuri arată calculul. Fără ele, prețurile afișate nu sunt cele reale.
+- Setări: datele firmei și IBAN-ul pentru proformă, metodele de plată, SMTP (cu „Trimite e-mail de test”), adresa
+  designerului, e-mailul furnizorului de clișee și modul de trimitere a clișeelor (automat după plată sau manual).
+- Plata cu cardul: cheile Stripe sau BT iPay de producție și un test real cu o sumă mică; BT iPay rămâne pe „sandbox”
+  până la primul test reușit. Pagina nu colectează niciodată datele cardului.
+- FAN Courier: contul SelfAWB și „Testează FAN Courier”.
+- Cron (pentru reîncercarea automată a trimiterii clișeelor): la 5 minute, din panoul de găzduire; comanda exactă și
+  adresa cu cheie sunt afișate în administrare, Setări → Clișee.
+- Semnarea online: Verifică mecanismul de semnare ales cu responsabilul juridic înainte de utilizare comercială
+  (semnătura desenată sau scrisă pe bunul de tipar, aprobarea prin legătură a clientului final, păstrarea dovezilor:
+  revizia, ora, numele, adresa IP).
+- Texte legale: termenii și condițiile, politica de confidențialitate (pagina de aprobare colectează numele și
+  comentariile clientului final) și textele de pe sacoșe (Legea 249/2015) verificate de voi.
+- Distribuitori și echipa: creați conturile din Distribuitori și Utilizatori și trimiteți fiecăruia e-mailul, parola
+  (o vedeți o singură dată) și adresa designerului.
+
+Ce era în v2.0
+--------------
 Interfața
 - Totul refăcut: o singură grafică (tipografie Archivo, roșul Electric doar pentru „Verifică și comandă” și plată,
   albastrul de tipar pentru ce e selectat). Pași clari sus: 1 Configurezi și pui grafica, 2 Verifici și semnezi, 3 Plătești.

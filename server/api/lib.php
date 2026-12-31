@@ -6,6 +6,8 @@ declare(strict_types=1);
 const ELD_VER = '3.0';
 require __DIR__ . '/commerce.php';
 require __DIR__ . '/proofs.php';
+require __DIR__ . '/migrate.php';
+require __DIR__ . '/orgs.php';
 date_default_timezone_set('Europe/Bucharest');
 function isSvg(string $s): bool { return strlen($s) < 30*1024*1024 && (bool)preg_match('/^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]/', $s) && !preg_match('/<script|\son\w+\s*=|javascript:/i', $s); }
 const ELD_ROOT = __DIR__ . '/..';
@@ -49,7 +51,7 @@ function db(): PDO {
   $pdo->exec('CREATE TABLE IF NOT EXISTS eld_projects (id VARCHAR(32) PRIMARY KEY, token VARCHAR(64), name VARCHAR(200), prod VARCHAR(20), label VARCHAR(200), qty BIGINT, created BIGINT, updated BIGINT, order_n BIGINT, thumb LONGTEXT, design LONGTEXT)');
   $pdo->exec('CREATE TABLE IF NOT EXISTS eld_orders (n BIGINT PRIMARY KEY, token VARCHAR(64), project_id VARCHAR(32), status VARCHAR(20), created BIGINT, updated BIGINT, email VARCHAR(200), data LONGTEXT)');
   foreach(['CREATE INDEX eld_p_tok ON eld_projects (token)', 'CREATE INDEX eld_o_tok ON eld_orders (token)', 'CREATE INDEX eld_o_mail ON eld_orders (email)'] as $q){ try{ $pdo->exec($q); }catch(Throwable $e){} }
-  commerceSchema($pdo); proofSchema($pdo);
+  commerceSchema($pdo); proofSchema($pdo); migrate($pdo);
   return $pdo;
 }
 function kv(string $k, $def = null){
@@ -150,7 +152,7 @@ function grams(array $P, int $size, string $mat, int $thick, string $var = ''): 
 }
 
 /* ---------------- verificarea lucrării trimise de browser ---------------- */
-function cleanJob(array $j): array {
+function cleanJob(array $j, bool $lead = false): array {
   $C = cfg(); $prod = (string)($j['prod'] ?? '');
   $P = $C['products'][$prod] ?? fail('Produs necunoscut.');
   if(isset($P['on']) && !$P['on']) fail('Produsul nu se mai poate personaliza online.');
@@ -173,8 +175,12 @@ function cleanJob(array $j): array {
   if(!empty($P['vars'])){ $ids = array_column($P['vars'], 'id'); $var = (string)($j['var'] ?? ''); if(!in_array($var, $ids, true)) $var = $P['d']['var'] ?? $ids[0]; }
   $qty = (int)($j['qty'] ?? 0);
   $u = ($P['unit'] ?? 'buc') === 'kg' ? 'kg' : 'bucăți';
-  if($qty < $P['moq']) fail('Cantitatea minimă este ' . ni($P['moq']) . " $u.");
-  if($qty % max(1, (int)$P['step'])) fail('Cantitatea se comandă din ' . ni($P['step']) . ' în ' . ni($P['step']) . " $u.");
+  // la cererea de ofertă (tiraj sub minim) cantitatea nu are minim; la comandă și la preț, da
+  if($lead){ if($qty < 1) fail('Scrie cantitatea dorită.'); }
+  else {
+    if($qty < $P['moq']) fail('Cantitatea minimă este ' . ni($P['moq']) . " $u.");
+    if($qty % max(1, (int)$P['step'])) fail('Cantitatea se comandă din ' . ni($P['step']) . ' în ' . ni($P['step']) . " $u.");
+  }
   if($qty > 20000000) fail('Cantitate prea mare pentru comanda online. Te rugăm să ne contactezi.');
   $sides = ((int)($j['sides'] ?? 1) === 2 && $P['kind'] !== 'folie') ? 2 : 1;
   $known = array_column($C['inks'], 'id');
@@ -435,7 +441,7 @@ function publicOrder(array $o): array {
   $p['thumb'] = apiUrl('/thumb') . '&n=' . $o['n'] . '&k=' . sign('t' . $o['n']);
   return $p;
 }
-function setStatus(array &$o, string $st, string $why = ''): void { $o['status'] = $st; $o['events'][] = ['t' => now(), 's' => $st] + ($why ? ['m' => $why] : []); }
+function setStatus(array &$o, string $st, string $why = ''): void { $o['status'] = $st; $o['events'][] = ['t' => now(), 's' => $st] + ($why ? ['m' => $why] : []); if(in_array($st, ['anulata', 'expirata'], true) && isset($o['n'])) codeRelease((int)$o['n'], empty($o['pay']['paidAt'])); }
 function orderLink(array $o, string $view = 'comanda'): string { return siteUrl() . '?cont=' . ($o['_token'] ?? '') . '#' . $view . '-' . $o['n']; }
 
 /* după plată: confirmare, verificare, comanda de clișee — automat */

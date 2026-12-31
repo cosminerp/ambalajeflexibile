@@ -5,17 +5,17 @@
 const API = ROOT.dataset.api || '';
 const TOKEN = (() => { let t = store.get('eld_token'); if(!t){ t = Array.from(crypto.getRandomValues(new Uint8Array(18)), b => b.toString(16).padStart(2,'0')).join(''); store.set('eld_token', t); } const q = new URLSearchParams(location.search).get('cont'); if(q && /^[a-f0-9]{36}$/.test(q)){ t = q; store.set('eld_token', t); } return t; })();
 /* contul de distribuitor (prețurile și plata lui), metodele de plată permise și datele firmei pentru proformă */
-let DIST = null, PAY = null, SELLER = null;
+let DIST = null, PAY = null, SELLER = null, USER = null;
 const DTOK = () => store.get('eld_dist') || '';
 async function call(path, body, method){
   const hd = {'Content-Type':'application/json', 'X-Eld-Client':TOKEN}, dt = DTOK(); if(dt && dt !== 'demo') hd['X-Eld-Dist'] = dt;
   const r = await fetch(API + path, {method:method || (body ? 'POST' : 'GET'), headers:hd, body:body ? JSON.stringify(body) : undefined});
   let j = null; try{ j = await r.json(); }catch(e){}
-  if(!r.ok || !j || j.error) throw new Error((j && j.error) || ('Serverul a răspuns ' + r.status));
+  if(!r.ok || !j || j.error){ const er = new Error((j && j.error) || ('Serverul a răspuns ' + r.status)); er.status = r.status; er.data = j; throw er; }
   return j;
 }
 /* demonstrația (fără server): un cod și un cont de distribuitor de probă, ca să se vadă cum funcționează */
-const DEMO = {codes:{BINE10:{type:'pct', value:10, label:'−10%'}}, dist:{email:'distribuitor@exemplu.ro', pass:'demo2026', d:{firma:'Distribuitor Demo SRL', nume:'Andrei Pop', email:'distribuitor@exemplu.ro', cui:'RO12345678', tel:'0722 000 000', adr:'Str. Exemplu nr. 1, Focșani, jud. Vrancea', disc:15, own:false, pay:['card','op','termen'], termDays:30, limit:50000, open:0}}};
+const DEMO = {user:{id:0, name:'Andrei Pop', email:'distribuitor@exemplu.ro', kind:'dist', role:'admin', roleN:'Administrator', org:'Distribuitor Demo SRL'}, codes:{BINE10:{type:'pct', value:10, label:'−10%'}}, dist:{email:'distribuitor@exemplu.ro', pass:'demo2026', d:{firma:'Distribuitor Demo SRL', nume:'Andrei Pop', email:'distribuitor@exemplu.ro', cui:'RO12345678', tel:'0722 000 000', adr:'Str. Exemplu nr. 1, Focșani, jud. Vrancea', disc:15, own:false, pay:['card','op','termen'], termDays:30, limit:50000, open:0}}};
 function codeLocal(code, net){
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40); if(!c) return {ok:false, code:'', msg:''};
   const d = DEMO.codes[c]; if(!d) return {ok:false, code:c, msg:`Codul „${c}” nu există sau nu mai este activ.`};
@@ -41,8 +41,8 @@ function calcLocal(job){
 }
 /* totalul comenzii, la fel ca pe server: produse − cod + transport, apoi TVA */
 function orderTotalsLocal(r, cd, ship){
-  const codeDisc = cd && cd.ok ? cd.disc : 0, netAfter = +(r.net - codeDisc).toFixed(2), vat = +((netAfter + ship)*CFG.vat/100).toFixed(2);
-  return {unit:r.unit, net:+r.net.toFixed(2), code:cd && cd.ok ? cd.code : '', codeLabel:cd && cd.ok ? cd.label : '', codeDisc, netAfter, ship:+ship.toFixed(2), vatPct:CFG.vat, vat, disc:r.disc ? Math.round(r.disc*100) : 0, distDisc:DIST ? DIST.disc : 0, total:+(netAfter + ship + vat).toFixed(2)};
+  const codeDisc = cd && cd.ok ? cd.disc : 0, netAfter = r2(r.net - codeDisc), vat = r2((netAfter + ship)*CFG.vat/100);
+  return {unit:r.unit, net:r2(r.net), code:cd && cd.ok ? cd.code : '', codeLabel:cd && cd.ok ? cd.label : '', codeDisc, netAfter, ship:r2(ship), vatPct:CFG.vat, vat, disc:r.disc ? Math.round(r.disc*100) : 0, distDisc:DIST ? DIST.disc : 0, total:r2(netAfter + ship + vat)};
 }
 /* demonstrație: aceleași reguli ca pe server pentru revizii (proba de semnat), ca să se poată verifica fluxul fără server */
 const demoRev = (job, design, inks) => cyrb53(JSON.stringify([job, (design && design.f && design.f.objects) || [], job.sides === 2 ? ((design && design.b && design.b.objects) || []) : [], inks || []]));
@@ -63,21 +63,61 @@ const DB = {
   async quote(job, code){ if(API) return call('/quote', Object.assign({}, job, code ? {code} : {})); const r = calcLocal(job); if(code) r.code = codeLocal(code, r.net); return r; },
   async ship(job, delivery, client){ if(API) return call('/ship', {job, delivery, client}); const r = calcLocal(job); return shipLocal(r.kg*1.04, delivery); },
   async login(email, pass){
-    if(API){ const r = await call('/dist/login', {email, pass}); store.set('eld_dist', r.token); DIST = r.dist; PAY = r.dist.pay; return DIST; }
-    if(String(email).trim().toLowerCase() === DEMO.dist.email && pass === DEMO.dist.pass){ store.set('eld_dist', 'demo'); DIST = DEMO.dist.d; PAY = DIST.pay; return DIST; }
+    if(API){ const r = await call('/dist/login', {email, pass}); store.set('eld_dist', r.token); DIST = r.dist; PAY = r.dist ? r.dist.pay : null; USER = r.user || null; return DIST || USER; }
+    if(String(email).trim().toLowerCase() === DEMO.dist.email && pass === DEMO.dist.pass){ store.set('eld_dist', 'demo'); DIST = DEMO.dist.d; PAY = DIST.pay; USER = DEMO.user; return DIST; }
     throw new Error('E-mailul sau parola nu sunt corecte.');
   },
-  async logout(){ if(API) await call('/dist/logout', {}).catch(() => {}); store.set('eld_dist', ''); DIST = null; PAY = null; await DB.me(); },
+  async logout(){ if(API) await call('/dist/logout', {}).catch(() => {}); store.set('eld_dist', ''); DIST = null; PAY = null; USER = null; await DB.me(); },
   async me(){
-    if(API){ try{ const r = await call('/dist/me'); DIST = r.dist; PAY = r.pay; if(!DIST && DTOK()) store.set('eld_dist', ''); }catch(e){} return DIST; }
-    DIST = DTOK() === 'demo' ? DEMO.dist.d : null; PAY = DIST ? DIST.pay : ['card', 'op']; return DIST;
+    if(API){ try{ const r = await call('/dist/me'); DIST = r.dist; PAY = r.pay; USER = r.user || null; if(!DIST && !USER && DTOK()) store.set('eld_dist', ''); }catch(e){} return DIST; }
+    DIST = DTOK() === 'demo' ? DEMO.dist.d : null; USER = DIST ? DEMO.user : null; PAY = DIST ? DIST.pay : ['card', 'op']; return DIST;
   },
+  /* clienții și aprobările (în cont). În demonstrație: în acest browser, pentru distribuitorul de probă. */
+  async clients(q){ if(API) return call('/clients' + (q ? '&q=' + encodeURIComponent(q) : ''));
+    const L = (store.get('eld_clients') || []).filter(c => !q || (c.name + ' ' + c.contact + ' ' + c.email).toLowerCase().includes(q.toLowerCase())), P = store.get('eld_projects') || {}, A = store.get('eld_appr') || {};
+    return {clients:L.map(c => Object.assign({}, c, {projects:Object.values(P).filter(p => p.clientId === c.id).length, pending:Object.values(A).filter(a => a.status === 'activ' && a.exp > Date.now() && (P[a.projectId] || {}).clientId === c.id).length})), me:USER, team:[]}; },
+  async client(id){ if(API) return call('/clients/' + id);
+    const c = (store.get('eld_clients') || []).find(x => x.id === +id); if(!c) throw new Error('Clientul nu a fost găsit.');
+    const P = store.get('eld_projects') || {}, O = store.get('eld_orders') || {}, A = Object.values(store.get('eld_appr') || {});
+    const ps = Object.values(P).filter(p => p.clientId === c.id).sort((a, b) => b.updated - a.updated).map(p => { const a = A.filter(x => x.projectId === p.id).sort((x, y) => y.id - x.id)[0], o = p.orderN ? O[p.orderN] : null;
+      return {id:p.id, name:p.name, prod:p.prod, label:p.label, qty:p.qty, updated:p.updated, thumb:p.thumb, order:o ? {n:o.n, status:o.status} : null, approval:a ? {id:a.id, status:a.status === 'activ' && a.exp < Date.now() ? 'expirat' : a.status, by:(a.decision || {}).name || '', to:(a.to || {}).name || ''} : null}; });
+    return {client:c, projects:ps, events:(store.get('eld_events') || []).filter(e => e.ref === 'client:' + c.id).reverse()}; },
+  async clientSave(c){ if(API) return call('/clients', c);
+    const L = store.get('eld_clients') || []; if(!String(c.name || '').trim()) throw new Error('Scrie numele clientului.');
+    if(c.id){ const x = L.find(y => y.id === +c.id); Object.assign(x, c, {updated:Date.now()}); } else { c.id = (store.get('eld_cseq') || 0) + 1; store.set('eld_cseq', c.id); L.unshift(Object.assign({created:Date.now(), updated:Date.now()}, c)); }
+    store.set('eld_clients', L); return {id:c.id}; },
+  async projectClient(pid, cid){ if(API) return call('/projects/' + pid + '/client', {clientId:cid}); const P = store.get('eld_projects') || {}; if(P[pid]){ P[pid].clientId = cid; store.set('eld_projects', P); } return {ok:true}; },
+  async repeat(pid){ if(API) return call('/projects/' + pid + '/repeat', {});
+    const P = store.get('eld_projects') || {}, p = P[pid]; if(!p) throw new Error('Proiectul nu a fost găsit.'); const id = await DB.nextId();
+    P[id] = Object.assign({}, p, {id, name:p.name + ' (repetare)', orderN:null, created:Date.now(), updated:Date.now(), rev:1}); store.set('eld_projects', P);
+    return {id, plates:{reuse:false, msg:'Prețul include clișee noi: nu avem o evidență confirmată că cele vechi sunt păstrate.'}}; },
+  async apprCreate(b){ if(API) return call('/approvals', b);
+    const A = store.get('eld_appr') || {}; for(const a of Object.values(A)) if(a.projectId === b.projectId && a.status === 'activ') a.status = 'retras';
+    const tok = Array.from(crypto.getRandomValues(new Uint8Array(24)), x => x.toString(16).padStart(2, '0')).join(''), id = (store.get('eld_aseq') || 0) + 1; store.set('eld_aseq', id);
+    const pr = (store.get('eld_proofs') || {})[b.proofId]; if(!pr || pr.status !== 'activa') throw new Error('Versiunea bunului de tipar nu mai e activă. Generează versiunea curentă.');
+    A[tok] = {id, tok, projectId:b.projectId, proofId:b.proofId, rev:pr.rev, created:Date.now(), exp:Date.now() + (b.days || 7)*864e5, status:'activ', to:{name:b.name, mail:b.mail}, project:{name:b.pname || ''}, ver:pr.ver, spec:b.spec, bat:b.bat, real:b.real, elems:b.elems, msg:b.msg, comments:[], from:DIST ? DIST.firma : 'Electric SRL'};
+    store.set('eld_appr', A); return {id, link:location.href.split('#')[0] + '#aprobare-' + tok, expires:A[tok].exp, sent:false}; },
+  async apprList(pid){ if(API) return call('/approvals/project/' + pid); return {approvals:Object.values(store.get('eld_appr') || {}).filter(a => a.projectId === pid).sort((a, b) => b.id - a.id).map(a => ({id:a.id, status:a.status === 'activ' && a.exp < Date.now() ? 'expirat' : a.status, created:a.created, expires:a.exp, ver:a.ver, to:a.to, decision:a.decision || null, comments:a.comments})), events:[]}; },
+  async apprRevoke(id){ if(API) return call('/approvals/' + id + '/revoke', {}); const A = store.get('eld_appr') || {}; for(const a of Object.values(A)) if(a.id === +id && a.status === 'activ') a.status = 'retras'; store.set('eld_appr', A); return {ok:true}; },
+  async apprGet(tok){ if(API) return (await call('/approval/' + tok)).approval; const a = (store.get('eld_appr') || {})[tok]; if(!a) throw new Error('Legătura nu este validă.');
+    if(a.status === 'activ'){ const pr = (store.get('eld_proofs') || {})[a.proofId]; if(a.exp < Date.now()) a.status = 'expirat'; else if(!pr || pr.status === 'inlocuita' || pr.rev !== a.rev) a.status = 'retras'; }
+    return {status:a.status, expires:a.exp, from:a.from, project:a.project.name, ver:a.ver, rev:String(a.rev).slice(0, 8), spec:a.spec || {}, bat:a.bat, real:a.real, elems:a.elems || {}, msg:a.msg || '', to:a.to.name, decision:a.decision || null, comments:a.comments || []}; },
+  async apprComment(tok, c){ if(API) return (await call('/approval/' + tok + '/comment', c)).approval; const A = store.get('eld_appr') || {}, a = A[tok]; const cur = await DB.apprGet(tok); if(cur.status !== 'activ') throw new Error('Legătura nu mai este activă.'); if(!String(c.body || '').trim()) throw new Error('Scrie comentariul.'); a.comments.push(Object.assign({t:Date.now()}, c)); store.set('eld_appr', A); return DB.apprGet(tok); },
+  async apprDecide(tok, d){ if(API) return (await call('/approval/' + tok + '/decide', d)).approval; const A = store.get('eld_appr') || {}, a = A[tok]; const cur = await DB.apprGet(tok); if(cur.status !== 'activ') throw new Error('Legătura nu mai este activă.'); if(!String(d.name || '').trim()) throw new Error('Scrie numele tău, ca să știm cine a răspuns.');
+    a.status = d.decision === 'aprobat' ? 'aprobat' : 'respins'; a.decision = {v:a.status, name:d.name, note:d.note || '', t:Date.now()}; store.set('eld_appr', A); return DB.apprGet(tok); },
   async saveProject(p){
     if(API) return call('/projects', p);
-    const all = store.get('eld_projects') || {};
-    all[p.id] = p;
+    // demonstrația: aceeași regulă de conflict ca serverul (altă filă a salvat între timp o revizie mai nouă)
+    const all = store.get('eld_projects') || {}, old = all[p.id];
+    if(old && p.base != null && !p.force && (old.rev || 0) > p.base){ const er = new Error('Proiectul a fost salvat între timp din altă filă.'); er.status = 409; er.data = {conflict:{rev:old.rev || 0, updated:old.updated, name:old.name}}; throw er; }
+    const rev = ((old && old.rev) || 0) + 1, q = Object.assign({}, p, {rev}); delete q.base; delete q.force;
+    all[p.id] = q;
     if(!store.set('eld_projects', all)){ delete all[p.id].design; all[p.id].heavy = 1; store.set('eld_projects', all); toast('Proiectul e prea mare pentru memoria browserului: am păstrat doar datele lui, fără grafică.'); }
-    return {ok:true};
+    return {ok:true, rev};
+  },
+  async lead(l){
+    if(API) return call('/leads', l);
+    const all = store.get('eld_leads') || []; all.push(Object.assign({id:all.length + 1, created:Date.now(), status:'noua'}, l, {thumb:undefined})); store.set('eld_leads', all); return {ok:true, id:all.length};
   },
   async listProjects(){
     if(API){ const r = await call('/projects'); return r.projects; }
@@ -127,19 +167,65 @@ const DB = {
 /* ===================== PROIECTUL CURENT ===================== */
 let CUR = {id:'', created:0};
 function designState(){ return {S:JSON.parse(JSON.stringify(S)), f:C.f.toJSON(PROPS), b:C.b.toJSON(PROPS)}; }
-let svT = 0, savingThumb = 0;
-function saveCur(){
-  clearTimeout(svT);
-  $('savedSt') && ($('savedSt').style.opacity = .45);
-  svT = setTimeout(async () => {
-    store.set('eld_cur', {id:CUR.id, created:CUR.created, d:designState()});
-    if(!CUR.id) return;
-    try{
-      const thumb = await mockPNG('f', 300);
-      await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created, updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState()});
-      $('savedSt') && ($('savedSt').style.opacity = 1);
-      if(!saveCur.n){ saveCur.n = 1; DB.listProjects().then(l => { $('projN').textContent = l.length; $('needN').textContent = l.filter(p => !p.order || ['oferta','acceptata'].includes(p.order.status)).length; }).catch(() => {}).finally(() => { saveCur.n = 0; }); }
-    }catch(e){ console.warn(e); }
-  }, 900);
+/* Salvarea: copia locală se scrie imediat (și la închiderea paginii), apoi proiectul se sincronizează cu serverul.
+   Indicatorul din antet arată clar starea: „Se salvează”, „Salvat doar aici” (serverul n-a răspuns; reîncercăm singuri),
+   „Salvat” și, la eșec, butonul „Reîncearcă”. La conflict (altă filă sau alt dispozitiv) clientul alege versiunea. */
+const SAVE = {st:'ok', seq:0, dirty:false, lt:0, tries:0, warned:false, localOk:true};
+let svT = 0;
+function saveMark(st, msg){
+  SAVE.st = st;
+  const el = $('savedSt'); if(!el) return;
+  const T = {busy:['clock', 'Se salvează'], local:['alert', 'Salvat doar aici'], ok:['check', 'Salvat'], err:['alert', 'Nesalvat']}, [ic, tx] = T[st] || T.ok;
+  el.dataset.st = st; el.style.opacity = '';
+  el.innerHTML = `${svgI(ic, 16)}<span>${tx}</span>${st === 'local' || st === 'err' ? '<button type="button" id="saveRetry">Reîncearcă</button>' : ''}`;
+  el.title = st === 'local' ? 'Proiectul e păstrat în acest browser, dar serverul nu a răspuns. Reîncercăm automat.' + (msg ? ' (' + msg + ')' : '')
+    : st === 'err' ? 'Nu am putut salva proiectul nici în acest browser.' + (msg ? ' (' + msg + ')' : '') : st === 'busy' ? 'Se salvează…' : 'Toate modificările sunt salvate.';
 }
+function saveLocal(){
+  clearTimeout(SAVE.lt);
+  const ok = store.set('eld_cur', {id:CUR.id, created:CUR.created, rev:CUR.rev || 0, orderN:CUR.orderN || null, d:designState(), t:Date.now()});
+  SAVE.localOk = !!ok; return SAVE.localOk;
+}
+function saveCur(){
+  SAVE.seq++; SAVE.dirty = true; SAVE.tries = 0;
+  if(SAVE.st !== 'busy') saveMark('busy');
+  clearTimeout(SAVE.lt); SAVE.lt = setTimeout(saveLocal, 120);
+  clearTimeout(svT); svT = setTimeout(saveRemote, 900);
+}
+async function saveRemote(force){
+  clearTimeout(svT); if(!CUR.id) return;
+  const seq = SAVE.seq, local = saveLocal();
+  try{
+    const thumb = await mockPNG('f', 300);
+    const r = await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created, updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState(), base:CUR.rev || 0, force:!!force, clientId:CUR.clientId || 0});
+    if(r && r.rev) CUR.rev = r.rev;
+    SAVE.tries = 0; SAVE.warned = false;
+    if(seq === SAVE.seq){ SAVE.dirty = false; saveLocal(); saveMark('ok'); } else saveMark('busy');
+    if(!saveCur.n){ saveCur.n = 1; DB.listProjects().then(l => { $('projN').textContent = l.length; $('needN').textContent = l.filter(p => !p.order || ['oferta','acceptata'].includes(p.order.status)).length; }).catch(() => {}).finally(() => { saveCur.n = 0; }); }
+  }catch(e){
+    if(e.status === 409 && e.data && e.data.conflict) return saveConflict(e.data.conflict);
+    SAVE.tries++;
+    saveMark(local ? 'local' : 'err', e.message);
+    if(!SAVE.warned){ SAVE.warned = true; toast(local ? 'Nu am putut salva proiectul pe server. E păstrat în acest browser și reîncercăm automat.' : 'Nu am putut salva proiectul. Verifică spațiul liber din browser și conexiunea, apoi apasă „Reîncearcă”.', 7000); }
+    clearTimeout(svT); svT = setTimeout(saveRemote, Math.min(60000, 4000*2**Math.min(SAVE.tries - 1, 4)));
+  }
+}
+/* conflict: proiectul a fost salvat între timp în altă parte. Nimic nu se pierde: clientul alege ce păstrează. */
+function saveConflict(c){
+  saveMark('local');
+  const when = c.updated ? new Date(c.updated).toLocaleString('ro-RO', {dateStyle:'short', timeStyle:'short'}) : '';
+  openDlg('Proiectul s-a schimbat în altă parte', `<div class="vq"><p>Proiectul ${esc(CUR.id)} a fost salvat${when ? ` la ${esc(when)}` : ''} din altă filă sau de pe alt dispozitiv${c.name ? `, cu numele „${esc(c.name)}”` : ''}. Modificările tale de aici sunt păstrate în acest browser.</p>
+    <div class="acts"><button type="button" class="btn blue" data-cf="copy">${svgI('dup',18)}Salvează versiunea mea ca proiect nou</button><button type="button" class="btn" data-cf="mine">Păstrează versiunea mea în locul celeilalte</button><button type="button" class="btn" data-cf="theirs">Deschide cealaltă versiune</button></div>
+    <p class="small">Dacă deschizi cealaltă versiune, modificările de aici se pierd. Copia nu atinge proiectul original.</p></div>`, 'narrow');
+}
+document.addEventListener('click', async e => {
+  if(e.target.closest('#saveRetry')){ SAVE.tries = 0; saveMark('busy'); saveRemote(); return; }
+  const cf = e.target.closest('[data-cf]'); if(!cf) return;
+  closeDlg();
+  if(cf.dataset.cf === 'mine') saveRemote(true);
+  if(cf.dataset.cf === 'copy'){ CUR = {id:await DB.nextId(), created:Date.now(), rev:0}; S.name = S.name + ' (copie)'; $('pName').value = S.name; saveRemote(); toast(`Am salvat versiunea ta ca proiectul ${CUR.id}.`); }
+  if(cf.dataset.cf === 'theirs'){ SAVE.dirty = false; await openProject(CUR.id); saveMark('ok'); }
+});
+addEventListener('pagehide', () => { if(SAVE.dirty) saveLocal(); });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden' && SAVE.dirty) saveLocal(); });
 window.claude?.hot?.snapshot?.(() => ({cur:{id:CUR.id, created:CUR.created}, d:designState()}));

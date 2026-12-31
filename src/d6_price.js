@@ -110,7 +110,9 @@ function checks(pl){
   const tot = pl.length;
   if(tot > CFG.stations) out.push({l:'e', t:`Ai ${tot} culori pe față și verso împreună. Mașina flexo are ${CFG.stations} stații de culoare.`});
   else if(tot) out.push({l:'o', t:`${tot} ${tot===1?'clișeu':'clișee'} din ${CFG.stations} stații de culoare.`});
-  if(!S.verso && C.b.getObjects().some(o => o.visible !== false)) out.push({l:'w', t:'Ai grafică salvată pe verso, dar verso-ul nu e bifat, deci nu se tipărește. Bifează „Verso” dacă vrei să se tipărească.'});
+  if(!S.verso && C.b.getObjects().some(o => o.visible !== false)) out.push({l:'w', t:'Ai grafică pe verso, dar tiparul pe verso e oprit, deci nu se tipărește. Pornește „Tipar verso” dacă vrei să se tipărească.'});
+  // modelul de exemplu (numele și grafica de pornire) nu se comandă din greșeală: îl semnalăm până îl înlocuiești sau îl păstrezi explicit
+  { const smp = sampleLeft(); if(smp) out.push({l:'w', act:'sample', t:`Pe ambalaj e încă modelul de exemplu${smp.name ? ` („${smp.name}”)` : ''}. Pune sigla ta sau scrie numele firmei tale; dacă vrei chiar acest model, alege „Păstrez modelul”.`}); }
   if(P.handles && S.thick < 50) out.push({l:'w', t:`Sub 50 µm, sacoșele cu mâner nu se pot vinde în România (Legea 87/2018). Le producem doar pentru livrare în afara țării.`});
   if(bandWarn) out.push({l:'w', t:bandWarn});
   if(!C.f.getObjects().concat(S.sides === 2 ? C.b.getObjects() : []).some(o => o.kind !== 'legal')) out.push({l:'e', t:'Nu ai pus încă nimic pe ambalaj. Începe cu un șablon, un logo sau poza ta.'});
@@ -118,6 +120,9 @@ function checks(pl){
   return out.sort((a,b) => 'eow'.indexOf(a.l) - 'eow'.indexOf(b.l));
 }
 
+/* obiectele care vin din modelul de pornire și n-au fost încă înlocuite sau modificate */
+function sampleObjsLeft(){ return ['f','b'].flatMap(k => (k === 'b' && S.sides !== 2) ? [] : C[k].getObjects().filter(o => o.visible !== false && o.meta && o.meta.sample)); }
+function sampleLeft(){ const l = sampleObjsLeft(); if(!l.length) return null; const t = l.find(o => o.kind === 'text'); return {n:l.length, name:t ? String(t.text || '').trim().slice(0, 30) : ''}; }
 /* ===================== EXPORT SVG: COMPOZIT ȘI SEPARAȚII ===================== */
 function photoSvg(o, href){
   const m = o.calcTransformMatrix().map(v => +v.toFixed(5));

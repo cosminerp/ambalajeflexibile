@@ -1,38 +1,57 @@
-# Designer de ambalaje · Electric SRL (v2.0)
+# Designer de ambalaje · Electric SRL (v3.0)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
-sac, sac menajer, folie la rolă): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
-și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen).
+sac, sac menajer): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
+și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
+vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
 
 ## Structura
 
 | Cale | Ce conține |
 |---|---|
-| `src/shell.html`, `src/style.css` | pagina și stilul (un singur sistem vizual, desktop, tabletă și telefon) |
+| `src/shell.html`, `src/style.css`, `src/fonts.css` | pagina, sistemul vizual „Atelier grafic” (DM Sans, Space Grotesk) pentru desktop, tabletă și telefon |
 | `src/d1_config.js` | produsele, materialele, culorile, parametrii impliciți |
-| `src/d2_stage.js` | scena editorului (Fabric.js), zoom, legenda, straturile realiste |
-| `src/d3_tools.js`, `src/d5_upload.js` | unelte de design, încărcarea logo-ului (PNG, JPG, SVG, PDF, AI) și separarea pe culori |
+| `src/d2_stage.js` | scena editorului (Fabric.js), încadrarea, zoom, rigle, gesturi |
+| `src/d3_tools.js`, `src/d5_upload.js` | unelte de design, modelul de pornire, încărcarea logo-ului (PNG, JPG, SVG, PDF, AI) și separarea pe culori |
 | `src/d4_mock.js`, `src/d4f_film.js` | randările: relieful foliei, lumina de studio, imprimarea care urmează relieful |
 | `src/d6_price.js` | clișeele, verificările de tipar, calculul de preț (identic cu serverul) |
-| `src/d7_ui.js`, `src/d9_main.js` | panourile, finalizarea comenzii, proforma, contul de distribuitor, evenimentele |
-| `src/d8_api.js` | legătura cu serverul (sau, fără server, varianta demonstrativă) |
-| `server/api/` | API PHP 8 + SQLite/MySQL: prețuri, proiecte, comenzi, plăți Stripe / BT iPay, FAN Courier, e-mailuri |
-| `server/api/commerce.php` | coduri de reducere și de recomandare, distribuitori, metode de plată |
-| `server/admin/` | administrarea: comenzi, produse, prețuri și formule, coduri, distribuitori, chenar, setări |
-| `tools/` | construire (`build.py`, `package.py`) și testele automate (`t1.py` … `t13.py`) |
+| `src/d7_ui.js`, `src/d9_main.js` | panourile, bunul de tipar (ecran și PDF vectorial), comanda, clienții, aprobarea externă, evenimentele |
+| `src/d8_api.js` | legătura cu serverul (sau, fără server, varianta demonstrativă), salvarea cu stări și conflicte |
+| `server/api/` | API PHP 8 + SQLite/MySQL: prețuri, proiecte, bun de tipar pe revizii, comenzi, plăți Stripe / BT iPay, FAN Courier, e-mailuri |
+| `server/api/migrate.php` | migrările numerotate ale bazei de date, cu copie de siguranță înainte |
+| `server/api/orgs.php` | utilizatori și roluri, clienți și portofolii, aprobări externe, istoric, repetarea comenzilor |
+| `server/api/commerce.php`, `proofs.php` | coduri, distribuitori, plăți; reviziile bunului de tipar și coada de clișee |
+| `server/admin/` | administrarea: comenzi, cereri de ofertă, produse, prețuri, coduri, distribuitori, utilizatori, clienți, aprobări, setări |
+| `tools/` | construire (`build.py`, `package.py`), testele automate (`t1.py` … `t18.py`), `diagnostic.py`, `matrix.py`, `axe.py` |
 
 ## Construire
 
 ```bash
-npm install --no-save fabric@5.3.0 imagetracerjs@1.2.6 qrcode-generator@1.4.4 opentype.js@1.3.4 jspdf@2.5.1 pdfjs-dist@3.11.174
+npm install                       # dependențele fixate în package.json (Fabric.js, jsPDF, svg2pdf.js, pdf.js, axe-core …)
 python3 tools/build.py            # out/index.html: varianta demonstrativă, fără server
-python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v2.0.zip, gata de urcat pe server
+python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.0.zip, gata de urcat pe server
 ```
 
-Instalarea pe server și ce e nou sunt descrise în `server/CITESTE-MA.txt`.
+Instalarea pe server, actualizarea de la v2.0 (cu copia de siguranță și revenirea) și ce e nou sunt în `server/CITESTE-MA.txt`.
 
 ## Teste
 
-`python3 tools/t7.py` (același preț pe server și în pagină), `t13.py` (cod de reducere, OP cu proformă, distribuitor cu
-plată la termen, cap-coadă pe serverul PHP), `t12.py` (logo-ul își păstrează mărimea între produse), `t3.py` (fluxul de
-pe telefon), plus `t1`–`t11`. Au nevoie de Chrome, Playwright și PHP 8.
+Au nevoie de Chrome sau Chromium, Playwright pentru Python și PHP 8.1+ (cu pdo_sqlite). Toate rulează local, pe copii
+separate ale pachetului, cu baze de date noi și e-mail simulat; nu trimit nimic în afară.
+
+| Test | Ce verifică |
+|---|---|
+| `t1`–`t12`, `t14` | editorul, produsele, verso, logo, randări, prețul identic pagină–server, telefonul |
+| `t13` | cap-coadă pe serverul PHP: cod de reducere, OP cu proformă, distribuitor cu plată la termen |
+| `t15` | bunul de tipar pe revizii, semnătura, plata doar cu revizia semnată, coada de clișee, creditul la termen |
+| `t16` | 300 dpi pe valoarea exactă, plicul doar coextrudat, cerințele de fișier din configurare |
+| `t17` | etapa 3 pe server: izolare între organizații și vânzători, portofolii cu istoric, aprobări (revizie, expirare, retragere, decizie unică), cod de o folosință sub comenzi simultane, migrarea unei baze v2.0 |
+| `t18` | etapa 3 în pagină: cont, clienți, proiect pentru client, trimiterea la aprobare, pagina clientului final fără prețuri |
+| `diagnostic.py` | suita de reproducere a defectelor din auditul de interfață |
+| `matrix.py`, `axe.py` | capturi și măsurători la 13 dimensiuni de ecran; verificarea automată de accesibilitate (WCAG 2.2 A/AA) |
+
+```bash
+python3 tools/t17.py
+python3 tools/matrix.py /tmp/capturi      # capturile rămân în afara depozitului
+python3 tools/axe.py /tmp/axe.json
+```

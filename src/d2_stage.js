@@ -1,7 +1,9 @@
 
 /* ===================== SCENA: două pânze Fabric (față, spate) peste desenul ambalajului ===================== */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-fabric.Object.prototype.set({transparentCorners:false, cornerColor:'#ffffff', cornerStrokeColor:'#0b6e99', cornerStyle:'circle', borderColor:'#0b6e99', borderScaleFactor:1.5, cornerSize:TOUCH ? 14 : 12, touchCornerSize:40, padding:TOUCH ? 6 : 3});
+fabric.Object.prototype.set({transparentCorners:false, cornerColor:'#ffffff', cornerStrokeColor:'#2846c8', cornerStyle:'circle', borderColor:'#2846c8', borderScaleFactor:1.5, cornerSize:TOUCH ? 16 : 12, touchCornerSize:44, padding:3});
+// padding-ul e același pe orice dispozitiv: scaleToWidth/scaleToHeight din Fabric îl includ în calcul, deci un padding
+// diferit pe telefon ar da altă mărime elementelor din șabloane și din sigle (deci alte clișee și alt preț)
 fabric.Object.prototype.objectCaching = true;
 fabric.Object.NUM_FRACTION_DIGITS = 6;   // implicit 2: la anulare, salvare și randare, mărimea unui logo se rotunjea (până la câțiva mm)
 try{ const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'textBaseline'); Object.defineProperty(CanvasRenderingContext2D.prototype, 'textBaseline', {get:d.get, set(v){ d.set.call(this, v === 'alphabetical' ? 'alphabetic' : v); }, configurable:true}); }catch(e){}
@@ -43,8 +45,9 @@ for(const k of ['f','b']){
    sau mări (doar ea, pe toată scena). twoSides() = verso-ul se și tipărește (e bifat). */
 const showTwo = () => CFG.products[S.prod].kind !== 'folie';
 const twoSides = () => !!S.verso && showTwo();
-let VWM = 'both';                                   // 'both' = una lângă alta, 'one' = doar fața aleasă
-const BOTH = () => twoSides() && VWM === 'both';
+let VWM = 'one';                                    // 'both' = una lângă alta, 'one' = doar fața aleasă
+/* „Ambele” se poate alege oricând; fără tipar pe verso, versoul apare gol, marcat „fără tipar”. Cu tipar pe verso e implicit. */
+const BOTH = () => showTwo() && VWM === 'both';
 const shownSides = () => !showTwo() ? ['f'] : BOTH() ? ['f','b'] : [S.side];
 function paneRect(){ const p = shownSides()[0] === 'b' ? $('paneB') : $('paneF'); return p.getBoundingClientRect(); }
 /* panoul de sub un punct de pe ecran (la zoom cu două degete pe verso, când se văd ambele) */
@@ -57,7 +60,7 @@ function layoutPanes(){
   stage.dataset.side = S.side; if(two && !on) stage.dataset.voff = '1'; else delete stage.dataset.voff;
   $('versoChk').checked = on; $('vchk').classList.toggle('on', on);
   const fo = CFG.products[S.prod].kind === 'folie'; $('versoChk').disabled = fo; $('vchk').setAttribute('aria-disabled', fo);
-  $('sideA').hidden = !on; sideState();
+  $('sideA').hidden = !two; sideState();
   sizeCanvases(); fitView();
 }
 /* starea butoanelor Față / Verso / Ambele și a etichetelor de pe fiecare față */
@@ -75,7 +78,7 @@ function sideState(){
 }
 /* Față / Verso = doar fața aleasă, pe toată scena; Ambele = una lângă alta (doar când se tipărește și verso-ul) */
 function setView(m){
-  if(m === 'both'){ if(!twoSides()) return; VWM = 'both'; }
+  if(m === 'both'){ if(!showTwo()) return; VWM = 'both'; }
   else { VWM = 'one'; if(S.side !== m) setSide(m); }
   layoutPanes(); renderLegend(); refreshMini(); flashPane(m === 'both' ? S.side : m);
 }
@@ -88,34 +91,51 @@ function sizeCanvases(){
   const r = paneRect();
   for(const k of ['f','b']){ C[k].setWidth(Math.max(50, r.width)); C[k].setHeight(Math.max(50, r.height)); }
 }
-/* ambalajul stă mereu centrat în panoul lui: margini egale stânga-dreapta; la zoom rămâne centrat (zf = cât de mult e mărit) */
+/* Încadrarea: ambalajul ocupă cât mai mult din suprafața rămasă după butoanele de pe masă. Se măsoară butoanele reale
+   (sus: anulare, fețe, cote; jos: zoom; dreapta jos: miniatura și tiparul pe verso) și se caută cea mai mare scară la care
+   ambalajul, cu cotele lui, nu e acoperit. Dacă nu e loc pentru cote, ele cedează locul graficii. Scara e mereu pozitivă. */
 function fitView(zf){
   const r = paneRect(), g = geo();
   if(r.width < 40 || r.height < 40){ drawBag(); return; }
-  const sm = r.width < 300, up = 0;
-  const px = sm ? 14 : (g.kind === 'plic' ? 54 : 46);
-  let pt = sm ? 70 : 52, pb = sm ? 14 : 24;
-  // cu ambele fețe: deasupra fiecărei fețe stă eticheta ei (Față / Verso), sub butoanele din colț și peste cote
-  const st = $('sideSeg').parentElement.getBoundingClientRect(), sr = stage.getBoundingClientRect(), sb = st.height ? st.bottom - sr.top : 0;
-  if(tagsOn()) pt = Math.max(pt, sb + 8 + tagH() + (stage.classList.contains('nodim') ? 10 : 42));
-  // o singură față: dacă butoanele din colț ar acoperi cota de sus (pe ecrane înguste), ambalajul coboară sub ele
-  else if(sb && !stage.classList.contains('nodim')){ const cx = r.width/2, half = sm ? 52 : 32; if(st.right - sr.left > cx - half && st.left - sr.left < cx + half) pt = Math.max(pt, sb + 40); }
-  const fitOf = () => Math.min((r.width - 2*px) / g.W, (r.height - pt - pb) / (g.H + up));
-  let fit = fitOf(), dx = 0;
-  // butoanele de zoom (dreapta jos) nu acoperă ambalajul: întâi îl mutăm puțin spre stânga (fără să atingă miniatura
-  // din stânga jos); dacă nu e loc, urcă și se micșorează puțin
-  const zc = $('zctl').querySelector('.zrow').getBoundingClientRect();
-  if(zc.width){
-    const pr = (BOTH() || shownSides()[0] === 'b' ? $('paneB') : $('paneF')).getBoundingClientRect(), zl = zc.left - pr.left, zt = zc.top - pr.top;
-    const w = g.W*fit, ox = (r.width - w)/2, oy = pt + (r.height - pt - pb)/2 - g.H*fit/2, bot = oy + g.H*fit;
-    if(ox + w > zl - 4 && bot > zt - 6){
-      const mc = $('mini').getBoundingClientRect(), mR = mc.width && bot > mc.top - pr.top - 6 ? mc.right - pr.left + 8 : 8;
-      const nx = zl - 8 - w;
-      if(nx >= mR) dx = nx - ox; else { pb = Math.max(pb, r.height - zt + 8); fit = fitOf(); }
+  const sr = stage.getBoundingClientRect(), prs = shownSides().map(k => $(k === 'b' ? 'paneB' : 'paneF').getBoundingClientRect());
+  const sm = r.width < 420 || r.height < 360, nodim = stage.classList.contains('nodim'), tags = tagsOn();
+  const box = el => { if(!el || el.offsetParent === null) return null; const b = el.getBoundingClientRect(); return b.width && b.height ? b : null; };
+  const stopB = box($('sideSeg')) ? Math.max(...[...stage.querySelectorAll('.stop > *')].map(el => { const b = box(el); return b ? b.bottom : 0; })) - sr.top : 0;
+  const zr = box(stage.querySelector('.zrow'));   // săgețile de mutare apar doar la zoom, când ambalajul oricum e mai mare decât vederea
+  // butoanele de jos, în coordonatele fiecărei fețe afișate (cu ambele fețe, aceeași scară trebuie să le ocolească pe amândouă)
+  const obst = prs.flatMap(pr => [zr, box($('mini')), box($('vchk'))].filter(Boolean).map(b => ({l:b.left - pr.left - 6, t:b.top - pr.top - 6, r:b.right - pr.left + 6, b:b.bottom - pr.top + 6})));
+  // spațiul cotelor în jurul ambalajului (în px pe ecran): sus cota de lățime, stânga cota de înălțime, dreapta clapeta
+  const dimT = nodim ? 8 : (sm || tags && r.width < 420 ? 30 : 40), dimL = nodim || sm ? 18 : 40, dimR = g.kind === 'plic' && !nodim && !sm ? 34 : 18;
+  const tagT = tags ? tagH() + 8 : 0;
+  let top = Math.max(stopB + 8, 10) + tagT + dimT, bot = 10, left = dimL, right = dimR;
+  // pe ecrane foarte mici: întâi renunțăm la spațiul cotelor (rămân doar pe lățime, deasupra), apoi micșorăm marginile
+  const minW = r.width*0.55, minH = r.height*0.42;
+  if(r.height - top - bot < minH){ const cut = Math.min(dimT - 8, minH - (r.height - top - bot)); if(cut > 0) top -= cut; }
+  if(r.height - top - bot < minH){ top = Math.max(r.height - bot - minH, 6); }
+  if(r.width - left - right < minW){ left = right = Math.max((r.width - minW)/2, 4); }
+  const aw = Math.max(r.width - left - right, 20), ah = Math.max(r.height - top - bot, 20);
+  const fit0 = Math.max(Math.min(aw / g.W, ah / g.H), 1e-3);
+  // cea mai mare scară la care ambalajul nu intră sub butoanele de jos; încercăm și o mutare spre stânga sau spre dreapta
+  const hits = (x, y, w, h) => obst.some(o => x < o.r && x + w > o.l && y < o.b && y + h > o.t);
+  let best = null;
+  for(let f = fit0, i = 0; i < 40; i++, f *= 0.97){
+    const w = g.W*f, h = g.H*f, oys = [top + (ah - h)/2, top];
+    const cands = [(r.width - w)/2 + (left - right)/2];
+    for(const o of obst){ cands.push(o.l - w - 2, o.r + 2); }
+    for(const oy of oys){
+      for(const ox of cands){
+        if(ox < Math.min(left, 4) - 0.5 || ox + w > r.width - Math.min(right, 4) + 0.5) continue;
+        if(!hits(ox - (nodim ? 0 : Math.min(dimL, 30)), oy - dimT, w + (nodim ? 0 : Math.min(dimL, 30)), h + dimT)){ best = {f, ox, oy}; break; }
+      }
+      if(best) break;
     }
+    if(best) break;
+    if(f < fit0*0.5) break;
   }
-  const zk = clamp(+zf || 1, 0.5, 8), z = fit * zk;
-  VIEW = {sm, z, fit, ox:(r.width - g.W*z)/2 + (Math.abs(zk - 1) < 0.01 ? dx : 0), oy:pt + (r.height - pt - pb)/2 - (g.H + up)*z/2 + up*z};
+  if(!best){ const f = fit0*0.5; best = {f, ox:(r.width - g.W*f)/2, oy:top + (ah - g.H*f)/2}; }
+  const zk = clamp(+zf || 1, 0.5, 8), z = best.f*zk;
+  const cx = best.ox + g.W*best.f/2, cy = best.oy + g.H*best.f/2;
+  VIEW = {sm, z, fit:best.f, dimT, ox:Math.abs(zk - 1) < 0.01 ? best.ox : cx - g.W*z/2, oy:Math.abs(zk - 1) < 0.01 ? best.oy : cy - g.H*z/2};
   applyView();
 }
 /* săgețile: mută vederea cu o cincime din panou; ambalajul nu poate ieși complet din vedere */
@@ -141,7 +161,7 @@ const tagH = () => { const h = $('ptagF').offsetHeight; if(h) TAGH = h; return T
 const tagsOn = () => BOTH() && $('edgrid').dataset.sheet !== 'on';
 function placeTags(){
   if(!BOTH()) return;
-  const g = geo(), x = VIEW.ox + g.W*VIEW.z/2, y = VIEW.oy - (stage.classList.contains('nodim') ? 8 : 40) - tagH();
+  const g = geo(), x = VIEW.ox + g.W*VIEW.z/2, y = VIEW.oy - (VIEW.dimT ?? 40) - tagH() - 4;
   for(const k of ['F','B']){ const t = $('ptag' + k); t.style.left = f2(x) + 'px'; t.style.top = f2(Math.max(4, y)) + 'px'; }
 }
 function zoomAt(f, px, py){
@@ -172,9 +192,9 @@ function dimSvg(g, sw, fs, x0 = 0){
   const W = g.W, H = g.H, y = -16*sw, x = -16*sw + x0, a = 5*sw;
   const arr = (x1,y1,x2,y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${DIMC}" stroke-width="${1.6*sw}"/>`;
   return `<g class="dims">${arr(0,y,W,y)}<path d="M0 ${y}l${a} ${-a*0.6}v${a*1.2}z M${W} ${y}l${-a} ${-a*0.6}v${a*1.2}z" fill="${DIMC}"/><line x1="0" y1="${y-a}" x2="0" y2="${y+a}" stroke="${DIMC}" stroke-width="${1.6*sw}"/><line x1="${W}" y1="${y-a}" x2="${W}" y2="${y+a}" stroke="${DIMC}" stroke-width="${1.6*sw}"/>
-    <text x="${W/2}" y="${y-5*sw}" font-size="${fs*1.15}" text-anchor="middle" fill="${DIMC}" font-family="Archivo,Inter" font-weight="600">${VIEW.sm ? `${W} × ${H} mm` : `${W} mm`}</text>${VIEW.sm ? '</g>' : `
+    <text x="${W/2}" y="${y-5*sw}" font-size="${fs*1.15}" text-anchor="middle" fill="${DIMC}" font-family="DM Sans,Inter" font-weight="600">${VIEW.sm ? `${W} × ${H} mm` : `${W} mm`}</text>${VIEW.sm ? '</g>' : `
     ${arr(x,0,x,H)}<path d="M${x} 0l${-a*0.6} ${a}h${a*1.2}z M${x} ${H}l${-a*0.6} ${-a}h${a*1.2}z" fill="${DIMC}"/><line x1="${x-a}" y1="0" x2="${x+a}" y2="0" stroke="${DIMC}" stroke-width="${1.6*sw}"/><line x1="${x-a}" y1="${H}" x2="${x+a}" y2="${H}" stroke="${DIMC}" stroke-width="${1.6*sw}"/>
-    <text x="${x-6*sw}" y="${H/2}" font-size="${fs*1.15}" text-anchor="middle" fill="${DIMC}" font-family="Archivo,Inter" font-weight="600" transform="rotate(-90 ${x-6*sw} ${H/2})">${H} mm</text></g>`}`;
+    <text x="${x-6*sw}" y="${H/2}" font-size="${fs*1.15}" text-anchor="middle" fill="${DIMC}" font-family="DM Sans,Inter" font-weight="600" transform="rotate(-90 ${x-6*sw} ${H/2})">${H} mm</text></g>`}`;
 }
 /* cota clapetei, în dreapta, în același stil cu celelalte cote */
 function flapDim(g, sw, fs){
@@ -201,6 +221,18 @@ function renderLegend(){
 }
 function bagOutline(g){ return g.path; }
 function drawBag(){ for(const k of ['f','b']) if(k === 'f' || showTwo()) drawSide(k); renderLegend(); }
+/* riglele mesei, în milimetri reali de la colțul ambalajului (se mișcă și se măresc odată cu el) */
+function rulerSvg(k){
+  const p = $(k === 'b' ? 'paneB' : 'paneF'); let el = p.querySelector('.rul');
+  if(!el){ el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('class', 'rul'); el.setAttribute('aria-hidden', 'true'); p.insertBefore(el, p.firstChild); }
+  const W = p.clientWidth, Hh = p.clientHeight, z = VIEW.z; if(!W || !Hh || !(z > 0)){ el.innerHTML = ''; return; }
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => s*z >= 7) || 1000, lab = [10, 20, 50, 100, 200, 500, 1000, 2000].find(s => s >= step*5 && s*z >= 44) || 5000;
+  let ti = '', tx = '';
+  const x0 = Math.ceil(-VIEW.ox/z/step)*step, x1 = (W - VIEW.ox)/z, y0 = Math.ceil(-VIEW.oy/z/step)*step, y1 = (Hh - VIEW.oy)/z;
+  for(let m = x0; m <= x1; m += step){ const x = (VIEW.ox + m*z).toFixed(1), big = Math.abs(m % lab) < 1e-6; ti += `M${x} 0v${big ? 9 : 4}`; }
+  for(let m = y0; m <= y1; m += step){ const y = (VIEW.oy + m*z).toFixed(1), big = Math.abs(m % lab) < 1e-6; ti += `M0 ${y}h${big ? 9 : 4}`; if(big && m > 0) tx += `<text x="12" y="${(+y + 3.5).toFixed(1)}">${m}</text>`; }
+  el.innerHTML = `<path d="${ti}" stroke="#707888" stroke-width="1" opacity=".7" fill="none"/><g font-family="DM Sans,sans-serif" font-size="10" fill="#5f687a">${tx}</g>`;
+}
 /* grila de ghidaje: pătrățele de 10 mm (ca în caietul de matematică), linii groase la 50 mm, mijlocul marcat */
 function gridSvg(g, sw, fs, dark){
   const W = g.W, H = g.H, cx = W/2, cy = H/2, c = dark ? '#ffffff' : '#1d3d8f';
@@ -250,7 +282,7 @@ function drawSide(k){
   o += `<clipPath id="${id}gc"><path d="${full}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${id}gc)">${gs.lines}</g>${gs.ticks}`;
   if(g.folie){
     o += `<rect x="-20" y="0" width="${g.W + 40}" height="${g.H}" fill="none" stroke="#3c6f96" stroke-width="${f2(sw)}"/>`;
-    o += `<text x="${f2(g.W+8*sw)}" y="${g.H/2}" font-size="${f2(fs)}" fill="#3c6f96" font-family="Archivo,Inter" transform="rotate(90 ${f2(g.W+8*sw)} ${g.H/2})" text-anchor="middle">raport ${g.H} mm, modelul se repetă pe toată rola</text>`;
+    o += `<text x="${f2(g.W+8*sw)}" y="${g.H/2}" font-size="${f2(fs)}" fill="#3c6f96" font-family="DM Sans,Inter" transform="rotate(90 ${f2(g.W+8*sw)} ${g.H/2})" text-anchor="middle">raport ${g.H} mm, modelul se repetă pe toată rola</text>`;
   } else {
     o += `<pattern id="${id}mh" width="${f2(4*sw)}" height="${f2(4*sw)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${f2(1.4*sw)}" height="${f2(4*sw)}" fill="#e3262b" fill-opacity=".5"/></pattern>
       <g class="guide" clip-path="url(#${id}gc)"><path d="${full}" fill="none" stroke="#e3262b" stroke-opacity=".12" stroke-width="${f2(2*g.safe)}"/><path d="${full}" fill="none" stroke="url(#${id}mh)" stroke-width="${f2(2*g.safe)}"/></g>`;
@@ -259,6 +291,7 @@ function drawSide(k){
   if(g.kind === 'menajer' && g.snur){ const top = bagFx(Object.assign({}, g, {outline:g.path}), film, k, id + 'p').top; if(top) o += top; }
   L.over.innerHTML = o + `</g>`;
   L.snap.innerHTML = '';
+  rulerSvg(k);
   C[k].lowerCanvasEl.style.clipPath = `path(evenodd, "${tpath(full, VIEW.z, VIEW.ox, VIEW.oy)}")`;
 }
 const snap = k => JSON.stringify(C[k].toJSON(PROPS));
@@ -281,21 +314,25 @@ function fixObj(o){
 }
 for(const k of ['f','b']){
   const c = C[k];
-  c.on('object:added', e => { ensureFaces(e.target); pushHist(k); if(k === 'b' && !H.b.busy && !S.verso && e.target && e.target.kind !== 'legal' && typeof setVerso === 'function') setTimeout(() => { if(!S.verso) setVerso(true); }, 0); });
+  // tiparul pe verso nu mai pornește singur la adăugare: addToSide și copyToOther cer întâi acordul, cu prețul (versoAsk)
+  c.on('object:added', e => { ensureFaces(e.target); pushHist(k); });
   c.on('object:modified', () => pushHist(k));
   c.on('object:removed', () => pushHist(k));
-  c.on('text:changed', e => { ensureFaces(e.target); changed(true); });
+  c.on('text:changed', e => { ensureFaces(e.target); if(unSample(e.target)) S.brandSample = false; changed(true); });
   const ed = () => stage.classList.toggle('editing', !!c.getActiveObject());
   c.on('selection:created', e => { ed(); renderSel(e); }); c.on('selection:updated', e => { ed(); renderSel(e); }); c.on('selection:cleared', e => { ed(); renderSel(e); });
   c.on('object:moving', snapMove);
   c.on('mouse:wheel', opt => { const e = opt.e; if(!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); e.stopPropagation(); zoomAt(e.deltaY < 0 ? 1.12 : 1/1.12, e.offsetX, e.offsetY); });
   let pan = null;
   c.on('mouse:down:before', () => { if(S.side !== k){ setSide(k); renderRight(); } });
-  c.on('mouse:down', opt => { if(!opt.target && VIEW.z > VIEW.fit*1.02){ pan = {x:opt.e.clientX ?? opt.e.touches?.[0]?.clientX, y:opt.e.clientY ?? opt.e.touches?.[0]?.clientY}; c.selection = false; } });
+  // atingere dublă pe ambalaj (nu pe un element): mărește de două ori în acel punct; încă o dată revine la tot ambalajul
+  let lastTap = 0;
+  c.on('mouse:down', opt => {
+    const cx = opt.e.clientX ?? opt.e.touches?.[0]?.clientX, cy = opt.e.clientY ?? opt.e.touches?.[0]?.clientY;
+    if(!opt.target){ const now = Date.now(); if(now - lastTap < 320){ lastTap = 0; const r = paneAt(cx); if(VIEW.z > VIEW.fit*1.05) fitView(); else zoomAt(2, cx - r.left, cy - r.top); return; } lastTap = now; }
+    if(!opt.target && VIEW.z > VIEW.fit*1.02){ pan = {x:cx, y:cy}; c.selection = false; } });
   c.on('mouse:move', opt => { if(!pan) return; const x = opt.e.clientX ?? opt.e.touches?.[0]?.clientX, y = opt.e.clientY ?? opt.e.touches?.[0]?.clientY; VIEW.ox += x-pan.x; VIEW.oy += y-pan.y; pan = {x,y}; applyView(); });
-  c.on('mouse:up', () => { pan = null; c.selection = true; LAY[k].snap.innerHTML = '';
-    // pe telefon, după ce atingi un element, intri în modul de editare cu proprietățile lui
-    const o = c.getActiveObject(); if(innerWidth <= 980 && o && typeof sheetOn === 'function' && !sheetOn()) setMTab(o.kind === 'text' || o.type === 'textbox' ? 'text' : RT, true); });
+  c.on('mouse:up', () => { pan = null; c.selection = true; LAY[k].snap.innerHTML = ''; });
 }
 /* aliniere magnetică, ca în programele de design: lângă mijloc, margini sau alte elemente, obiectul „se lipește”
    pe o porțiune scurtă și apoi te ajunge din urmă, deci îl poți trage mai departe, doar că te încetinește puțin */
@@ -337,14 +374,15 @@ function showSnap(k, lines, b){
   }
   LAY[k].snap.innerHTML = h ? `<g transform="${tr}">${h}</g>` : '';
 }
-/* miniatura celeilalte fețe, în colțul din stânga jos: o apeși și treci pe ea */
+/* miniatura celeilalte fețe, în colțul din dreapta jos: o apeși și treci pe ea */
 let miniT = 0, miniSeq = 0;
 function refreshMini(){
   clearTimeout(miniT);
   miniT = setTimeout(async () => {
     if(!showTwo() || BOTH()) return;
     const k = S.side === 'f' ? 'b' : 'f', seq = ++miniSeq;
-    $('miniL').textContent = k === 'f' ? 'Față' : (twoSides() ? 'Verso' : 'Verso, fără tipar');
+    $('miniL').textContent = k === 'f' ? 'Față' : 'Verso';
+    $('miniS').textContent = k === 'b' && !twoSides() ? 'fără tipar' : `${new Set(plateListFor([k]).map(p => p.ink)).size || 'fără'} ${new Set(plateListFor([k]).map(p => p.ink)).size === 1 ? 'culoare' : new Set(plateListFor([k]).map(p => p.ink)).size ? 'culori' : 'tipar'}`;
     try{ const u = await mockPNG(k, 150, {objs:{f:sideObjs('f'), b:twoSides() ? sideObjs('b') : []}}); if(seq === miniSeq) $('miniImg').src = u; }catch(e){}
   }, 450);
 }

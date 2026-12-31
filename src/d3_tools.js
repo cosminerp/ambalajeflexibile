@@ -31,6 +31,21 @@ function setInk(o, id, which){
   paint(o);
 }
 function prCenter(){ const pr = workPr(S.side); return {x:pr.x+pr.w/2, y:pr.y+pr.h/2, pr}; }
+/* marcajul modelului de exemplu (numele și grafica de pornire): dispare când elementul e înlocuit sau scris de client */
+function markSample(o){ o.meta = Object.assign({}, o.meta || {}, {sample:1}); return o; }
+function replaceSample(nw){
+  const k = S.side, old = C[k].getObjects().filter(o => o !== nw && o.meta && o.meta.sample); if(!old.length) return;
+  H[k].busy++; old.forEach(o => C[k].remove(o)); H[k].busy--; S.brandSample = false;
+  toast(`Am scos modelul de exemplu de pe ${k === 'f' ? 'față' : 'verso'}; sigla ta e în locul lui. Ctrl+Z îl aduce înapoi.`, 5000);
+}
+function unSample(o){ if(o && o.meta && o.meta.sample){ const m = Object.assign({}, o.meta); delete m.sample; o.meta = m; return true; } return false; }
+/* adăugarea pe o față: când versoul trece de la alb la tipărit (prima adăugare sau copiere), întâi arătăm cât costă și cerem acordul */
+const needVersoAsk = () => showTwo() && (!S.verso || !C.b.getObjects().some(o => o.visible !== false && o.kind !== 'legal'));
+function addToSide(o, k = S.side){
+  const go = () => { C[k].add(o); if(S.side === k){ C[k].setActiveObject(o); } C[k].requestRenderAll(); };
+  if(k === 'b' && needVersoAsk()) return versoAsk([o], 'add').then(ok => { if(ok){ setVerso(true, true); go(); if(typeof renderRight === 'function') renderRight(); } return ok; });
+  go(); return Promise.resolve(true);
+}
 function place(o, opts={}){
   const {x, y, pr} = prCenter();
   if(opts.w){ const s = opts.w / o.width; o.scale(s); }
@@ -38,7 +53,7 @@ function place(o, opts={}){
   if(b.width > pr.w*0.95 || b.height > pr.h*0.95){ const s = Math.min(pr.w*0.9/b.width, pr.h*0.9/b.height); o.scale(o.scaleX*s); }
   o.setPositionByOrigin(new fabric.Point(opts.x ?? x, opts.y ?? y), 'center', 'center');
   o.setCoords();
-  if(!opts.noAdd){ cv().add(o); cv().setActiveObject(o); cv().requestRenderAll(); }
+  if(!opts.noAdd) addToSide(o);
   return o;
 }
 function defInk(){ const F = filmFor(S); return F && lab(hexRgb(F.hex))[0] < 45 ? 'alb' : (S.brand.i1 || 'negru'); }
@@ -213,6 +228,7 @@ function applyTpl(t, where){
   const sides = where === 'ambele' ? ['f','b'] : [where];
   for(const k of sides){
     const pr = workPr(k), objs = t.f(pr, S.brand);
+    if(S.brandSample) objs.forEach(markSample);
     H[k].busy++; C[k].getObjects().filter(o => o.kind !== 'legal').forEach(o => C[k].remove(o)); objs.forEach(o => C[k].add(o)); H[k].busy--; if(k === 'f') syncLegal();
     C[k].discardActiveObject(); C[k].requestRenderAll(); pushHist(k);
   }

@@ -1,4 +1,4 @@
-# v2.0: telefonul are fluxul lui: ambalajul sus, filele Produs și preț / Design, uneltele într-o foaie de jos
+# v3.0: telefonul are fluxul lui: masa sus, bara de unelte (Produs, Logo, Text, Șabloane, Altele) și prețul jos; produsul și uneltele se deschid în foi de jos
 import os as _os
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, sys
@@ -12,11 +12,11 @@ async def main():
         await pg.screenshot(path=S+'m1_start.png'); print('start, lățime pagină', await hs())
         await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=S+'m2_design.png'); print('editor', await hs(), 'fila', await pg.evaluate("document.getElementById('edgrid').dataset.mtab"))
-        await pg.click('[data-mt="produs"]'); await pg.wait_for_timeout(700)
+        await pg.click('#mtabs [data-mt="produs"]'); await pg.wait_for_timeout(700)
         await pg.screenshot(path=S+'m3_produs.png'); print('produs vizibil', await pg.evaluate("getComputedStyle(document.getElementById('pLeft')).display !== 'none'"), await hs())
-        await pg.evaluate("window.scrollTo(0, 700)"); await pg.wait_for_timeout(300); await pg.screenshot(path=S+'m3b_produs.png')
-        await pg.evaluate("window.scrollTo(0, 0)"); await pg.click('[data-mt="design"]'); await pg.wait_for_timeout(500)
-        await pg.click('[data-rt="sabloane"]'); await pg.wait_for_timeout(1800)
+        await pg.evaluate("document.getElementById('pLeft').scrollTop=700"); await pg.wait_for_timeout(300); await pg.screenshot(path=S+'m3b_produs.png')
+        await pg.click('#sheetDone'); await pg.wait_for_timeout(500)
+        await pg.click('#mtabs [data-rt="sabloane"]'); await pg.wait_for_timeout(1800)
         await pg.screenshot(path=S+'m4_sheet.png'); print('foaia deschisă', await pg.evaluate("document.getElementById('edgrid').dataset.sheet"), await hs())
         await pg.click('#sheetDone'); await pg.wait_for_timeout(400)
         print('foaia închisă', await pg.evaluate("document.getElementById('edgrid').dataset.sheet"))

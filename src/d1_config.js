@@ -249,4 +249,3 @@ function fixFilmIn(){ if(coexOn(S.prod, S.mat)){ S.filmIn = coexInner(S.prod, S.
 function setCustomFilm(hex){ if(/^#[0-9a-f]{6}$/i.test(hex || '')){ CFG.films.custom = Object.assign({}, CFG.films.custom, {hex:hex.toLowerCase(), n:'Altă culoare'}); S.filmHex = hex.toLowerCase(); } }
 const curFilm = () => ({film:S.film, filmHex:S.filmHex, filmIn:S.filmIn, filmInHex:S.filmInHex, mat:S.mat});
 const prodName = () => { const P = CFG.products[S.prod]; return `${P.n} ${geo().label}`; };
-const unitOf = () => CFG.products[S.prod].unit || 'buc';

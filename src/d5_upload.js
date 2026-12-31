@@ -155,7 +155,7 @@ function importSvg(text){
     const g = new fabric.Group(objs.filter(o => o.visible !== false), {originX:'center', originY:'center'});
     g.kind = 'vec'; g.meta = {src:UP.file}; paint(g);
     const pr = geo().pr[S.side]; sizeTo(g, pr.w*0.6, pr.h*0.5, pr.x+pr.w/2, pr.y+pr.h/2);
-    cv().add(g); cv().setActiveObject(g); cv().requestRenderAll();
+    replaceSample(g); addToSide(g);
     toast('Am adăugat grafica vectorială. Culorile au fost potrivite la cernelurile noastre.');
     refreshCtx();
   });
@@ -313,10 +313,10 @@ function runUpload(){
 /* calitatea fișierului încărcat, la mărimea la care îl punem pe ambalaj (cel mult 60% din zona de tipar) */
 function uploadQualityHtml(){
   const im = UP.img; if(!im) return '';
-  if(UP.pdf) return `<div class="qual g">✓<span><b>PDF citit la rezoluție mare</b>Logo-ul din PDF îl transformăm în culori de tipar; dacă e vectorial, marginile ies curate la orice mărime.</span></div>`;
+  if(UP.pdf) return `<div class="qual g">${svgI('check',18)}<span><b>PDF citit la rezoluție mare</b>Logo-ul din PDF îl transformăm în culori de tipar; dacă e vectorial, marginile ies curate la orice mărime.</span></div>`;
   const pr = workPr(S.side), ar = im.naturalWidth/im.naturalHeight, wmm = Math.min(pr.w*0.6, pr.h*0.6*ar), q = rasterDpi(im.naturalWidth, im.naturalHeight, wmm, wmm/ar), max = Math.floor(q.maxW*10)/10;
   const dpi = fmtDpi(q.dpi), lv = okDpi(q.dpi) ? 'g' : q.dpi >= 150 ? 'y' : 'r';
-  return `<div class="qual ${lv}">${lv === 'g' ? '✓' : '!'}<span><b>${lv === 'g' ? 'Imaginea e destul de mare pentru tipar' : lv === 'y' ? 'Imaginea e la limită' : 'Imaginea e prea mică pentru tipar clar'}</b>${im.naturalWidth}×${im.naturalHeight} px. Pusă la ${Math.round(wmm)} mm lățime pe ambalaj înseamnă ${dpi} dpi; pentru ${MIN_DPI} dpi poate avea cel mult ${nf(max, 1)} mm lățime.${lv === 'g' ? '' : ' Dacă ai logo-ul ca PDF sau SVG, încarcă-l pe acela: iese clar la orice mărime.'}</span></div>`;
+  return `<div class="qual ${lv}">${svgI(lv === 'g' ? 'check' : 'alert',18)}<span><b>${lv === 'g' ? 'Imaginea e destul de mare pentru tipar' : lv === 'y' ? 'Imaginea e la limită' : 'Imaginea e prea mică pentru tipar clar'}</b>${im.naturalWidth}×${im.naturalHeight} px. Pusă la ${Math.round(wmm)} mm lățime pe ambalaj înseamnă ${dpi} dpi; pentru ${MIN_DPI} dpi poate avea cel mult ${nf(max, 1)} mm lățime.${lv === 'g' ? '' : ' Dacă ai logo-ul ca PDF sau SVG, încarcă-l pe acela: iese clar la orice mărime.'}</span></div>`;
 }
 function openUpload(){
   const P = CFG.products[S.prod], maxN = Math.min(6, CFG.stations);
@@ -345,7 +345,7 @@ function addUploadResult(){
       objs.forEach((o,i) => { const a = r.attrs[i] || {}; o.ink = a.ink; o.sink = a.sink; o.strokeOnly = a.so; o.visible = a.v; o.set({opacity:1}); if(!o.sink) o.set({stroke:null, strokeWidth:0}); });
       const g = new fabric.Group(objs.filter(o => o.visible !== false && (o.ink || o.sink)), {originX:'center', originY:'center'}); g.kind = 'vec'; g.meta = {src:UP.file}; paint(g);
       sizeTo(g, pr.w*0.6, pr.h*0.5, pr.x+pr.w/2, pr.y+pr.h/2);
-      UP.res = null; cv().add(g); cv().setActiveObject(g); cv().requestRenderAll(); closeDlg();
+      UP.res = null; replaceSample(g); addToSide(g); closeDlg();
     });
   } else {
     fabric.Image.fromURL(r.url, im => {
@@ -353,7 +353,7 @@ function addUploadResult(){
       // previzualizarea are cel mult 520 px; separațiile pentru clișee se refac din original, la rezoluția lui
       im.meta = {src:UP.file, mode:UP.mode, w:r.w, h:r.h, ow:UP.img.naturalWidth, oh:UP.img.naturalHeight, rmbg:!!UP.rmbg}; im.orig = UP.img.src;
       sizeTo(im, pr.w*0.6, pr.h*0.6, pr.x+pr.w/2, pr.y+pr.h/2);
-      UP.res = null; cv().add(im); cv().setActiveObject(im); cv().requestRenderAll(); closeDlg();
+      UP.res = null; replaceSample(im); addToSide(im); closeDlg();
     });
   }
 }

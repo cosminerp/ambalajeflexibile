@@ -24,7 +24,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('#shipRetry')){ readCerere(); ensureShip(true); }
 });
 /* ===================== RUTARE ===================== */
-const VIEWS = ['alege','editor','preview','cerere','oferta','plata','comanda','proiecte'];
+const VIEWS = ['alege','editor','preview','cerere','oferta','plata','comanda','proiecte','clienti','aprobare'];
 let VIEW_NOW = '';
 async function route(){
   const h = location.hash.replace('#','') || 'alege';
@@ -36,12 +36,17 @@ async function route(){
   if(view === 'cerere' && VIEW_NOW !== 'cerere') SHIP = {key:'', r:null};
   VIEW_NOW = view; ROOT.dataset.view = view;
   document.querySelectorAll('.eh2 a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#alege' && ['alege','editor','preview','cerere'].includes(view)));
+  $('crumbT').textContent = {proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat'}[view] || '';
+  clChip();
+  $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
   if(!ROOT.dataset.embed) window.scrollTo(0, 0);
   if(view === 'alege') renderAlege();
   if(view === 'editor'){ requestAnimationFrame(() => { layoutPanes(); cv().renderAll(); }); }
   if(view === 'preview') renderPreview();
   if(view === 'cerere'){ if(!CUR.id){ location.hash = '#editor'; return; } renderCerere(); }       // semnătura și acordurile țin de revizie (ensureProof)
   if(view === 'proiecte') renderProiecte();
+  if(view === 'clienti') renderClienti();
+  if(view === 'aprobare') renderAprobare(n);
   if(view === 'oferta' || view === 'plata' || view === 'comanda'){
     let o = null; try{ o = await DB.getOrder(n); }catch(e){}
     if(!o){ $('v-'+view).querySelector('.body,.wrap.body').innerHTML = '<div class="card cb">Nu am găsit această comandă.</div>'; return; }
@@ -59,25 +64,29 @@ function autoName(){ const b = String(S.brand.name || '').trim(); return (NAMEP[
 async function newProject(prod, opts={}){
   const P = CFG.products[prod], sm = SAMPLES[prod] || {};
   H.f.busy++; H.b.busy++; C.f.clear(); C.b.clear(); H.f.busy--; H.b.busy--;
-  Object.assign(S, P.d, {prod, qty:P.tiers[1] || P.moq, btd:false, legalInk:'', custom:[], side:'f', verso:false, sides:1});
+  Object.assign(S, P.d, {prod, qty:opts.qty || P.moq, btd:false, legalInk:'', custom:[], side:'f', verso:false, sides:1, brandSample:!opts.blank});
+  VWM = 'one';
   if(sm.film && P.films.includes(sm.film)) S.film = sm.film;
   S.brand = Object.assign({}, S.brand, sm.brand || {});
   S.name = sm.name || P.n; S.nameAuto = true;
   setSide('f');
-  CUR = {id:await DB.nextId(), created:Date.now()};
+  CUR = {id:await DB.nextId(), created:Date.now(), rev:0, clientId:CLNEXT || 0}; CLNEXT = 0;
+  if(CUR.clientId && CLNM[CUR.clientId]){ S.name = `${PSHORT[prod] || P.n} pentru ${CLNM[CUR.clientId]}`.slice(0, 60); S.nameAuto = false; }
+  clChip();
   layoutPanes();
   if(!opts.blank && sm.tpl){ await fontsOk(); const t = TPLS.find(x => x.id === sm.tpl); if(t) applyTpl(t, 'f'); }
   syncLegal();
   H.f.u = [snap('f')]; H.b.u = [snap('b')]; H.f.r = []; H.b.r = [];
   $('pName').value = S.name;
   $('hint').textContent = 'Model de pornire: înlocuiește numele și grafica cu ale tale.';
-  RT = 'logo'; renderRight(); changed();
+  RT = 'logo'; $('edgrid').dataset.mtab = 'design'; renderRight(); changed();
 }
 async function openProject(id, copy){
   const p = await DB.getProject(id);
   if(!p || !p.design){ toast('Proiectul nu mai are grafica salvată.'); return; }
   await loadDesign(p.design);
-  CUR = copy ? {id:await DB.nextId(), created:Date.now()} : {id:p.id, created:p.created, orderN:p.orderN};
+  CUR = copy ? {id:await DB.nextId(), created:Date.now(), rev:0, clientId:p.clientId || 0} : {id:p.id, created:p.created, orderN:p.orderN, rev:p.rev || 0, clientId:p.clientId || 0};
+  clChip();
   if(copy){ S.name = S.name + ' (copie)'; }
   $('pName').value = S.name;
   location.hash = '#editor'; changed();
@@ -102,6 +111,9 @@ function fontsOk(){
 }
 
 /* ===================== EVENIMENTE: NAVIGARE ȘI PAGINI ===================== */
+/* butonul mare de pe prima pagină: sacoșă maieu, direct la încărcarea siglei */
+ROOT.addEventListener('click', async e => { const h = e.target.closest('[data-hero]'); if(!h) return; e.preventDefault();
+  const pick = () => $('fileIn').click(); await newProject(h.dataset.hero); location.hash = '#editor'; openTool('logo'); setTimeout(pick, 60); });
 ROOT.addEventListener('click', async e => {
   const a = e.target.closest('[data-start],[data-go],[data-new],[data-open],[data-dup],[data-pmenu],[data-pf],[data-pv],[data-pvv],[data-pvd],[data-tip],[data-dm]');
   if(!a) return;
@@ -124,7 +136,7 @@ ROOT.addEventListener('click', async e => {
   if(ca){ const inp = ca.parentElement.querySelector('[data-codein]'); S.code = (inp ? inp.value : '').trim().toUpperCase(); if(VIEW_NOW === 'cerere') readCerere(); saveCur(); refreshPrice(); return; }
   if(cdl){ S.code = ''; saveCur(); refreshPrice(); return; }
   if(di){ e.preventDefault(); distDialog(); return; }
-  if(pm){ readCerere(); CR.pay = pm.dataset.paym; document.querySelectorAll('[data-paym]').forEach(b => { b.setAttribute('aria-pressed', b === pm); b.setAttribute('aria-checked', b === pm); }); renderCrSum(); return; }
+  if(pm){ readCerere(); CR.pay = pm.dataset.paym; document.querySelectorAll('[data-paym]').forEach(b => { b.setAttribute('aria-checked', b === pm); }); renderCrSum(); return; }
   const pf = e.target.closest('#pfDl');
   if(pf){ pf.disabled = true; try{ const o = await DB.getOrder(pf.dataset.n); await saveFile(await proformaPdf(o), `Factura proforma PF-${o.n}.pdf`, 'application/pdf'); }catch(er){ toast(er.message); } pf.disabled = false; }
 });
@@ -132,13 +144,15 @@ ROOT.addEventListener('keydown', e => { const ci = e.target.closest && e.target.
 $('dlgB').addEventListener('submit', async e => {
   if(e.target.id !== 'distF') return; e.preventDefault();
   const b = e.target.querySelector('button[type=submit]'); b.disabled = true; $('dErr').textContent = '';
-  try{ await DB.login($('dMail').value.trim(), $('dPass').value); closeDlg(); await afterDist(); toast(`Ai intrat în contul ${DIST.firma}. Vezi acum prețurile tale de distribuitor.`); }
+  try{ await DB.login($('dMail').value.trim(), $('dPass').value); closeDlg(); await afterDist(true); toast(DIST ? `Ai intrat în contul ${DIST.firma}. Vezi acum prețurile tale de distribuitor.` : `Ai intrat în cont: ${USER ? USER.name || USER.email : ''}.`, 6000); }
   catch(er){ $('dErr').textContent = er.message; b.disabled = false; }
 });
-$('dlgB').addEventListener('click', async e => { if(e.target.id === 'distOut'){ await DB.logout(); closeDlg(); await afterDist(); toast('Ai ieșit din contul de distribuitor. Vezi prețurile publice.'); } });
+$('dlgB').addEventListener('click', async e => { if(e.target.id === 'distOut'){ await DB.logout(); closeDlg(); await afterDist(true); toast('Ai ieșit din cont. Vezi prețurile publice.'); if(VIEW_NOW === 'clienti') renderClienti(); } });
 /* după intrarea sau ieșirea din contul de distribuitor: prețurile, metodele de plată și prețurile „de la” se refac */
-async function afterDist(){
+async function afterDist(changedAcct){
   if(API){ try{ const c = await DB.config(); if(c){ if(c.cfg) CFG.fromPrice = c.cfg.fromPrice; PAY = c.pay; SELLER = c.seller; DIST = c.dist; } }catch(er){} }
+  // proiectele nu se amestecă între conturi: proiectul deschis continuă ca proiect nou în contul nou, originalul rămâne unde era
+  if(changedAcct && CUR.id){ CUR = {id:await DB.nextId(), created:Date.now(), rev:0, clientId:0}; saveCur(); DB.listProjects().then(l => { $('projN').textContent = l.length; }).catch(() => {}); }
   for(const k in CARDP) delete CARDP[k];
   CR.distFill = 0; renderDist(); refreshPrice();
   if(VIEW_NOW === 'alege') renderAlege(); if(VIEW_NOW === 'cerere') renderCerere();
@@ -147,11 +161,17 @@ function confirmDel(btn){ if(btn.dataset.sure){ return true; } btn.dataset.sure 
 $('prBody').addEventListener('input', e => { if(e.target.id === 'pq'){ PQ = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { renderProiecte().then(() => { const q = $('pq'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); } });
 $('prBody').addEventListener('change', e => { if(e.target.id === 'psort'){ PSORT = e.target.value; renderProiecte(); } });
 $('prBody').addEventListener('click', async e => { if(e.target.id === 'mlSend'){ const m = $('mlMail').value.trim(); if(!/^\S+@\S+\.\S+$/.test(m)) return toast('Scrie o adresă de e-mail validă.'); try{ await DB.magic(m); toast('Ți-am trimis linkul pe e-mail.'); }catch(er){ toast(er.message); } } });
-$('burger').onclick = () => $('nav').classList.toggle('open');
 
 /* finalizarea comenzii: comanda se creează cu prețul calculat automat, apoi se plătește */
 $('crForm').addEventListener('click', async e => {
-  if(e.target.closest('#sigClear')){ SIG.has = false; SIG.strokes = []; SIG.rev = ''; initSigPad(); batPreview(); }
+  if(e.target.closest('#apprOpen')){ apprDialog(); return; }
+  if(e.target.closest('#sigClear')){ SIG.has = false; SIG.strokes = []; SIG.rev = ''; SIG.typed = ''; if($('sigType')) $('sigType').value = ''; initSigPad(); batPreview(); sigState(); }
+  if(e.target.closest('#sigUndo')){ if(SIG.mode === 'type'){ SIG.typed = ''; if($('sigType')) $('sigType').value = ''; } else SIG.strokes.pop(); SIG.has = sigEnough(); SIG.rev = SIG.has ? PROOF.rev : ''; initSigPad(); batPreview(); sigState(); }
+  const sm = e.target.closest('[data-sigm]'); if(sm){ SIG.mode = sm.dataset.sigm; SIG.has = false; SIG.rev = ''; SIG.strokes = []; document.querySelectorAll('[data-sigm]').forEach(b => b.setAttribute('aria-pressed', b === sm)); $('sigW').hidden = SIG.mode === 'type'; $('sigTypeW').hidden = SIG.mode !== 'type'; initSigPad(); batPreview(); sigState(); (SIG.mode === 'type' ? $('sigType') : $('sigPad')).focus(); }
+  const bv = e.target.closest('[data-batv]'); if(bv){ const real = bv.dataset.batv === 'real'; document.querySelectorAll('[data-batv]').forEach(b => { b.setAttribute('aria-selected', b === bv); b.tabIndex = b === bv ? 0 : -1; }); $('batImg').hidden = real; $('batReal').hidden = !real; if(real) batRealView(); }
+  if(e.target.closest('#batFix')){ toast('Fă modificările în editor; la întoarcere generăm o versiune nouă a bunului de tipar.', 5000); }
+  const ck = e.target.closest('[data-ckgo]'); if(ck){ e.preventDefault(); location.hash = '#editor'; setTimeout(() => { setSide('f'); openTool('logo'); }, 300); }
+  const st = e.target.closest('[data-coto]'); if(st){ e.preventDefault(); const t = $(st.dataset.coto); if(t){ t.scrollIntoView({block:'start', behavior:'smooth'}); const f = t.querySelector('input,select,textarea,button,canvas'); if(f) f.focus({preventScroll:true}); } }
   if(e.target.closest('#proofRetry')){ ensureProof(true).then(() => { batPreview(); renderCrSum(); }); batPreview(); }
   if(e.target.closest('#batOpen')){ const im = $('batImg'); if(im && im.src) openDlg('Bun de tipar', `<img src="${im.src}" alt="Bunul de tipar" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px">`); }
   const dl = e.target.closest('#batDl');
@@ -164,23 +184,35 @@ $('crForm').addEventListener('click', async e => {
       else { const a = document.createElement('a'); a.href = u; a.download = fn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
     }catch(er){ toast(er.message); } dl.disabled = false; dl.textContent = l; }
 });
-$('crForm').addEventListener('input', e => { if(/^c(Nume|Firma)$/.test(e.target.id || '')){ readCerere(); clearTimeout(window.__bw); window.__bw = setTimeout(batPreview, 400); } if(/^c(Oras|Jud)$/.test(e.target.id || '')){ readCerere(); clearTimeout(window.__sh); window.__sh = setTimeout(ensureShip, 500); } });
-$('crForm').addEventListener('change', e => { if(e.target.id === 'cJud'){ readCerere(); ensureShip(); } });
+$('crForm').addEventListener('input', e => {
+  if(e.target.getAttribute && e.target.getAttribute('aria-invalid') === 'true'){ e.target.removeAttribute('aria-invalid'); const fe = $('e-' + e.target.id); if(fe) fe.textContent = ''; }
+  if(e.target.id === 'sigType'){ SIG.typed = e.target.value; drawTypedSig(); SIG.has = sigEnough(); SIG.rev = SIG.has ? PROOF.rev : ''; clearTimeout(window.__bw); window.__bw = setTimeout(batPreview, 300); sigState(); return; }
+  if(/^c(Nume|Firma)$/.test(e.target.id || '')){ readCerere(); clearTimeout(window.__bw); window.__bw = setTimeout(batPreview, 400); } if(/^c(Oras|Jud)$/.test(e.target.id || '')){ readCerere(); clearTimeout(window.__sh); window.__sh = setTimeout(ensureShip, 500); } });
+$('crForm').addEventListener('change', e => { if(e.target.id === 'cJud'){ readCerere(); ensureShip(); } if(e.target.type === 'checkbox' && e.target.checked){ e.target.removeAttribute('aria-invalid'); const fe = $('e-' + e.target.id); if(fe) fe.textContent = ''; } });
 $('crSum').addEventListener('click', async e => {
   if(e.target.closest('#crSend')){
-    const c = readCerere(), miss = [];
-    if(CR.tip === 'pj' && !c.firma) miss.push('compania');
-    if(!c.nume) miss.push('persoana de contact'); if(!c.tel) miss.push('telefonul'); if(!/^\S+@\S+\.\S+$/.test(c.mail||'')) miss.push('un e-mail valid');
-    if(CR.delivery !== 'ridicare' && (!c.oras || !c.adr)) miss.push('adresa de livrare');
-    const err = m => { $('crErr').textContent = m; $('crErr').scrollIntoView({block:'center', behavior:'smooth'}); };
-    if(miss.length) return err('Completează ' + miss.join(', ') + '.');
-    if(CFG.products[S.prod].handles && S.thick < 50 && !c.export) return err('Confirmă că sacoșele sub 50 µm sunt pentru livrare în afara României, sau alege 50 µm.');
-    if(!CR.pay) return err('Alege metoda de plată (pasul 3).');
+    const c = readCerere();
+    // câmpurile greșite: marcate (aria-invalid), cu mesajul lângă ele, iar focusul merge pe primul, în ordinea paginii
+    document.querySelectorAll('#crF [aria-invalid=true]').forEach(x => x.removeAttribute('aria-invalid')); document.querySelectorAll('#crF .ferr').forEach(x => { x.textContent = ''; }); $('sigW') && $('sigW').classList.remove('bad');
+    const mark = (list, msg) => { for(const [id, m] of list){ const el = $(id); if(el && id !== 'sigPad') el.setAttribute('aria-invalid', 'true'); if(id === 'sigPad') $('sigW').classList.add('bad'); const fe = $('e-' + (id === 'sigType' ? 'sigPad' : id)); if(fe) fe.textContent = m; }
+      const f = $(list[0][0]); if(f){ f.focus({preventScroll:true}); f.scrollIntoView({block:'center'}); }
+      $('crErr').textContent = msg; };
+    const err = m => { $('crErr').textContent = m; $('crErr').focus({preventScroll:true}); $('crErr').scrollIntoView({block:'center'}); };
+    const bad = [];
+    if(CR.tip === 'pj' && !c.firma) bad.push(['cFirma', 'Scrie numele firmei.']);
+    if(!c.nume) bad.push(['cNume', 'Scrie persoana de contact.']);
+    if((c.tel || '').replace(/\D/g, '').length < 9) bad.push(['cTel', 'Scrie un număr de telefon, de cel puțin 9 cifre.']);
+    if(!/^\S+@\S+\.\S+$/.test(c.mail || '')) bad.push(['cMail', 'Scrie o adresă de e-mail validă, de forma nume@firma.ro.']);
+    if(CR.delivery !== 'ridicare'){ if(!c.oras) bad.push(['cOras', 'Scrie localitatea.']); if(!c.adr) bad.push(['cAdr', 'Scrie strada și numărul.']); }
+    if(bad.length) return mark(bad, bad.length === 1 ? 'Mai ai de completat un câmp, marcat mai sus.' : `Mai ai de completat ${bad.length} câmpuri, marcate mai sus.`);
     if(PROOF.key !== revKey()){ resetApproval(); renderCerere(); return err('Proiectul s-a schimbat. Verifică noua versiune a bunului de tipar și semnează din nou.'); }
     if(!PROOF.id) return err(PROOF.err || 'Bunul de tipar se pregătește. Încearcă din nou peste câteva secunde.');
-    if(!SIG.has || SIG.rev !== PROOF.rev) return err('Semnează bunul de tipar (pasul 4). Semnătura aprobă tiparul.');
-    if(!c.terms) return err('Bifează termenii și condițiile.');
-    if(!c.gdpr) return err('Bifează acordul pentru folosirea datelor.');
+    if(!SIG.has || SIG.rev !== PROOF.rev) return mark([[SIG.mode === 'type' ? 'sigType' : 'sigPad', 'Semnează bunul de tipar: semnătura aprobă tiparul acestei versiuni.']], 'Semnează bunul de tipar (secțiunea 2).');
+    if($('cSample') && !$('cSample').checked) return mark([['cSample', 'Bifează dacă vrei acest model, sau pune sigla ta.']], 'Pe ambalaj e încă modelul de exemplu.');
+    if(CFG.products[S.prod].handles && S.thick < 50 && !c.export) return mark([['cExport', 'Confirmă livrarea în afara României sau alege 50 µm.']], 'Sacoșele sub 50 µm nu se pot vinde în România.');
+    if(!CR.pay) return err('Alege metoda de plată (secțiunea 3).');
+    if(!c.terms) return mark([['cTerms', 'Bifează termenii și condițiile.']], 'Bifează termenii și condițiile.');
+    if(!c.gdpr) return mark([['cGdpr', 'Bifează acordul pentru folosirea datelor.']], 'Bifează acordul pentru folosirea datelor.');
     const btn = e.target.closest('#crSend'), label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Pregătim comanda…';
     try{
       const pl = plateList(), thumb = await mockPNG('f', 420);
@@ -196,7 +228,7 @@ $('crSum').addEventListener('click', async e => {
       await saveNow();
       const o = await DB.createOrder({bat, batBy:batWho(), projectId:CUR.id, name:S.name, client:Object.assign({tip:CR.tip}, c), delivery:CR.delivery, job:jobSpec(), spec, thumb, files, design:designState(), customInks:S.custom || [], checkout:true, consent:{bat:true, terms:true}, payMethod:CR.pay, code:(PRICE && PRICE.code && PRICE.code.ok) ? PRICE.code.code : '',
         proofId:PROOF.id, sig:$('sigPad').toDataURL('image/png'), signer:{nume:c.nume, firma:CR.tip === 'pj' ? c.firma : ''}, expect:{total:CRTOT ? CRTOT.total : null}});
-      CUR.orderN = o.n; await saveNow();
+      CUR.orderN = o.n; await saveNow(true).catch(() => {});      // comanda e deja înregistrată; serverul a legat-o de proiect
       Object.assign(PROOF, {key:'', id:0, rev:'', ver:0}); resetApproval();          // proba semnată s-a consumat: următoarea comandă cere o probă nouă
       if(CR.pay !== 'card'){ location.hash = '#comanda-' + o.n; return; }
       btn.textContent = 'Te ducem la plată…';
@@ -212,7 +244,16 @@ $('crSum').addEventListener('click', async e => {
     }
   }
 });
-async function saveNow(){ clearTimeout(svT); const thumb = await mockPNG('f', 300); await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created || Date.now(), updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState()}); }
+/* salvarea imediată (înainte de bunul de tipar, de aprobare sau de comandă): cu aceeași regulă de conflict ca salvarea automată */
+async function saveNow(soft){
+  clearTimeout(svT); const thumb = await mockPNG('f', 300); let r;
+  try{ r = await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created || Date.now(), updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState(), base:CUR.rev || 0, clientId:CUR.clientId || 0}); }
+  catch(e){
+    if(e.status === 409 && e.data && e.data.conflict){ if(soft) return; saveConflict(e.data.conflict); throw new Error('Proiectul a fost salvat între timp în altă filă sau pe alt dispozitiv. Alege mai întâi ce versiune păstrezi.'); }
+    throw e;
+  }
+  if(r && r.rev) CUR.rev = r.rev; SAVE.dirty = false; saveLocal(); saveMark('ok');
+}
 $('ofRight').addEventListener('click', async e => {
   if(e.target.closest('#ofPay')){
     if(($('ofOk') && !$('ofOk').checked) || ($('ofTerms') && !$('ofTerms').checked)){ $('ofErr').textContent = 'Bifează aprobarea bunului de tipar și termenii.'; return; }
@@ -226,10 +267,19 @@ $('plLeft').addEventListener('click', async e => { if(e.target.id === 'plDemo'){
 
 /* ===================== EVENIMENTE: EDITOR ===================== */
 $('pName').addEventListener('input', e => { S.name = e.target.value || 'Proiect fără nume'; S.nameAuto = false; saveCur(); });
-$('btnNew').onclick = () => { location.hash = '#alege'; };
 $('btnPrev').onclick = () => { cv().discardActiveObject(); cv().requestRenderAll(); location.hash = '#preview'; };
 $('btnOrder').onclick = () => goBuy();
 $('ckline').addEventListener('click', e => { if(e.target.closest('#ckBtn')) showChecks(); });
+$('dlgB').addEventListener('click', e => { const a = e.target.closest('[data-ckact]'); if(!a) return;
+  if(a.dataset.ckact === 'logo'){ closeDlg(); if(VIEW_NOW !== 'editor') location.hash = '#editor'; setSide('f'); openTool('logo'); setTimeout(() => $('fileIn').click(), 0); }
+  if(a.dataset.ckact === 'keep'){ for(const k of ['f','b']) C[k].getObjects().forEach(unSample); S.brandSample = false; closeDlg(); changed(); toast('Am păstrat modelul. Îl vei vedea așa pe bunul de tipar.'); } });
+$('voffCopy').onclick = () => { const src = C.f.getObjects().filter(o => o.kind !== 'legal' && o.visible !== false); if(!src.length){ toast('Fața e goală: nu avem ce copia.'); return; }
+  versoAsk(src, 'copy').then(ok => { if(!ok) return; setVerso(true, true); const prev = S.side; let n = src.length; const fin = () => { if(--n) return; C.b.requestRenderAll(); flashPane('b'); changed(); toast('Am copiat grafica de pe față pe verso, în același loc.'); };
+    for(const o of src) o.clone(cl => { copyProps(o, cl); fixObj(cl); C.b.add(cl); fin(); }, PROPS); if(prev !== S.side) setSide(prev); }); };
+$('pLeft').addEventListener('click', e => { if(e.target.closest('#leadBtn')) leadDialog(); if(e.target.closest('#qtyOk')){ const i = $('qtyIn'); S.qty = parseInt(i && i.value) || 0; QTY_CUSTOM = false; changed(); } });
+$('zoomv').onclick = () => fitView();
+$('burger').onclick = () => { const o = $('nav').classList.toggle('open'); $('burger').setAttribute('aria-expanded', o); };
+document.addEventListener('click', e => { if($('nav').classList.contains('open') && !e.target.closest('#nav,#burger')){ $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false'); } });
 /* La schimbarea produsului sau a dimensiunii, fiecare element pornește de la „intenția” clientului (dsn): mărimea și
    distanța față de centrul zonei de tipar alese de el. Toată compoziția unei fețe se micșorează doar cât să încapă în
    noua zonă și se mută înăuntru dacă iese; pe o zonă mai mare își recapătă mărimea aleasă. Ce mută sau mărește
@@ -272,7 +322,7 @@ function setProduct(patch){
   const old = geo();
   Object.assign(S, patch);
   const P = CFG.products[S.prod];
-  if(patch.prod){ S.var = ''; Object.assign(S, P.d); if(S.qty < P.moq || S.qty % P.step || (P.unit === 'kg') !== (CFG.products[patch._from]?.unit === 'kg')) S.qty = P.tiers[1] || P.moq; if(!P.btd) S.btd = false; }
+  if(patch.prod){ S.var = ''; Object.assign(S, P.d); if(S.qty < P.moq || S.qty % P.step || (P.unit === 'kg') !== (CFG.products[patch._from]?.unit === 'kg')) S.qty = P.moq; if(!P.btd) S.btd = false; }   // cantitatea minimă reală, nu o treaptă mai mare
   if(!P.mats.includes(S.mat)) S.mat = P.d.mat;
   S.thick = nearThick(P, S.thick);
   if(P.vars && !P.vars.some(v => v.id === S.var)) S.var = (P.d.var || P.vars[0].id); else if(!P.vars) S.var = '';
@@ -289,7 +339,7 @@ $('pLeft').addEventListener('click', e => {
   const t = e.target.closest('button, tr[data-q]'); if(!t || t.disabled) return;
   const d = t.dataset;
   if(t.id === 'qtyAlt'){ QTY_CUSTOM = true; renderLeft(); $('qtyIn').focus(); return; }
-  if(t.id === 'priceAll'){ openDlg('Toate prețurile', priceMatrixHtml()); return; }
+  if(t.id === 'priceAll' || t.id === 'matCmp'){ openDlg('Toate prețurile', priceMatrixHtml()); return; }
   if(d.th){ const L = thickList(CFG.products[S.prod]), i = L.indexOf(nearThick(CFG.products[S.prod], S.thick)); setThick(L[clamp(i + (d.th === '+' ? 1 : -1), 0, L.length - 1)]); return; }
   if(d.var){ setProduct({var:d.var}); return; }
   if(d.verso !== undefined){ setVerso(!S.verso); return; }
@@ -316,30 +366,73 @@ $('pLeft').addEventListener('toggle', e => { if(e.target.id === 'tierDet') store
    cu ambalajul fix sus și unealta jos. „Gata” te întoarce la pagină. */
 /* tabletă și telefon: filele Produs / Design aleg panoul; pe telefon uneltele de design se deschid într-o foaie de jos,
    cu ambalajul vizibil deasupra; „Gata” închide foaia */
-const PHONE = () => innerWidth <= 760;
+/* telefon (și telefon culcat): uneltele și produsul se deschid ca foi de jos, ambalajul rămâne deasupra */
+const PHQ = matchMedia('(max-width:760px), (max-height:520px) and (orientation:landscape) and (max-width:1000px)');
+const PHONE = () => PHQ.matches;
+const DESK = () => innerWidth >= 1180 && !PHONE();
 const sheetOn = () => $('edgrid').dataset.sheet === 'on';
+function sheetTitle(){
+  const t = $('sheetT'); if(!t) return;
+  const o = cv().getActiveObject(), m = $('edgrid').dataset.mtab;
+  t.textContent = m === 'produs' ? 'Produs și preț' : o ? (o.type === 'activeSelection' ? 'Elemente selectate' : `${KNAME[o.kind] || 'Element'} pe ${S.side === 'f' ? 'față' : 'verso'}`) : (RTN[RT] || 'Unelte');
+}
 function setSheet(on){
   $('edgrid').dataset.sheet = on ? 'on' : 'off'; document.documentElement.classList.toggle('eld-lock', !!on && PHONE());
-  if(!on){ cv().discardActiveObject(); cv().requestRenderAll(); renderRight(); }
+  if(!on){ cv().discardActiveObject(); cv().requestRenderAll(); $('edgrid').dataset.mtab = 'design'; renderRight(); }
+  else { sheetTitle(); renderMTabs(); }
   requestAnimationFrame(() => { layoutPanes(); });
 }
 function setMTab(m){
-  $('edgrid').dataset.mtab = m; renderMTabs();
-  if(m === 'produs' && sheetOn()) setSheet(false);
+  $('edgrid').dataset.mtab = m; renderMTabs(); renderRail(); sheetTitle();
   requestAnimationFrame(() => layoutPanes());
 }
-function renderMTabs(){ const m = $('edgrid').dataset.mtab || 'design'; $('mtabs').innerHTML = [['produs','Produs și preț','bag'],['design','Design','graf']].map(([k,n,i]) => `<button type="button" data-mt="${k}" aria-pressed="${m===k}">${svgI(i,18)}${n}</button>`).join(''); }
+/* bara de unelte de pe telefon: Produs, Logo, Text, Șabloane, Altele */
+function renderMTabs(){
+  const el = $('mtabs'); if(!el) return;
+  const a = railOn(), on = sheetOn() || !PHONE();
+  const T = [['produs','Produs','sliders','mt'],['logo','Logo','img','rt'],['text','Text','text','rt'],['sabloane','Șabloane','tpl','rt'],['altele','Altele','dots','rt']];
+  el.innerHTML = T.map(([k,n,i,t]) => `<button type="button" data-${t}="${k}" aria-pressed="${!!(on && (a === k || (k === 'altele' && ['grafica','culori','straturi','ajutor','altele'].includes(a))))}">${svgI(i,22)}<span>${n}</span></button>`).join('');
+}
+function openTool(k){
+  const c = cv(); if(c.getActiveObject()){ c.discardActiveObject(); c.requestRenderAll(); }
+  RT = k; $('edgrid').dataset.mtab = 'design';
+  renderRight();
+  if(PHONE() && !sheetOn()) setSheet(true); else { sheetTitle(); renderMTabs(); requestAnimationFrame(() => layoutPanes()); }
+  $('pRight').scrollTop = 0;
+}
+function openProd(){
+  setMTab('produs');
+  if(PHONE() && !sheetOn()) setSheet(true);
+  $('pLeft').scrollTop = 0;
+}
 renderMTabs();
-$('mtabs').addEventListener('click', e => { const b = e.target.closest('[data-mt]'); if(b) setMTab(b.dataset.mt); });
+/* butoanele de unelte din afara panoului (bara din stânga, bara de pe telefon, rezumatul produsului) */
+$('edgrid').addEventListener('click', e => {
+  const t = e.target.closest('[data-rt],[data-mt]'); if(!t || t.closest('#pRight')) return;
+  if(t.dataset.mt){ if(PHONE() && sheetOn() && $('edgrid').dataset.mtab === 'produs') setSheet(false); else openProd(); return; }
+  const k = t.dataset.rt;
+  if(PHONE() && sheetOn() && RT === k && $('edgrid').dataset.mtab === 'design' && !cv().getActiveObject()){ setSheet(false); return; }
+  if(k === 'logo' && t.id === 'msumLogo'){ openTool('logo'); setTimeout(() => $('fileIn').click(), 0); return; }
+  openTool(k);
+});
 $('sheetDone').onclick = () => setSheet(false);
+/* comutatoarele „Vedere” din panouri: aceleași butoane ca pe masă */
+function viewToggle(k){
+  if(k === 'prev'){ $('btnPrev').click(); return; }
+  $({dim:'dimBtn', grid:'gridBtn', real:'realBtn'}[k]).click();
+  refreshCtx();
+}
 function addPlaced(o){ place(o); RT = RT; }
 $('pRight').addEventListener('click', e => {
   const t = e.target.closest('button,[data-layer]'); if(!t) return;
   const d = t.dataset, b = S.brand, c = cv(), o = c.getActiveObject();
-  if(d.rt){ c.discardActiveObject(); c.requestRenderAll(); RT = d.rt; renderRight(); if(PHONE() && !sheetOn()) setSheet(true); $('pRight').scrollTop = 0; return; }
+  if(d.rt){ openTool(d.rt); return; }
+  if(d.viewt){ viewToggle(d.viewt); return; }
+  if(t.id === 'hDup'){ dupSel(); return; }
+  if(t.id === 'hDel'){ delSel(); return; }
   if(d.gtab){ RT = 'grafica'; GTAB = d.gtab; refreshCtx(); return; }
   if(d.eye !== undefined){ e.stopPropagation(); const ob = c.getObjects()[+d.eye]; if(ob){ ob.visible = ob.visible === false; if(!ob.visible) c.discardActiveObject(); c.requestRenderAll(); pushHist(S.side); renderLayers(); } return; }
-  if(d.layer !== undefined){ const ob = c.getObjects()[+d.layer]; if(ob && ob.kind !== 'legal' && ob.visible !== false){ c.setActiveObject(ob); c.requestRenderAll(); } return; }
+  if(d.layer !== undefined){ const ob = c.getObjects()[+d.layer]; if(ob && ob.kind !== 'legal' && ob.visible !== false){ c.setActiveObject(ob); c.requestRenderAll(); renderRight(); } return; }
   if(t.id === 'pick') return $('fileIn').click();
   if(d.addtext){ const x = mkText({t:'Titlul tău', s:'Subtitlu', m:'www.site-ul-tau.ro'}[d.addtext], {size:{t:20, s:10, m:5.5}[d.addtext], weight:{t:900, s:700, m:500}[d.addtext], font:d.addtext === 't' ? b.font : 'Montserrat'}); place(x); return; }
   if(d.msg){ place(mkText(d.msg, {size:9, font:'Montserrat', weight:800})); return; }
@@ -348,8 +441,11 @@ $('pRight').addEventListener('click', e => {
   if(d.licon){ b.icon = d.licon; document.querySelectorAll('[data-licon]').forEach(x => x.setAttribute('aria-pressed', x.dataset.licon === b.icon)); renderLogoThumbs(); return; }
   if(d.moreicons !== undefined){ ICON_ALL = !ICON_ALL; refreshCtx(); return; }
   if(d.lfont){ b.font = d.lfont; document.querySelectorAll('[data-lfont]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lfont === b.font)); document.fonts.load(`700 20px "${b.font}"`, RO_TXT).then(() => { fabric.util.clearFabricFontCache(b.font); renderLogoThumbs(); }); return; }
-  if(d.logo){ const x = makeLogo(d.logo, b), pr = workPr(S.side); sizeTo(x, pr.w*0.65, pr.h*0.4, pr.x+pr.w/2, pr.y+pr.h/2); c.add(x); c.setActiveObject(x); c.requestRenderAll(); return; }
-  if(d.tpl){ const tp = TPLS.find(x => x.id === d.tpl), w = $('tplWhere').value; const has = (w === 'b' ? C.b : C.f).getObjects().some(x => x.kind !== 'legal'); if(has && !t.dataset.ok){ t.dataset.ok = 1; t.lastChild.textContent = 'Apasă din nou: înlocuiește'; setTimeout(() => { delete t.dataset.ok; t.lastChild.textContent = tp.n; }, 2600); return; } applyTpl(tp, w); toast('Am aplicat șablonul „' + tp.n + '”.'); return; }
+  if(d.logo){ const x = makeLogo(d.logo, b), pr = workPr(S.side); sizeTo(x, pr.w*0.65, pr.h*0.4, pr.x+pr.w/2, pr.y+pr.h/2); if(S.brandSample) markSample(x); addToSide(x); return; }
+  if(d.tpl){ const tp = TPLS.find(x => x.id === d.tpl), w = $('tplWhere').value; const has = (w === 'b' ? C.b : C.f).getObjects().some(x => x.kind !== 'legal'); if(has && !t.dataset.ok){ t.dataset.ok = 1; t.lastChild.textContent = 'Apasă din nou: înlocuiește'; setTimeout(() => { delete t.dataset.ok; t.lastChild.textContent = tp.n; }, 2600); return; }
+    const doIt = () => { applyTpl(tp, w); toast('Am aplicat șablonul „' + tp.n + '”.'); };
+    if(w !== 'f' && needVersoAsk()){ const pv = tp.f(workPr('b'), S.brand); versoAsk(pv, 'add').then(ok => { if(ok){ setVerso(true, true); doIt(); } }); return; }
+    doIt(); return; }
   if(t.id === 'qrAdd'){ const x = qrObj($('qrText').value.trim(), $('qrInk').value); x.scaleToWidth(32); place(x); return; }
   if(t.id === 'repGo'){ const from = $('repFrom').value, to = $('repTo').value; if(!from) return; for(const ob of c.getObjects()){ if(ob.kind === 'photo' || ob.kind === 'legal') continue; for(const l of leaves(ob)){ if(l.ink === from) l.ink = to; if(l.sink === from) l.sink = to; } paint(ob); } c.requestRenderAll(); pushHist(S.side); return; }
   if(t.id === 'newInk'){ const ci = addCustomInk($('newHex').value, $('newRef').value.trim() || 'potrivire după mostră'); if(o && o.kind !== 'photo'){ setInk(o, ci.id); c.requestRenderAll(); pushHist(S.side); } changed(); toast(`Am adăugat ${ci.n} în paleta de culori.`); return; }
@@ -372,12 +468,13 @@ let REPLACE = null;
 $('pRight').addEventListener('input', e => {
   const t = e.target, c = cv(), o = c.getActiveObject(), b = S.brand;
   const m = {bName:'name', bSlogan:'slogan', bPhone:'phone', bWeb:'web', lName:'name', lSlogan:'slogan'};
-  if(m[t.id]){ b[m[t.id]] = t.value; RT === 'logo' ? renderLogoThumbs() : renderTplThumbs(); saveCur(); return; }
+  if(m[t.id]){ if(S.brandSample){ S.brandSample = false; for(const k of ['name','slogan','phone','web']) b[k] = ''; for(const id of Object.keys(m)) if($(id) && $(id) !== t) b[m[id]] = $(id).value; }
+    b[m[t.id]] = t.value; RT === 'logo' ? renderLogoThumbs() : renderTplThumbs(); saveCur(); return; }
   if(!o) return;
   const pr = geo().pr[S.side];
   if(t.id === 'oSize' || t.id === 'oSizeN'){ const v = parseFloat(t.value); if(!(v > 0)) return; const bb = o.getBoundingRect(true, true), ct = o.getCenterPoint(), f = (pr.w*v/100) / bb.width; o.scaleX *= f; o.scaleY *= f; o.setPositionByOrigin(ct, 'center', 'center'); if(t.id === 'oSize') $('oSizeN').value = Math.round(v) + '%'; else $('oSize').value = v; }
   else if(t.id === 'oRot' || t.id === 'oRotN'){ const v = parseFloat(t.value); if(isNaN(v)) return; o.rotate(((v % 360) + 360) % 360); if(t.id === 'oRot') $('oRotN').value = Math.round(v) + '°'; else $('oRot').value = v; }
-  else if(t.id === 'tVal') o.set('text', t.value);
+  else if(t.id === 'tVal'){ o.set('text', t.value); if(unSample(o)) S.brandSample = false; }
   else if(t.id === 'tSize'){ const v = parseFloat(t.value); if(v > 0) o.set({fontSize:v/o.scaleY}); }
   else if(t.id === 'strokeW'){ const v = parseFloat(t.value); if(v > 0 && o.sink && !o.strokeOnly) o.set('strokeWidth', v); }
   else return;
@@ -391,6 +488,13 @@ $('pRight').addEventListener('change', e => {
   if(t.id === 'legalInk'){ S.legalInk = t.value; changed(); return; }
   if(!o) return;
   if(t.id === 'tFont') return setFont(o, t.value);
+  if(['oW','oH','oX','oY'].includes(t.id)){
+    const v = parseFloat(String(t.value).replace(',', '.')); if(!(v >= 0)) { renderSelCtx($('ctx'), o); return; }
+    const bb = o.getBoundingRect(true, true), ct = o.getCenterPoint();
+    if((t.id === 'oW' || t.id === 'oH') && v > 0){ const f = v / (t.id === 'oW' ? bb.width : bb.height); o.scaleX *= f; o.scaleY *= f; o.setPositionByOrigin(ct, 'center', 'center'); }
+    if(t.id === 'oX') o.left += v - bb.left; if(t.id === 'oY') o.top += v - bb.top;
+    o.setCoords(); c.requestRenderAll(); c.fire('object:modified', {target:o}); renderSelCtx($('ctx'), o); return;
+  }
   if(t.id === 'tAl') o.set('textAlign', t.value);
   if(t.dataset.repl){ const from = t.dataset.repl, to = t.value; for(const l of leaves(o)){ if(l.ink === from) l.ink = to; if(l.sink === from) l.sink = to; } paint(o); }
   if(t.id === 'strokeInk'){ if(t.value){ o.sink = t.value; o.set({stroke:inkHex(t.value), strokeWidth:parseFloat($('strokeW').value) || 0.6, paintFirst:'stroke', strokeLineJoin:'round'}); } else { o.sink = null; o.set({stroke:null, strokeWidth:0}); } }
@@ -400,8 +504,8 @@ async function setFont(o, f){
   try{ await Promise.race([document.fonts.load(`${o.fontStyle === 'italic' ? 'italic ' : ''}${o.fontWeight} 20px "${f}"`, String(o.text || '') + RO_TXT), new Promise(r => setTimeout(r, 2500))]); }catch(e){}
   fabric.util.clearFabricFontCache(f); o.set('fontFamily', f); o.initDimensions && o.initDimensions(); o.setCoords(); cv().requestRenderAll(); pushHist(S.side); refreshCtx();
 }
-$('hDup').onclick = () => { const c = cv(), o = c.getActiveObject(); if(!o || o.kind === 'legal') return; o.clone(cl => { copyProps(o, cl); cl.set({left:o.left+6, top:o.top+6}); if(cl.type === 'activeSelection'){ cl.canvas = c; cl.forEachObject(x => c.add(x)); cl.setCoords(); } else c.add(cl); c.setActiveObject(cl); c.requestRenderAll(); }, PROPS); };
-$('hDel').onclick = () => { const c = cv(); c.getActiveObjects().filter(x => x.kind !== 'legal').forEach(x => c.remove(x)); c.discardActiveObject(); c.requestRenderAll(); };
+function dupSel(){ const c = cv(), o = c.getActiveObject(); if(!o || o.kind === 'legal') return; o.clone(cl => { copyProps(o, cl); cl.set({left:o.left+6, top:o.top+6}); if(cl.type === 'activeSelection'){ cl.canvas = c; cl.forEachObject(x => c.add(x)); cl.setCoords(); } else c.add(cl); c.setActiveObject(cl); c.requestRenderAll(); }, PROPS); }
+function delSel(){ const c = cv(); c.getActiveObjects().filter(x => x.kind !== 'legal').forEach(x => c.remove(x)); c.discardActiveObject(); c.requestRenderAll(); }
 function copyProps(a, b){ const la = leaves(a), lb = leaves(b); ['kind','meta','inks','seps','under','ink','sink','strokeOnly'].forEach(p => { if(a[p] !== undefined) b[p] = a[p]; }); la.forEach((l,i) => { if(lb[i]) ['ink','sink','strokeOnly','kind'].forEach(p => { if(l[p] !== undefined) lb[i][p] = l[p]; }); }); }
 /* eticheta de pe fiecare față: numele (lucrezi pe ea), ochiul (o ascunzi) și săgețile (doar ea, mai mare) */
 stage.addEventListener('click', e => {
@@ -410,15 +514,15 @@ stage.addEventListener('click', e => {
   const t = e.target.closest('[data-pane]'); if(t){ setSide(t.dataset.pane); renderRight(); }
 });
 /* pune elementul selectat și pe cealaltă față, în același loc (verso-ul se bifează singur dacă nu era) */
-function copyToOther(o){
+function copyToOther(o, quiet){
   const to = S.side === 'f' ? 'b' : 'f', c2 = C[to];
   if(!o || o.kind === 'legal') return;
+  if(to === 'b' && needVersoAsk() && !quiet){ versoAsk([o], 'copy').then(ok => { if(ok){ setVerso(true, true); copyToOther(o, true); } }); return; }
   o.clone(cl => {
     copyProps(o, cl);
     if(cl.type === 'activeSelection'){ cl.canvas = c2; cl.forEachObject(x => { fixObj(x); c2.add(x); }); c2.setActiveObject(cl); c2.discardActiveObject(); }
     else { fixObj(cl); c2.add(cl); }
     c2.requestRenderAll();
-    if(to === 'b' && !S.verso) setVerso(true, true);
     if(!BOTH()) refreshMini();
     flashPane(to);
     toast(to === 'b' ? 'Am pus elementul și pe verso, în același loc.' : 'Am pus elementul și pe față, în același loc.');
@@ -428,7 +532,7 @@ function copyToOther(o){
 function setVerso(on, keepSide){
   if(CFG.products[S.prod].kind === 'folie'){ layoutPanes(); return; }
   S.verso = !!on; if(on) S.versoOk = false;
-  if(on && !keepSide) VWM = 'both';                 // la bifare, fețele apar una lângă alta
+  VWM = on ? 'both' : 'one';                        // cu tipar pe verso, fețele apar una lângă alta
   layoutPanes(); drawBag();
   if(on && !keepSide){ setSide('b'); renderRight(); flashPane('b'); }
   if(!on && S.side === 'b'){ setSide('f'); renderRight(); }
@@ -458,6 +562,58 @@ function versoAnswer(a){
   const go = () => { setVerso(true); if(innerWidth <= 1179) setMTab('design'); $('paneB').classList.add('flash'); setTimeout(() => $('paneB').classList.remove('flash'), 1600); };
   if(VIEW_NOW !== 'editor'){ location.hash = '#editor'; setTimeout(go, 350); } else go();
 }
+/* tiparul pe verso: la prima adăugare sau copiere pe versoul alb arătăm diferența și totalul nou, înainte de acord.
+   „Păstrează versoul gol” sau închiderea ferestrei nu schimbă nimic în proiect. */
+function versoPlates(objs){
+  const m = new Map();
+  for(const o of objs){ const b = o.getBoundingRect(true, true); for(const id of objInks(o)){ const e = m.get(id) || {x1:1e9, y1:1e9, x2:-1e9, y2:-1e9, raster:false}; e.x1 = Math.min(e.x1, b.left); e.y1 = Math.min(e.y1, b.top); e.x2 = Math.max(e.x2, b.left + b.width); e.y2 = Math.max(e.y2, b.top + b.height); e.raster = e.raster || (o.kind === 'photo' && !(id === 'alb' && o.under)); m.set(id, e); } }
+  return [...m].map(([id, e]) => ({side:'b', ink:id, custom:!!inkById(id)?.custom, w:+(e.x2 - e.x1).toFixed(1), h:+(e.y2 - e.y1).toFixed(1), raster:e.raster}));
+}
+function versoAsk(objs, mode){
+  return new Promise(res => {
+    let done = false;
+    const P = CFG.products[S.prod], {U, dec} = unitOf(P), base = jobSpec(), vp = versoPlates(objs);
+    const hypo = Object.assign({}, base, {sides:2, plates:base.plates.filter(p => p.side !== 'b').concat(vp.length ? vp : [{side:'b', ink:'negru', custom:false, w:50, h:30, raster:false}])});
+    const fin = v => { if(done) return; done = true; dlg.removeEventListener('close', onClose); $('dlgB').removeEventListener('click', onClick); res(v); };
+    const onClose = () => fin(false);
+    const ok = mode === 'copy' ? 'Copiază pe verso' : 'Tipărește și pe verso';
+    const body = (a, b, err) => {
+      const ta = a && totalsOf(a), tb = b && totalsOf(b);
+      return `<div class="vq"><p class="muted">Acum versoul e alb, fără tipar. ${mode === 'copy' ? 'Copiem elementul pe verso' : 'Punem elementul pe verso'} numai cu acordul tău${vp.length ? `, în ${vp.length} ${vp.length === 1 ? 'culoare' : 'culori'} (${vp.length === 1 ? 'un clișeu nou' : vp.length + ' clișee noi'})` : ''}.</p>
+        ${err ? `<div class="note r" role="alert">${svgI('alert',18)}<span>Nu am putut calcula prețul (${esc(err)}). Proiectul nu s-a schimbat.</span></div>` : `<div class="rows" aria-live="polite">
+          <div><span>Acum</span><b>${ta ? nf(ta.total) + ' lei' : '…'}</b></div>
+          <div><span>În plus</span><b>${ta && tb ? '+' + nf(r2(tb.total - ta.total)) + ' lei' : '…'}</b></div>
+          <div class="tot"><span>Cu ambele fețe</span><b>${tb ? nf(tb.total) + ' lei' : 'calculăm…'}</b></div></div>
+          <p class="small">Cu TVA, pentru ${ni(S.qty)} ${U}, înainte de livrare${a && b ? ` (+${nf(Math.max(0, b.unit - a.unit), dec)} lei/${U} + TVA)` : ''}.</p>`}
+        <div class="acts">${err ? `<button type="button" class="btn blue" data-vqa="retry">${svgI('refresh',18)}Calculează din nou</button>` : `<button type="button" class="btn blue" data-vqa="ok" ${tb ? '' : 'disabled'}>${svgI(mode === 'copy' ? 'dup' : 'plus',18)}${ok}</button>`}<button type="button" class="btn" data-vqa="no">Păstrează versoul gol</button></div></div>`;
+    };
+    const run = () => { $('dlgB').innerHTML = body(null, null);
+      Promise.all([priceOk() ? Promise.resolve(PRICE) : DB.quote(base, S.code || ''), DB.quote(hypo, S.code || '')]).then(([a, b]) => { if(!done) $('dlgB').innerHTML = body(a, b); }).catch(e => { if(!done) $('dlgB').innerHTML = body(null, null, e.message || 'eroare'); }); };
+    const onClick = ev => { const t = ev.target.closest('[data-vqa]'); if(!t) return; ev.stopPropagation();
+      if(t.dataset.vqa === 'ok'){ fin(true); closeDlg(); } else if(t.dataset.vqa === 'no'){ fin(false); closeDlg(); } else run(); };
+    openDlg('Tipărim și versoul?', '', 'narrow'); $('dlgB').addEventListener('click', onClick); dlg.addEventListener('close', onClose); run();
+  });
+}
+/* cerere de ofertă pentru un tiraj sub minim: nu e o comandă și nu promite producția */
+function leadDialog(){
+  const P = CFG.products[S.prod], {U} = unitOf(P);
+  openDlg('Cerere de ofertă', `<form id="leadF" class="vq" novalidate><p class="muted">Pentru ${ni(S.qty)} ${U} (${esc(P.n.toLowerCase())}, ${esc(geo().label)}) verificăm întâi dacă tirajul se poate produce, apoi îți trimitem oferta. Cererea nu e o comandă și nici o confirmare de producție.</p>
+    <div class="fgrid"><label>Nume<input class="in" id="lNume" autocomplete="name" required aria-describedby="lErr"></label><label>Firmă, dacă e cazul<input class="in" id="lFirma" autocomplete="organization"></label><label>E-mail<input class="in" id="lMail" type="email" autocomplete="email" required aria-describedby="lErr"></label><label>Telefon<input class="in" id="lTel" type="tel" autocomplete="tel"></label><label class="full">Mesaj<textarea class="in" id="lMsg" rows="3" placeholder="Ce altceva trebuie să știm"></textarea></label></div>
+    <p class="err" id="lErr" role="alert"></p><button type="submit" class="btn blue">${svgI('mail',18)}Trimite cererea</button></form>`, 'narrow');
+  setTimeout(() => $('lNume') && $('lNume').focus(), 50);
+}
+$('dlgB').addEventListener('submit', async e => {
+  if(e.target.id !== 'leadF') return; e.preventDefault();
+  const f = {nume:$('lNume').value.trim(), firma:$('lFirma').value.trim(), mail:$('lMail').value.trim(), tel:$('lTel').value.trim(), msg:$('lMsg').value.trim()};
+  for(const id of ['lNume','lMail']) $(id).removeAttribute('aria-invalid');
+  const bad = !f.nume ? 'lNume' : !/^\S+@\S+\.\S+$/.test(f.mail) ? 'lMail' : '';
+  if(bad){ $(bad).setAttribute('aria-invalid', 'true'); $('lErr').textContent = bad === 'lNume' ? 'Scrie numele tău.' : 'Scrie o adresă de e-mail validă.'; $(bad).focus(); return; }
+  const b = e.target.querySelector('button[type=submit]'); b.disabled = true; $('lErr').textContent = '';
+  try{ const thumb = await mockPNG('f', 300).catch(() => '');
+    await DB.lead(Object.assign(f, {job:jobSpec(), projectId:CUR.id, name:S.name, label:geo().label, thumb, campaign:S.campaign || ''}));
+    $('dlgB').innerHTML = `<div class="vq"><div class="note g">${svgI('okc',18)}<span><b>Am primit cererea.</b> Îți răspundem pe e-mail, de obicei în aceeași zi lucrătoare. Proiectul rămâne salvat în „Proiectele mele”.</span></div><button type="button" class="btn" onclick="document.getElementById('dlg').close()">Închide</button></div>`;
+  }catch(er){ $('lErr').textContent = er.message; b.disabled = false; }
+});
 function nearThick(P, v){ const L = thickList(P); return L.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a, L[0]); }
 function setThick(v){ S.thick = nearThick(CFG.products[S.prod], v); changed(); }
 $('realBtn').onclick = () => { S.real = S.real === false; $('realBtn').setAttribute('aria-pressed', S.real !== false); drawBag(); };
@@ -493,15 +649,54 @@ document.addEventListener('keydown', e => {
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing){ e.preventDefault(); redo(); return; }
   if(!o || typing || o.isEditing) return;
-  if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); $('hDel').click(); }
+  if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); delSel(); }
   const mv = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
   if(mv){ e.preventDefault(); const st = e.shiftKey ? 5 : 1; o.set({left:o.left+mv[0]*st, top:o.top+mv[1]*st}); o.setCoords(); c.requestRenderAll(); c.fire('object:modified', {target:o}); }
 });
 let rsT = 0;
 new ResizeObserver(() => { clearTimeout(rsT); rsT = setTimeout(() => { if(VIEW_NOW === 'editor') layoutPanes(); if(!PHONE() && sheetOn()) setSheet(false); }, 60); }).observe(stage);
-for(const k of ['f','b']) C[k].on('selection:created', () => { if(PHONE() && VIEW_NOW === 'editor' && !sheetOn() && $('edgrid').dataset.mtab !== 'produs'){ setSheet(true); } });
+for(const k of ['f','b']) C[k].on('selection:created', () => { if(VIEW_NOW !== 'editor') return; if(!DESK() && $('edgrid').dataset.mtab === 'produs'){ $('edgrid').dataset.mtab = 'design'; renderRight(); }
+  if(PHONE() && !sheetOn()) setSheet(true); else { sheetTitle(); renderRail(); } });
+for(const k of ['f','b']) C[k].on('selection:cleared', () => { if(VIEW_NOW === 'editor'){ renderRail(); sheetTitle(); } });
 for(const k of ['f','b']) C[k].on('object:scaling', () => { const o = C[k].getActiveObject(); if(o && $('oSize')){ const pr = geo().pr[k], v = Math.round(o.getBoundingRect(true, true).width / pr.w * 100); $('oSize').value = v; $('oSizeN').value = v + '%'; } });
 
+if(window.visualViewport){ const vv = () => document.documentElement.style.setProperty('--vvh', Math.round(visualViewport.height) + 'px'); visualViewport.addEventListener('resize', vv); vv(); }
+/* clienți: listă, căutare, client nou, proiect nou pentru client, repetare, trimitere la aprobare, portofolii */
+$('clBody').addEventListener('click', async e => {
+  const t = e.target.closest('button'); if(!t) return; const d = t.dataset;
+  if(t.id === 'clRetry') return renderClienti();
+  if(t.id === 'clAdd') return clientDialog();
+  if(d.cl && !t.closest('select')){ CLSEL = +d.cl; document.querySelectorAll('.clr').forEach(x => x.setAttribute('aria-selected', x === t)); return renderClient(CLSEL, []); }
+  if(d.cledit){ const r = await DB.client(d.cledit).catch(er => { toast(er.message); return null; }); if(r) clientDialog(r.client); return; }
+  if(d.clnew){ CLNEXT = +d.clnew; location.hash = '#alege'; toast('Alege ambalajul pentru noul proiect al clientului.'); return; }
+  if(d.clopen){ await openProject(d.clopen); if(d.go2 === 'cerere') location.hash = '#cerere'; return; }
+  if(d.clappr){ await openProject(d.clappr); location.hash = '#cerere'; setTimeout(() => { const s2 = $('coBat'); if(s2) s2.scrollIntoView({block:'start'}); apprDialog(); }, 1600); return; }
+  if(d.clrep){ t.disabled = true; try{ const r = await DB.repeat(d.clrep); await openProject(r.id); toast(r.plates && r.plates.msg ? r.plates.msg : 'Am făcut un proiect nou cu aceeași grafică.', 8000); }catch(er){ toast(er.message); } t.disabled = false; return; }
+  if(t.id === 'clOwnerGo'){ const sel = $('clOwner'); try{ await call('/clients/' + sel.dataset.cl + '/owner', {uid:+sel.value}); toast('Am mutat portofoliul. Transferul apare în istoric.'); renderClienti(); }catch(er){ toast(er.message); } }
+});
+$('clBody').addEventListener('input', e => { if(e.target.id === 'clQ'){ CLQ = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => renderClienti().then(() => { const q = $('clQ'); if(q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }), 300); } });
+$('dlgB').addEventListener('submit', async e => {
+  if(e.target.id === 'clF'){ e.preventDefault(); const c = {id:+$('kId').value || 0, name:$('kName').value.trim(), cui:$('kCui').value.trim(), contact:$('kContact').value.trim(), email:$('kMail').value.trim(), tel:$('kTel').value.trim(), adr:$('kAdr').value.trim(), notes:$('kNotes').value.trim()};
+    if(!c.name){ $('kName').setAttribute('aria-invalid', 'true'); $('kErr').textContent = 'Scrie numele clientului.'; $('kName').focus(); return; }
+    try{ const r = await DB.clientSave(c); CLSEL = r.id; closeDlg(); renderClienti(); toast(c.id ? 'Am salvat datele clientului.' : 'Am adăugat clientul.'); }catch(er){ $('kErr').textContent = er.message; } }
+  if(e.target.id === 'apF'){ e.preventDefault(); apprSubmit(e.target); }
+});
+$('dlgB').addEventListener('click', e => { if(e.target.closest('#aCopy')){ const i = $('aLink'); i.select(); copyTxt(i.value); } });
+/* pagina de aprobare: imaginea (cu locul comentariului), comentarii, răspunsul */
+$('apBody').addEventListener('click', async e => {
+  const v = e.target.closest('[data-apv]'); if(v){ AP.view = v.dataset.apv; apDraw(); return; }
+  if(e.target.closest('#apBig')){ const src = AP.view === 'real' && AP.d.real ? AP.d.real : AP.d.bat; try{ const u = URL.createObjectURL(await (await fetch(src)).blob()); const w = window.open(u, '_blank'); if(!w) toast('Browserul a blocat fereastra nouă. Permite ferestrele pentru această pagină.'); setTimeout(() => URL.revokeObjectURL(u), 60000); }catch(er){ toast('Nu am putut deschide imaginea.'); } return; }
+  const im = e.target.closest('.apwrap img'); if(im && AP.d && AP.d.status === 'activ'){ const r = im.getBoundingClientRect(); AP.pin = {x:(e.clientX - r.left)/r.width, y:(e.clientY - r.top)/r.height}; const keep = {b:$('apBody2') ? $('apBody2').value : '', n:$('apName') ? $('apName').value : ''}; apDraw(); if($('apBody2')){ $('apBody2').value = keep.b; $('apName').value = keep.n; $('apBody2').focus(); } return; }
+  const dd = e.target.closest('[data-apd]'); if(dd){ const name = ($('apName') || {}).value || ''; if(!name.trim()){ $('apName').setAttribute('aria-invalid', 'true'); $('apDErr').textContent = 'Scrie numele tău (sus, sub datele tehnice), ca să știm cine a răspuns.'; $('apName').focus(); return; }
+    dd.disabled = true; try{ AP.d = await DB.apprDecide(AP.tok, {decision:dd.dataset.apd, name:name.trim(), note:($('apNote') || {}).value || ''}); AP.pin = null; apDraw(); toast(dd.dataset.apd === 'aprobat' ? 'Mulțumim! Am transmis aprobarea.' : 'Am transmis că vrei modificări.'); }catch(er){ toast(er.message); dd.disabled = false; } }
+});
+$('apBody').addEventListener('change', e => { if(e.target.id === 'apSide'){ AP.side = e.target.value; const keep = {b:$('apBody2').value, n:$('apName').value}; apDraw(); $('apBody2').value = keep.b; $('apName').value = keep.n; } });
+$('apBody').addEventListener('submit', async e => {
+  if(e.target.id !== 'apC') return; e.preventDefault();
+  const body = $('apBody2').value.trim(); if(!body){ $('apBody2').setAttribute('aria-invalid', 'true'); $('apErr').textContent = 'Scrie comentariul.'; $('apBody2').focus(); return; }
+  try{ AP.d = await DB.apprComment(AP.tok, {side:$('apSide').value, elem:$('apElem').value, x:AP.pin ? AP.pin.x : 0, y:AP.pin ? AP.pin.y : 0, body, author:$('apName').value.trim()}); const n = $('apName').value; AP.pin = null; apDraw(); if($('apName')) $('apName').value = n; toast('Am adăugat comentariul.'); }catch(er){ $('apErr').textContent = er.message; }
+});
+$('clChip').addEventListener('click', () => { if(CUR && CUR.clientId) CLSEL = CUR.clientId; });
 /* ===================== PORNIRE ===================== */
 async function start(hot){
   $('logoImg').src = IMG.logo; $('logoImg2').src = IMG.logo;
@@ -512,7 +707,17 @@ async function start(hot){
   sizeCanvases();
   await fontsOk();
   const st = (hot && hot.d) ? {id:hot.cur?.id, created:hot.cur?.created, d:hot.d} : store.get('eld_cur');
-  if(st && st.d && st.d.S){ CUR = {id:st.id || await DB.nextId(), created:st.created || Date.now()}; await loadDesign(st.d); $('pName').value = S.name; }
+  // intrarea din campanie: direct la modelul promovat, la tirajul promovat sau la minimul real, fără cont
+  const qp = new URLSearchParams(location.search), cp = qp.get('produs') || qp.get('model'), CP = cp && CFG.products[cp];
+  if(CP && prodOn(CP)){
+    const q = parseInt(qp.get('cantitate') || qp.get('tiraj')) || 0, z = parseInt(qp.get('marime'));
+    await newProject(cp, {qty:q >= CP.moq && !(q % CP.step) ? q : CP.moq});
+    if(z >= 0 && z < CP.sizes.length && z !== S.size) setProduct({size:z});
+    S.campaign = String(qp.get('campanie') || qp.get('utm_campaign') || '').slice(0, 80);
+    if(q && q < CP.moq){ S.qty = q; QTY_CUSTOM = false; }                           // tiraj promovat sub minim: rămâne vizibil, cu cererea de ofertă
+    history.replaceState(null, '', location.pathname + '#editor');
+  }
+  else if(st && st.d && st.d.S){ CUR = {id:st.id || await DB.nextId(), created:st.created || Date.now(), rev:st.rev || 0, orderN:st.orderN || null}; await loadDesign(st.d); $('pName').value = S.name; }
   else { await newProject('banana'); }
   renderRight(); renderLeft(); changed();
   if(!location.hash) location.hash = '#alege';
@@ -522,6 +727,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText};
+window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

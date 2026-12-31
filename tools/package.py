@@ -9,7 +9,7 @@ os.makedirs(D+'/assets'); os.makedirs(D+'/api'); os.makedirs(D+'/admin'); dd='da
 shutil.copy(R+'/out/site.html', D+'/index.html'); shutil.copy(R+'/out/embed.html', D+'/embed.html')
 shutil.rmtree(D+'/assets'); shutil.copytree(R+'/assets', D+'/assets', ignore=shutil.ignore_patterns('*.json'))
 shutil.copy(R+'/src/cartus.js', D+'/assets/cartus.js'); shutil.copy(R+'/server/assets/cartus-admin.js', D+'/assets/cartus-admin.js')
-for f in ['index.php','lib.php','commerce.php','proofs.php','cron.php','config.default.json']: shutil.copy(R+'/server/api/'+f, D+'/api/'+f)
+for f in ['index.php','lib.php','commerce.php','proofs.php','migrate.php','orgs.php','cron.php','config.default.json']: shutil.copy(R+'/server/api/'+f, D+'/api/'+f)
 shutil.copy(R+'/server/admin/index.php', D+'/admin/index.php')
 pw = 'Electric-' + secrets.token_hex(4)
 open(R+'/dist/parola-initiala.txt','w').write(pw)
