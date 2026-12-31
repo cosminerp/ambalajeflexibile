@@ -21,7 +21,7 @@ async def main():
         await pg.goto('http://127.0.0.1:8092/'); await pg.wait_for_timeout(2000)
         await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1500)
         print('verso pane shown', await pg.evaluate("!document.getElementById('paneB').hidden && document.getElementById('paneB').classList.contains('off')"))
-        for mat, out in [('coex','alb'),('coex','rosu'),('coex','negru'),('coex','galben'),('rcoex','albastru'),('ldpe','negru'),('coex','custom')]:
+        for mat, out in [('coex','alb'),('coex','rosu'),('coex','negru'),('coex','galben'),('rcoex','albastru'),('coex','custom')]:
             await pg.evaluate(f"ELD.setCustomFilm('#33aa77'); ELD.S.mat='{mat}'; ELD.S.film='{out}'; ELD.S.filmIn='mov'; ELD.changed();"); await pg.wait_for_timeout(700)
             r = await pg.evaluate("async () => { const job = " + JOB + "; const s = await ELD.DB.quote(job); return [job.filmIn, s.unit]; }")
             print(mat, out, r, 'OK' if r[1] > 0 else 'DIFERENT')
@@ -29,6 +29,9 @@ async def main():
         r = await pg.evaluate("async () => { const job = " + JOB + "; job.mat='coex'; job.film='rosu'; job.filmIn='negru'; const a = await ELD.DB.quote(job); job.filmIn='alb'; const b = await ELD.DB.quote(job); return [a.unit, b.unit]; }")
         print('interior impus de server:', r, 'OK' if r[0] == r[1] else 'DIFERENT')
         print('fără alegere de interior în pagină:', await pg.evaluate("!document.querySelector('[data-filmin]')"))
+        # plicul se face doar coextrudat: serverul refuză monostratul, iar pagina nu îl mai oferă
+        r = await pg.evaluate("async () => { const job = " + JOB + "; job.mat='ldpe'; try{ await ELD.DB.quote(job); return 'acceptat'; }catch(e){ return e.message; } }")
+        print('plic monostrat refuzat de server:', 'coextrudat' in r, '|', await pg.evaluate("ELD.CFG.products.plic.mats.join(',')"))
         r = await pg.evaluate("async () => { const job = " + JOB + "; job.mat='coex'; job.film='albnegru'; job.filmIn=''; const s = await ELD.DB.quote(job); return s.unit > 0; }")
         print('albnegru vechi acceptat:', r)
         # o față odată, miniatura celeilalte, zoom cu săgeți

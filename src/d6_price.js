@@ -87,12 +87,17 @@ function checks(pl){
       else if(o.kind !== 'legal' && cutHit(g, b, k)) out.push({l:'w', t:`${nm(o)} intră în ${g.kind === 'maieu' ? 'decupajul dintre mânere' : g.kind === 'banana' ? 'gaura mânerului' : g.kind === 'plic' ? 'zona clapetei' : 'decupajul pentru șnur'} (${SIDE_N[k].toLowerCase()}). Partea aceea nu se tipărește: mută-l mai jos.`});
       if(o.kind !== 'legal') for(const l of leaves(o)){
         const {sx, sy} = leafScale(l);
-        if((l.type === 'i-text' || l.type === 'textbox' || l.type === 'text') && l.fontSize*sy*0.7 < 1.8) out.push({l:'w', t:`Text prea mic pe ${SIDE_N[k].toLowerCase()}: „${String(l.text).slice(0,16)}”. Literele mari trebuie să aibă cel puțin 1,8 mm.`});
-        if(l.sink && l.strokeWidth*Math.min(sx,sy) < 0.25) out.push({l:'w', t:`O linie de pe ${SIDE_N[k].toLowerCase()} e mai subțire de 0,25 mm și se poate rupe la tipar.`});
+        const mT = CFG.minTextH || 1.8, mL = CFG.minLine || 0.25;
+        if((l.type === 'i-text' || l.type === 'textbox' || l.type === 'text') && l.fontSize*sy*0.7 < mT) out.push({l:'w', t:`Text prea mic pe ${SIDE_N[k].toLowerCase()}: „${String(l.text).slice(0,16)}”. Literele mari trebuie să aibă cel puțin ${nf(mT, 1)} mm.`});
+        if(l.sink && l.strokeWidth*Math.min(sx,sy) < mL) out.push({l:'w', t:`O linie de pe ${SIDE_N[k].toLowerCase()} e mai subțire de ${nf(mL, 2)} mm și se poate rupe la tipar.`});
       }
       if(k === 'f' && lb && o !== legal){ const b2 = b; if(b2.left < lb.left+lb.width && b2.left+b2.width > lb.left && b2.top < lb.top+lb.height && b2.top+b2.height > lb.top) out.push({l:'w', t:`${nm(o)} se suprapune cu banda legală de jos. Mută-l puțin mai sus.`}); }
       if(o.kind === 'qr' && o.getScaledWidth() < 29.5) out.push({l:'w', t:`Codul QR are ${Math.round(o.getScaledWidth())} mm. Pe folie recomandăm minimum 30 mm ca să se scaneze sigur.`});
       if(o.kind === 'photo' && film.col && !o.under) out.push({l:'w', t:'Fotografia e pe folie colorată fără alb de bază: culorile vor ieși închise.'});
+      for(const l of leaves(o)) if(l.kind === 'photo'){
+        const q = photoDpi(l);
+        if(!okDpi(q.dpi)) out.push({l:'e', o:l, t:`Fotografia de pe ${SIDE_N[k].toLowerCase()} are ${fmtDpi(q.dpi)} dpi la ${nf(l.getScaledWidth(), 1)} × ${nf(l.getScaledHeight(), 1)} mm. Pentru tipar e nevoie de cel puțin ${MIN_DPI} dpi: micșoreaz-o la cel mult ${nf(Math.floor(Math.min(q.maxW, q.maxH*l.getScaledWidth()/l.getScaledHeight())*10)/10, 1)} mm lățime sau încarcă o imagine mai mare ori logo-ul ca vector.`});
+      }
     }
     const inks = sideInks(k);
     if(inks.length > P.maxInks) out.push({l:'e', t:`${SIDE_N[k]}: ${inks.length} culori. Pentru ${P.n.toLowerCase()} tipărim cel mult ${P.maxInks} pe o față.`});
@@ -173,7 +178,7 @@ function designSvg(k, target){
     if(o.visible === false) continue;
     if(o.kind === 'photo'){
       if(!target) s += photoSvg(o, o.getSrc());
-      else { const sp = (o.seps||[]).find(x => x.ink === target); s += sp ? photoSvg(o, sp.url) : photoKO(o); }
+      else { const sp = (o._prod || o.seps || []).find(x => x.ink === target); s += sp ? photoSvg(o, sp.url) : photoKO(o); }
       continue;
     }
     if(target){

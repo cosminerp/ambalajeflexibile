@@ -31,6 +31,31 @@ async function handleFile(f){
   img.onerror = () => toast('Nu am putut citi imaginea.');
   img.src = data;
 }
+/* rezoluția raster: 300 dpi pe ambele axe, la mărimea fizică finală, verificată pe valoarea exactă (fără rotunjire) */
+const MIN_DPI = 300, PHOTO_MAX = 6000;
+function rasterDpi(pw, ph, wmm, hmm){ const dx = pw / (wmm/25.4), dy = ph / (hmm/25.4); return {dx, dy, dpi:Math.min(dx, dy), maxW:pw/MIN_DPI*25.4, maxH:ph/MIN_DPI*25.4}; }
+const okDpi = d => d >= MIN_DPI - 1e-9;         // valoarea exactă; toleranța acoperă doar erorile de calcul în virgulă mobilă
+const fmtDpi = d => (Math.round(d) >= MIN_DPI && !okDpi(d)) ? (Math.floor(d*10)/10).toFixed(1).replace('.', ',') : String(Math.round(d));
+/* sursa de producție a unei fotografii: originalul (nu previzualizarea), limitat la PHOTO_MAX px pe latura mare */
+function photoSrcPx(o){ const m = o.meta || {}, ow = m.ow || o.width, oh = m.oh || o.height, s = Math.min(1, PHOTO_MAX/Math.max(ow, oh)); return {w:Math.round(ow*s), h:Math.round(oh*s)}; }
+function photoDpi(o){ const px = photoSrcPx(o); return rasterDpi(px.w, px.h, o.getScaledWidth(), o.getScaledHeight()); }
+/* separațiile de producție, refăcute din original înainte de trimiterea comenzii (aceleași cerneluri ca în editor) */
+async function prodPhotoSeps(){
+  const done = [];
+  for(const k of ['f','b']) for(const o of C[k].getObjects()) for(const l of leaves(o)){
+    if(l.kind !== 'photo' || !l.orig) continue;
+    const im = await imgOf(l.orig); if(!im) throw new Error('Nu am putut citi fotografia originală pentru clișee. Încarc-o din nou.');
+    const px = photoSrcPx(l), c = document.createElement('canvas'); c.width = px.w; c.height = px.h;
+    const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(im, 0, 0, px.w, px.h);
+    const d = x.getImageData(0, 0, px.w, px.h); if(l.meta && l.meta.rmbg) removeBg(d);
+    const inks = (l.inks || []).filter(i => i !== 'alb' || !l.under).map(inkById).filter(Boolean), sep = separate(d, inks);
+    l._prod = inks.map((ink, i) => ({ink:ink.id, url:plateImg(sep, i)}));
+    if(l.under) l._prod.push({ink:'alb', url:plateImg(sep, 0, true)});
+    l._prodPx = px; done.push(l);
+  }
+  return done;
+}
+function clearProdSeps(){ for(const k of ['f','b']) for(const o of C[k].getObjects()) for(const l of leaves(o)){ delete l._prod; delete l._prodPx; } }
 function imgData(maxSide){
   const im = UP.img, s = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
   const w = Math.max(1, Math.round(im.naturalWidth*s)), h = Math.max(1, Math.round(im.naturalHeight*s));
@@ -289,9 +314,9 @@ function runUpload(){
 function uploadQualityHtml(){
   const im = UP.img; if(!im) return '';
   if(UP.pdf) return `<div class="qual g">✓<span><b>PDF citit la rezoluție mare</b>Logo-ul din PDF îl transformăm în culori de tipar; dacă e vectorial, marginile ies curate la orice mărime.</span></div>`;
-  const pr = workPr(S.side), ar = im.naturalWidth/im.naturalHeight, wmm = Math.min(pr.w*0.6, pr.h*0.6*ar), dpi = Math.round(im.naturalWidth/(wmm/25.4)), max = Math.floor(im.naturalWidth/300*25.4);
-  const lv = dpi >= 280 ? 'g' : dpi >= 150 ? 'y' : 'r';
-  return `<div class="qual ${lv}">${lv === 'g' ? '✓' : '!'}<span><b>${lv === 'g' ? 'Imaginea e destul de mare pentru tipar' : lv === 'y' ? 'Imaginea e la limită' : 'Imaginea e prea mică pentru tipar clar'}</b>${im.naturalWidth}×${im.naturalHeight} px. Pusă la ${Math.round(wmm)} mm lățime pe ambalaj înseamnă ${dpi} dpi; pentru 300 dpi poate avea cel mult ${max} mm.${lv === 'g' ? '' : ' Dacă ai logo-ul ca PDF sau SVG, încarcă-l pe acela: iese clar la orice mărime.'}</span></div>`;
+  const pr = workPr(S.side), ar = im.naturalWidth/im.naturalHeight, wmm = Math.min(pr.w*0.6, pr.h*0.6*ar), q = rasterDpi(im.naturalWidth, im.naturalHeight, wmm, wmm/ar), max = Math.floor(q.maxW*10)/10;
+  const dpi = fmtDpi(q.dpi), lv = okDpi(q.dpi) ? 'g' : q.dpi >= 150 ? 'y' : 'r';
+  return `<div class="qual ${lv}">${lv === 'g' ? '✓' : '!'}<span><b>${lv === 'g' ? 'Imaginea e destul de mare pentru tipar' : lv === 'y' ? 'Imaginea e la limită' : 'Imaginea e prea mică pentru tipar clar'}</b>${im.naturalWidth}×${im.naturalHeight} px. Pusă la ${Math.round(wmm)} mm lățime pe ambalaj înseamnă ${dpi} dpi; pentru ${MIN_DPI} dpi poate avea cel mult ${nf(max, 1)} mm lățime.${lv === 'g' ? '' : ' Dacă ai logo-ul ca PDF sau SVG, încarcă-l pe acela: iese clar la orice mărime.'}</span></div>`;
 }
 function openUpload(){
   const P = CFG.products[S.prod], maxN = Math.min(6, CFG.stations);
@@ -313,7 +338,7 @@ function openUpload(){
 }
 function addUploadResult(){
   const r = UP.res; if(!r) return;
-  const pr = geo().pr[S.side];
+  const pr = workPr(S.side);                      // aceeași zonă ca verdictul din dialog
   if(r.type === 'vec'){
     fabric.loadSVGFromString(r.svg, objs => {
       objs = vecFilter(objs);
@@ -324,8 +349,10 @@ function addUploadResult(){
     });
   } else {
     fabric.Image.fromURL(r.url, im => {
-      im.kind = 'photo'; im.inks = r.inks; im.seps = r.seps; im.under = !!UP.under; im.meta = {src:UP.file, mode:UP.mode, w:r.w, h:r.h};
-      sizeTo(im, pr.w*0.7, pr.h*0.6, pr.x+pr.w/2, pr.y+pr.h/2);
+      im.kind = 'photo'; im.inks = r.inks; im.seps = r.seps; im.under = !!UP.under;
+      // previzualizarea are cel mult 520 px; separațiile pentru clișee se refac din original, la rezoluția lui
+      im.meta = {src:UP.file, mode:UP.mode, w:r.w, h:r.h, ow:UP.img.naturalWidth, oh:UP.img.naturalHeight, rmbg:!!UP.rmbg}; im.orig = UP.img.src;
+      sizeTo(im, pr.w*0.6, pr.h*0.6, pr.x+pr.w/2, pr.y+pr.h/2);
       UP.res = null; cv().add(im); cv().setActiveObject(im); cv().requestRenderAll(); closeDlg();
     });
   }

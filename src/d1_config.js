@@ -66,8 +66,8 @@ const DEF = {
   products: {
     plic:{n:'Plic de curierat',sub:'Clapetă adezivă 50 mm, bandă permanentă',kind:'plic',flap:50,tape:{w:15,off:12},bg:'#ece2ff',ac:'#6f3fd1',
       sizes:[[180,255],[225,320],[240,350],[320,420],[350,450],[400,500],[450,550],[500,500],[500,700],[550,550],[550,770],[650,850],[800,1000]],
-      mats:['coex','rcoex','ldpe','rldpe'],tMin:30,tMax:120,films:['alb','negru','galben','rosu','albastru','verde','mov','custom'],
-      coexIn:{alb:'negru', '*':'alb'},
+      mats:['coex','rcoex'],tMin:30,tMax:120,films:['alb','negru','galben','rosu','albastru','verde','mov','custom'],
+      coexIn:{alb:'negru', '*':'alb'},          // plicul se face doar coextrudat (2 straturi): fără monostrat
       d:{size:3,mat:'coex',thick:50,film:'alb',filmIn:'negru'},conv:28,moq:5000,step:1000,tiers:[5000,10000,25000,50000,100000],maxInks:6,legal:0,btd:1,unit:'buc',wt:{}},
     maieu:{n:'Sacoșă tip Maieu',sub:'Mânere din pliurile laterale',kind:'maieu',die:12,handles:1,bg:'#d9f4e5',ac:'#1f8f4e',
       sizes:[[250,450,60],[280,500,70],[300,540,80],[320,600,90],[340,600,100],[380,700,140]],
@@ -99,6 +99,10 @@ const DEF = {
   verso:{printInk:14, setupInk:90, fix:100, per1000:4},
   customFilmFix:0,        // folie în altă culoare decât cele standard: cost fix pe comandă (lei), se setează din administrare
   tapeM:0.35,             // bandă adezivă la plic: lei pe metru liniar
+  /* reguli de pregătire a graficii (din fabrică); grosimea trăsăturii literelor nu are încă profil aprobat: verificare asistată */
+  minLine:0.25,           // grosimea minimă a unei linii, mm
+  minTextH:1.8,           // înălțimea minimă a literelor mari, mm
+  minDpi:300,             // rezoluția minimă a imaginilor raster la mărimea finală, pe ambele axe
   /* banda legală de jos (sacoșe din plastic de la 50 de microni, ca pe bagstodoor.ro). {g} = grosimea, {r} = % reciclat */
   legal: {
     virgin:'Această sacoșă este produsă din materiale 100% reciclabile și are o grosime de {g} de microni, în conformitate cu Legea nr. 249/2015. Produs reciclabil. Pentru a evita pericolul de sufocare, nu lăsați acest ambalaj la îndemâna copiilor. Păstrați curat mediul înconjurător!',

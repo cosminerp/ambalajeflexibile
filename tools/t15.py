@@ -108,6 +108,25 @@ c, o = order('FP-2005', a['proof']['id'], job(), design()); check('probă din al
 # 6) totalul văzut de client diferă
 c, a = api('/proofs', {'projectId': 'FP-2006', 'job': job(), 'design': design()})
 c, o = order('FP-2006', a['proof']['id'], job(), design(), expect=1.0); check('total diferit de cel văzut: refuzat', c == 409 and 'actualizat' in o.get('error', ''), o.get('error', ''))
+# 6b) clișeu raster sub 300 dpi: serverul îl refuză (imagine de 100 px pe 100 mm = 25 dpi)
+import base64, struct, zlib
+def png(w, h):
+    raw = b''.join(b'\x00' + b'\x00' * w for _ in range(h)); ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
+def raster_svg(px, mm):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="320mm" height="420mm" viewBox="0 0 320 420"><rect width="320" height="420" fill="#fff"/><image transform="matrix({mm/px} 0 0 {mm/px} 160 200)" x="{-px/2}" y="{-px/4}" width="{px}" height="{px/2}" preserveAspectRatio="none" href="data:image/png;base64,{base64.b64encode(png(px, px//2)).decode()}"/></svg>'
+jr = job(); jr['plates'] = [{'side': 'f', 'ink': 'cyan', 'w': 100, 'h': 50, 'raster': True}]
+dr = {'S': {}, 'f': {'objects': [{'type': 'image', 'kind': 'photo', 'inks': ['cyan']}]}, 'b': {'objects': []}}
+for px, want in [(100, 400), (1182, 200)]:
+    c, a = api('/proofs', {'projectId': f'FP-21{px % 97}', 'job': jr, 'design': dr})
+    body = {'projectId': f'FP-21{px % 97}', 'name': 'Raster', 'client': CL, 'delivery': 'pallex', 'job': jr, 'design': dr, 'customInks': [], 'checkout': True, 'consent': {'bat': True, 'terms': True}, 'payMethod': 'op',
+            'bat': 'JVBERi0xLjQKJcOkw7zDtsOfCg==', 'proofId': a['proof']['id'], 'sig': SIG, 'signer': {'nume': 'Ion Test'}, 'expect': {'total': quote_total(jr)},
+            'files': {'plates': [{'side': 'f', 'ink': 'cyan', 'name': 'Cyan', 'hex': '#009fe3', 'svg': raster_svg(px, 100)}]}}
+    c, o = api('/orders', body)
+    check(f'clișeu raster {px} px pe 100 mm ({px*25.4/100:.0f} dpi): ' + ('refuzat' if want == 400 else 'acceptat'), c == want and (want == 200 or 'dpi' in o.get('error', '')), o.get('error', ''))
+# 6c) plic monostrat: refuzat de server
+jm = job(); jm['mat'] = 'ldpe'
+c, q = api('/quote', jm); check('plic din LDPE monostrat: refuzat', c == 400 and 'coextrudat' in q.get('error', ''), q.get('error', ''))
 # 7) ofertă fără probă (cerere de ofertă) nu se poate plăti
 c, o = api("/orders", {"projectId": "FP-2007", 'name': 'Ofertă', 'client': CL, 'delivery': 'pallex', 'job': job(), 'design': design(), 'checkout': False, 'payMethod': 'op'}); print("   (ofertă:", c, o.get("error", ""), ")")
 c, pz = api('/orders/' + str(o['order']['n']) + '/pay', {}); check('plata unei oferte fără bun de tipar semnat: refuzată', c == 409 and 'bunul de tipar' in pz.get('error', ''), pz.get('error', ''))

@@ -73,6 +73,21 @@ function proofOkForPay(array $o): void {
   if(!$p || $p['status'] !== 'semnata' || (int)$p['order_n'] !== (int)$o['n'] || !hash_equals((string)$p['rev'], (string)($pr['rev'] ?? ''))) fail('Bunul de tipar semnat nu corespunde acestei comenzi. Deschide proiectul și semnează din nou.', 409);
 }
 
+/* rezoluția cea mai mică a imaginilor PNG din clișeele raster (dpi la mărimea fizică din desen), null dacă nu există */
+function svgMinDpi(string $svg): ?float {
+  if(!preg_match_all('#<image\b[^>]*>#', $svg, $mm)) return null; $min = null;
+  foreach($mm[0] as $tag){
+    if(!preg_match('/transform="matrix\(([^)]+)\)"/', $tag, $t) || !preg_match('/\swidth="([\d.]+)"/', $tag, $w) || !preg_match('/\sheight="([\d.]+)"/', $tag, $hh) || !preg_match('#href="data:image/png;base64,([A-Za-z0-9+/=]{44})#', $tag, $b)) continue;
+    $raw = base64_decode($b[1]); if(strlen($raw) < 24 || substr($raw, 12, 4) !== 'IHDR') continue;
+    $pw = unpack('N', substr($raw, 16, 4))[1]; $ph = unpack('N', substr($raw, 20, 4))[1];
+    $m = array_map('floatval', preg_split('/[\s,]+/', trim($t[1])));
+    $wmm = hypot($m[0], $m[1]) * (float)$w[1]; $hmm = hypot($m[2], $m[3]) * (float)$hh[1];
+    if($wmm <= 0 || $hmm <= 0) continue;
+    $d = min($pw / ($wmm / 25.4), $ph / ($hmm / 25.4)); $min = $min === null ? $d : min($min, $d);
+  }
+  return $min;
+}
+
 /* ---------------- coada de clișee ---------------- */
 const PLATE_ST = ['coada' => 'Se trimite', 'trimitere' => 'Se trimite', 'transmisa' => 'Transmisă furnizorului', 'confirmata' => 'Confirmată de furnizor', 'intarziere' => 'Întârziere la trimitere', 'blocata' => 'Blocată: lipsește furnizorul', 'incert' => 'Rezultat incert: verifică la furnizor'];
 function plateJob(int $n): ?array { $s = db()->prepare('SELECT * FROM eld_plate_jobs WHERE order_n = ? ORDER BY created DESC LIMIT 1'); $s->execute([$n]); $r = $s->fetch(); return $r ?: null; }
@@ -111,6 +126,23 @@ function plateRun(?int $only = null): int {
   }
   return $done;
 }
+/* din administrare: reîncercare (doar pentru comenzi încasate sau la termen) și confirmarea primirii de la furnizor */
+function plateEligible(array $o): bool { return !in_array($o['status'], ['oferta', 'expirata', 'acceptata', 'anulata'], true) || (($o['payMethod'] ?? '') === 'termen' && $o['status'] !== 'anulata'); }
+function plateRetry(int $n): string {
+  $o = loadOrder($n); if(!$o) return 'Comanda nu există.';
+  if(!plateEligible($o)) return 'Comanda nu este încasată. Clișeele pleacă după confirmarea plății (sau după semnare, la distribuitorii cu plată la termen).';
+  $j = plateJob($n);
+  if(!$j){ plateEnqueue($o, 'trimitere din administrare'); }
+  elseif(in_array($j['status'], ['transmisa', 'confirmata'], true)) return 'Comanda de clișee a fost deja ' . ($j['status'] === 'confirmata' ? 'confirmată de furnizor' : 'transmisă') . '. Nu o retrimitem, ca să nu se dubleze.';
+  else db()->prepare("UPDATE eld_plate_jobs SET status = 'coada', next_at = 0, updated = ? WHERE order_n = ? AND rev = ?")->execute([now(), $n, $j['rev']]);
+  plateRun($n); $j = plateJob($n);
+  return 'Clișee: ' . (PLATE_ST[$j['status'] ?? 'coada'] ?? $j['status']) . '.';
+}
+function plateConfirm(int $n, string $who): string {
+  $j = plateJob($n); if(!$j || $j['status'] !== 'transmisa') return 'Se poate confirma doar o comandă de clișee transmisă.';
+  plateMark($j, 'confirmata', 'confirmată de furnizor (' . $who . ')'); orderPlateState($n, 'confirmata', 'furnizorul a confirmat primirea'); return 'Am marcat comanda de clișee ca fiind confirmată de furnizor.';
+}
+
 /* manifestul și fișierele: câte un fișier util pe fiecare culoare și față, la scară 1:1 în mm, fără cote și ghiduri */
 function plateManifest(array $o): array {
   $d = orderDir((int)$o['n']); $files = []; $miss = [];

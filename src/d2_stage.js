@@ -23,7 +23,7 @@ function ensureFaces(o){
     }).catch(() => {});
   }
 }
-const PROPS = ['ink','sink','kind','inks','seps','under','meta','dsn','lay','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','locked'];
+const PROPS = ['ink','sink','kind','inks','seps','under','meta','orig','dsn','lay','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','locked'];
 const C = {
   f: new fabric.Canvas('cF', {preserveObjectStacking:true, selection:true, stopContextMenu:true, fireRightClick:false}),
   b: new fabric.Canvas('cB', {preserveObjectStacking:true, selection:true, stopContextMenu:true, fireRightClick:false})

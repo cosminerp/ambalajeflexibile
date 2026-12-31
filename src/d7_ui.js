@@ -228,9 +228,9 @@ function logoUploadHtml(){
     <div class="up" id="drop"><b>Încarcă logo-ul</b><span class="muted">Trage fișierul aici sau alege-l de pe dispozitiv: PDF, SVG, AI, PNG sau JPG.</span><button type="button" class="btn r" id="pick">${svgI('up',18)}Alege fișierul</button></div>
     <details class="req" ${store.get('eld_req') === 0 ? '' : 'open'} id="reqBox"><summary>Ce fișier e cel mai bun pentru tipar</summary><ul>
       <li><b>Ideal: vector</b> (PDF, SVG sau AI salvat cu compatibilitate PDF). Se tipărește clar la orice mărime.</li>
-      <li><b>Imagine (PNG, JPG)</b>: cel puțin 300 dpi la mărimea de pe ambalaj. Pentru un logo lat de 10 cm: cel puțin 1.200 px lățime.</li>
-      <li><b>Culori</b>: tipărim flexo în culori plate, cel mult ${P.maxInks} pe o față. Logo-ul îl despărțim automat pe culori; o fotografie se tipărește în 4 culori (CMYK).</li>
-      <li><b>Detalii fine</b>: linii de cel puțin 0,25 mm și litere de cel puțin 1,8 mm înălțime (cam 6 pt). Mai subțiri se pot rupe la tipar.</li>
+      <li><b>Imagine (PNG, JPG)</b>: cel puțin ${CFG.minDpi || 300} dpi la mărimea de pe ambalaj, pe lățime și pe înălțime. Pentru un logo lat de 10 cm: cel puțin ${ni(Math.ceil(100/25.4*(CFG.minDpi || 300)))} px lățime.</li>
+      <li><b>Culori</b>: pentru ${esc(P.n.toLowerCase())} tipărim flexo cel mult ${P.maxInks} culori plate pe o față și ${CFG.stations} în total, pe ambele fețe. Aceeași culoare pe față și pe verso înseamnă două clișee. O fotografie se tipărește în 4 culori (CMYK).</li>
+      <li><b>Detalii fine</b>: linii de cel puțin ${nf(CFG.minLine || 0.25, 2)} mm și litere mari de cel puțin ${nf(CFG.minTextH || 1.8, 1)} mm înălțime. Grosimea trăsăturii literelor o verificăm noi înainte de tipar.</li>
       <li><b>Fundal</b>: transparent sau alb; fundalul alb îl scoatem noi.</li>
       <li><b>Cod QR</b>: cel puțin 30 mm lățime, ca să se scaneze sigur.</li></ul></details>
     <details class="req"><summary>Nu ai logo? Creează unul simplu din numele firmei</summary><div style="padding:0 12px 12px">${logoCreatorHtml(S.brand)}</div></details>`;
@@ -289,9 +289,9 @@ function logoCreatorHtml(b){
 function qualityHtml(o){
   if(o.kind === 'vec') return `<div class="qual g">✓<span><b>Grafică vectorială</b>Se tipărește clar la orice mărime.</span></div>`;
   if(o.kind !== 'photo' || !o.width) return '';
-  const wmm = o.getScaledWidth(), dpi = Math.round(o.width/(wmm/25.4)), max = Math.floor(o.width/300*25.4);
-  const lv = dpi >= 280 ? 'g' : dpi >= 150 ? 'y' : 'r';
-  return `<div class="qual ${lv}">${lv === 'g' ? '✓' : '!'}<span><b>${lv === 'g' ? 'Rezoluție bună pentru tipar' : lv === 'y' ? 'Rezoluție acceptabilă' : 'Rezoluție prea mică pentru mărimea asta'}</b>${o.width}×${o.height} px la ${Math.round(wmm)} mm lățime înseamnă ${dpi} dpi.${lv === 'g' ? '' : ` Pentru 300 dpi, imaginea poate avea cel mult ${max} mm lățime, sau încarcă logo-ul ca PDF ori SVG.`}</span></div>`;
+  const px = photoSrcPx(o), q = photoDpi(o), wmm = o.getScaledWidth(), ok = okDpi(q.dpi);
+  const maxW = Math.floor(Math.min(q.maxW, q.maxH*wmm/o.getScaledHeight())*10)/10;
+  return `<div class="qual ${ok ? 'g' : 'r'}">${ok ? '✓' : '!'}<span><b>${ok ? 'Rezoluție bună pentru tipar' : 'Rezoluție prea mică pentru mărimea asta'}</b>Originalul are ${px.w}×${px.h} px; la ${nf(wmm, 1)} mm lățime înseamnă ${fmtDpi(q.dpi)} dpi.${ok ? '' : ` Pentru ${MIN_DPI} dpi poate avea cel mult ${nf(maxW, 1)} mm lățime.`}</span></div>${ok ? '' : `<div class="r2" style="margin:6px 0 4px;flex-wrap:wrap"><button type="button" class="btn sm" id="oFitDpi" data-w="${maxW}">Redu la ${nf(maxW, 1)} mm</button><button type="button" class="btn sm" id="oRepl">Înlocuiește cu un fișier mai bun</button></div>`}`;
 }
 function renderSelCtx(el, o){
   const isText = o.type === 'i-text' || o.type === 'textbox';
@@ -804,11 +804,11 @@ function renderComanda(o){
   const steps = [
     ['platita', waitOp ? 'Plata' : term ? 'Plata la termen' : 'Plată confirmată', waitOp ? `Așteptăm ${nf(o.price.total)} lei prin ordin de plată, pe baza facturii proforme PF-${o.n}.` : term ? (termPaid ? 'Plata a fost încasată.' : `${nf(o.price.total)} lei, de plătit până la ${new Date(o.pay.due).toLocaleDateString('ro-RO')}.`) : `${nf(o.price.total)} lei, achitați integral ${pm === 'op' ? 'prin ordin de plată' : 'cu cardul'}.`],
     ['verificare', 'Verificarea graficii', 'Echipa Electric SRL verifică fișierele pentru tipar.'],
-    ['clisee', 'Clișee comandate', 'Clișeele de tipar sunt comandate automat, câte unul pe culoare.'],
+    ['clisee', 'Clișeele de tipar', (() => { const ps = o.plates_state || {}; return ({coada:'Trimitem fișierele pentru clișee la furnizor.', trimitere:'Trimitem fișierele pentru clișee la furnizor.', transmisa:'Comanda de clișee a fost transmisă furnizorului. Așteptăm confirmarea lui.', confirmata:'Furnizorul a confirmat comanda de clișee.', intarziere:'Plata este confirmată. Reîncercăm trimiterea comenzii de clișee; nu trebuie să faci nimic.', incert:'Plata este confirmată. Verificăm cu furnizorul primirea comenzii de clișee.', blocata:'Plata este confirmată. Pregătim comanda de clișee; te anunțăm dacă e nevoie de ceva.'})[ps.s] || 'Clișeele pleacă automat după confirmarea plății, câte unul pe culoare și față.'; })()],
     ['productie', 'Producție', 'Tipărim și confecționăm ambalajele în fabrica din Focșani.'],
     ['expediata', 'Livrare', o.awb ? `Expediat cu FAN Courier, AWB ${o.awb}.` : o.delivery.method === 'ridicare' ? 'Te anunțăm când comanda e gata de ridicare.' : 'Îți trimitem detaliile transportului pe e-mail.']
   ];
-  const head = st === 'anulata' ? 'Comanda a fost anulată' : waitOp ? 'Comanda a fost înregistrată' : term ? 'Comanda a intrat în producție' : 'Plata a fost confirmată';
+  const head = st === 'anulata' ? 'Comanda a fost anulată' : waitOp ? 'Comanda a fost înregistrată' : term ? 'Comanda a fost înregistrată, cu plata la termen' : 'Plata a fost confirmată';
   const sub = st === 'anulata' ? 'Pentru detalii, sună-ne la +40 237 22 10 82.' : waitOp ? `Descarcă factura proformă și plătește prin ordin de plată, cu mențiunea PF-${o.n}. Când primim banii, comanda intră automat în lucru.` : term ? `Plata se face prin ordin de plată până la ${new Date(o.pay.due).toLocaleDateString('ro-RO')}.` : (DB.remote ? `Am trimis confirmarea la ${esc(o.client.mail)}.` : 'Varianta de probă: nu s-a trimis niciun e-mail.') + ' Poți urmări comanda în „Proiectele mele”.';
   $('coBody').innerHTML = `<div class="card banner" style="margin-bottom:14px"><span class="okc"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span><div style="flex:1"><h2>${head}</h2><p class="muted" style="margin:4px 0 0;font-size:14px">${sub}</p></div>${pm !== 'card' ? `<button type="button" class="btn r" id="pfDl" data-n="${o.n}">${svgI('doc',18)}Factura proformă PF-${o.n}</button>` : ''}<a class="btn" href="#proiecte">Proiectele mele</a></div>
   <div class="grid2"><div class="card"><div class="ch"><h3>Starea comenzii</h3></div><div class="cb"><ol class="tl">${steps.map(([k,t,d], i) => { const di = order.indexOf(k); const cls = waitOp ? (i === 0 ? 'now' : '') : term && i === 0 ? (termPaid ? 'done' : 'now') : di < idx || (di === idx && (k === 'platita' || k === 'livrata')) ? 'done' : di === idx ? 'now' : ''; return `<li class="${cls}"><span class="ic">${cls === 'done' ? '✓' : i+1}</span><div><h4>${t}</h4><p>${esc(d)}</p></div>${cls === 'now' ? '<span class="badge b">În lucru</span>' : ''}</li>`; }).join('')}</ol></div></div>

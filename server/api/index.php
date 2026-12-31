@@ -21,6 +21,8 @@ function back(string $url): never { header('Location: ' . $url, true, 303); exit
 try{
   ctx(['dist' => distFromToken($dtok)]);
   /* ---------- configurație publică: fără costuri și adaosuri (prețurile le calculează serverul) ---------- */
+  // reîncercările programate ale cozii de clișee rulează și fără vizite în administrare (cel mult o dată pe minut)
+  if((int)kv('plate_tick', '0') < now() - 60000){ kvSet('plate_tick', (string)now()); try{ plateRun(); }catch(Throwable $e){ logLine('Coada de clișee: ' . $e->getMessage()); } }
   if($r === '/config'){
     $c = cfg(); $s = settings();
     foreach(['colorFilm','scrap','printInk','halftone','margin','marginFix','prepress','setupInk','newInk','plateCm2','plateMin','customFilmFix','tapeM','verso'] as $k) unset($c[$k]);
@@ -147,6 +149,7 @@ try{
       $pc = plateCost($C, $p['w'], $p['h']);
       $plates[] = $p + ['name' => str($src['name'] ?? $p['ink'], 60), 'ref' => str($src['ref'] ?? '', 60), 'hex' => preg_match('/^#[0-9a-f]{6}$/i', (string)($src['hex'] ?? '')) ? $src['hex'] : '', 'ang' => is_numeric($src['ang'] ?? null) ? (float)$src['ang'] : null, 'pw' => $p['w'] + 2*$C['plateMargin'], 'ph' => $p['h'] + 2*$C['plateMargin'], 'cost' => round($pc, 2)];
       $svg = (string)($src['svg'] ?? '');
+      if($checkout && $p['raster']){ $md = svgMinDpi($svg); $min = (float)($C['minDpi'] ?? 300); if($md !== null && $md < $min - 1e-6) fail('O imagine din grafică are ' . nf($md, 1) . " dpi la mărimea de pe ambalaj. Pentru tipar e nevoie de cel puțin $min dpi: micșoreaz-o sau încarcă un fișier mai bun."); }
       if(isSvg($svg)) file_put_contents(sprintf('%s/cliseu-%02d-%s-%s.svg', $d, $i, $p['side'] === 'b' ? 'verso' : 'fata', preg_replace('/[^a-z0-9]+/i', '-', $p['ink'])), $svg);
     }
     foreach(['front' => 'fata.svg', 'back' => 'verso.svg'] as $k => $f){ $svg = (string)($b['files'][$k] ?? ''); if(isSvg($svg)) file_put_contents("$d/$f", $svg); }

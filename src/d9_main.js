@@ -86,7 +86,10 @@ function loadDesign(d){
   return new Promise(res => {
     Object.assign(S, d.S); if(S.verso === undefined) S.verso = S.sides === 2; if(S.filmHex) setCustomFilm(S.filmHex); S.side = 'f'; setSide('f');
     if(S.film === 'albnegru'){ S.film = 'alb'; S.filmIn = 'negru'; }                          // proiecte salvate înainte de v1.5
-    if(d.S.nameAuto === undefined) S.nameAuto = false; fixFilmIn();
+    if(d.S.nameAuto === undefined) S.nameAuto = false;
+    // proiecte vechi: plicul se face acum doar coextrudat; schimbarea e vizibilă (comenzile deja plasate rămân neschimbate)
+    { const P = CFG.products[S.prod]; if(P && !P.mats.includes(S.mat)){ const was = S.mat; S.mat = P.kind === 'plic' && /^r/.test(was) && P.mats.includes('rcoex') ? 'rcoex' : P.d.mat; setTimeout(() => toast(P.kind === 'plic' ? `Plicul se produce acum doar din folie coextrudată: am trecut proiectul de pe ${matShort(was)} pe ${matShort(S.mat)}. Verifică prețul înainte de comandă.` : `Materialul ales nu mai este disponibil: am trecut pe ${matShort(S.mat)}.`, 8000), 400); } }
+    fixFilmIn();
     layoutPanes();
     let n = 2; const done = () => { if(--n) return; for(const k of ['f','b']){ H[k].u = [snap(k)]; H[k].r = []; } repaintAll(); renderRight(); changed(); res(); };
     loadSide('f', d.f, done); loadSide('b', d.b, done);
@@ -181,10 +184,10 @@ $('crSum').addEventListener('click', async e => {
     const btn = e.target.closest('#crSend'), label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Pregătim comanda…';
     try{
       const pl = plateList(), thumb = await mockPNG('f', 420);
-      btn.textContent = 'Pregătim fișierele de tipar…'; const outlined = await outlineTexts();
+      btn.textContent = 'Pregătim fișierele de tipar…'; const outlined = await outlineTexts(); await prodPhotoSeps();
       const files = {front:C.f.getObjects().length ? compositeFile('f') : null, back:S.sides === 2 && C.b.getObjects().length ? compositeFile('b') : null,
         plates:pl.map(p => ({side:p.side, ink:p.ink, name:inkById(p.ink)?.n, ref:inkById(p.ink)?.ref, hex:inkHex(p.ink), raster:p.raster, ang:p.ang, w:p.w, h:p.h, svg:plateSvg(p)})), outlined};
-      clearOutlines();
+      clearOutlines(); clearProdSeps();
       const js = jobSpec(), spec = {prod:S.prod, label:geo().label, mat:S.mat, thick:S.thick, film:S.film, filmHex:js.filmHex, filmIn:js.filmIn, filmInHex:js.filmInHex, var:S.var || '', qty:S.qty, btd:!!S.btd, sides:S.sides === 2 ? 2 : 1, grams:+gramsNow().toFixed(2), inks:[...new Set(pl.map(p => inkHex(p.ink)))],
         imp:(() => { const f = pl.filter(p => p.side==='f').length, b = pl.filter(p => p.side==='b').length; return f && b ? `Față și verso · ${f}+${b} culori` : `${f ? 'Față' : 'Verso'} · ${f||b} ${(f||b)===1?'culoare':'culori'}`; })()};
       btn.textContent = 'Pregătim bunul de tipar…';
@@ -194,12 +197,19 @@ $('crSum').addEventListener('click', async e => {
       const o = await DB.createOrder({bat, batBy:batWho(), projectId:CUR.id, name:S.name, client:Object.assign({tip:CR.tip}, c), delivery:CR.delivery, job:jobSpec(), spec, thumb, files, design:designState(), customInks:S.custom || [], checkout:true, consent:{bat:true, terms:true}, payMethod:CR.pay, code:(PRICE && PRICE.code && PRICE.code.ok) ? PRICE.code.code : '',
         proofId:PROOF.id, sig:$('sigPad').toDataURL('image/png'), signer:{nume:c.nume, firma:CR.tip === 'pj' ? c.firma : ''}, expect:{total:CRTOT ? CRTOT.total : null}});
       CUR.orderN = o.n; await saveNow();
+      Object.assign(PROOF, {key:'', id:0, rev:'', ver:0}); resetApproval();          // proba semnată s-a consumat: următoarea comandă cere o probă nouă
       if(CR.pay !== 'card'){ location.hash = '#comanda-' + o.n; return; }
       btn.textContent = 'Te ducem la plată…';
       const r = await DB.pay(o.n);
       if(r.redirect){ (window.top || window).location.href = r.redirect; return; }
       location.hash = r.status ? '#comanda-' + o.n : '#plata-' + o.n;
-    }catch(er){ clearOutlines(); err(er.message); btn.disabled = false; btn.innerHTML = label; }
+    }catch(er){
+      clearOutlines(); clearProdSeps(); btn.disabled = false; btn.innerHTML = label;
+      // revizia nu mai e valabilă (altă filă, expirată, folosită, schimbată): cerem o probă nouă și o semnătură nouă
+      if(/bunul de tipar|versiune/i.test(er.message)){ Object.assign(PROOF, {key:'', id:0}); resetApproval(); await renderCerere(); }
+      else if(/totalul s-a actualizat/i.test(er.message)){ refreshPrice(); }
+      err(er.message);
+    }
   }
 });
 async function saveNow(){ clearTimeout(svT); const thumb = await mockPNG('f', 300); await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created || Date.now(), updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState()}); }
@@ -355,6 +365,7 @@ $('pRight').addEventListener('click', e => {
   else if(t.id === 'oDone'){ c.discardActiveObject(); c.requestRenderAll(); return; }
   else if(t.id === 'oRepl'){ REPLACE = o; $('fileIn').click(); return; }
   else if(t.id === 'oOther'){ copyToOther(o); return; }
+  else if(t.id === 'oFitDpi'){ const w = parseFloat(t.dataset.w); if(w > 0){ const ct = o.getCenterPoint(), f = w / o.getScaledWidth(); o.scaleX *= f; o.scaleY *= f; o.setPositionByOrigin(ct, 'center', 'center'); } }
   o.setCoords && o.setCoords(); c.requestRenderAll(); c.fire('object:modified', {target:o}); renderSelCtx($('ctx'), c.getActiveObject() || o);
 });
 let REPLACE = null;
@@ -511,6 +522,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText};
+window.ELD = {renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

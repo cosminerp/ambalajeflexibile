@@ -85,6 +85,8 @@ function cfg(): array {
   foreach($c['products'] as $k => &$pp){ if(isset($d0['products'][$k]['d']['film']) && !in_array($pp['d']['film'] ?? '', $pp['films'], true)) $pp['d']['film'] = $d0['products'][$k]['d']['film']; if(!isset($o['products'][$k]['thickList']) && isset($d0['products'][$k]['thickList'])) $pp['thickList'] = $d0['products'][$k]['thickList']; } unset($pp);
   if(is_array($o) && isset($o['cartus'])) $c['cartus'] = $o['cartus'];
   if(is_array($o) && isset($o['inks'])) $c['inks'] = $o['inks'];
+  // plicul de curierat se face doar din folie coextrudată, oricum ar fi setat din administrare
+  foreach($c['products'] as $k => &$pq){ if(($pq['kind'] ?? '') === 'plic'){ $pq['mats'] = array_values(array_filter((array)$pq['mats'], fn($m) => !empty($c['mats'][$m]['coex']))); if(!$pq['mats']) $pq['mats'] = ['coex']; if(!in_array($pq['d']['mat'] ?? '', $pq['mats'], true)) $pq['d']['mat'] = $pq['mats'][0]; } } unset($pq);
   return $c;
 }
 function settings(): array {
@@ -153,7 +155,9 @@ function cleanJob(array $j): array {
   $P = $C['products'][$prod] ?? fail('Produs necunoscut.');
   if(isset($P['on']) && !$P['on']) fail('Produsul nu se mai poate personaliza online.');
   $size = (int)($j['size'] ?? -1); if($size < 0 || $size >= count($P['sizes'])) fail('Dimensiune necunoscută.');
-  $mat = (string)($j['mat'] ?? ''); if(!in_array($mat, $P['mats'], true)) fail('Materialul nu este disponibil pentru acest produs.');
+  $mat = (string)($j['mat'] ?? '');
+  if(($P['kind'] ?? '') === 'plic' && empty($C['mats'][$mat]['coex'])) fail('Plicul de curierat se face doar din folie coextrudată (2 straturi). Alege LDPE coextrudat sau rLDPE coextrudat.');
+  if(!in_array($mat, $P['mats'], true)) fail('Materialul nu este disponibil pentru acest produs.');
   $st = max(1, (int)($C['thickStep'] ?? 5)); $thick = (int)($j['thick'] ?? 0);
   $tl = array_map('intval', (array)($P['thickList'] ?? []));
   if($tl){ if(!in_array($thick, $tl, true)) fail('Grosimea se alege din: ' . implode(', ', $tl) . ' µm.'); }

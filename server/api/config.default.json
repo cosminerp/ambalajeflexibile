@@ -369,9 +369,7 @@
    ],
    "mats": [
     "coex",
-    "rcoex",
-    "ldpe",
-    "rldpe"
+    "rcoex"
    ],
    "tMin": 30,
    "tMax": 120,
@@ -835,6 +833,9 @@
  },
  "customFilmFix": 0,
  "tapeM": 0.35,
+ "minLine": 0.25,
+ "minTextH": 1.8,
+ "minDpi": 300,
  "legal": {
   "virgin": "Această sacoșă este produsă din materiale 100% reciclabile și are o grosime de {g} de microni, în conformitate cu Legea nr. 249/2015. Produs reciclabil. Pentru a evita pericolul de sufocare, nu lăsați acest ambalaj la îndemâna copiilor. Păstrați curat mediul înconjurător!",
   "reciclat": "Această sacoșă conține {r}% material reciclat, este 100% reciclabilă și are o grosime de {g} de microni, în conformitate cu Legea nr. 249/2015. Pentru a evita pericolul de sufocare, nu lăsați acest ambalaj la îndemâna copiilor. Păstrați curat mediul înconjurător!",
