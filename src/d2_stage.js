@@ -96,18 +96,26 @@ function fitView(zf){
   const px = sm ? 14 : (g.kind === 'plic' ? 54 : 46);
   let pt = sm ? 70 : 52, pb = sm ? 14 : 24;
   // cu ambele fețe: deasupra fiecărei fețe stă eticheta ei (Față / Verso), sub butoanele din colț și peste cote
-  if(tagsOn()){ const sb = $('sideSeg').parentElement.getBoundingClientRect().bottom - stage.getBoundingClientRect().top; pt = Math.max(pt, sb + 8 + tagH() + (stage.classList.contains('nodim') ? 10 : 42)); }
+  const st = $('sideSeg').parentElement.getBoundingClientRect(), sr = stage.getBoundingClientRect(), sb = st.height ? st.bottom - sr.top : 0;
+  if(tagsOn()) pt = Math.max(pt, sb + 8 + tagH() + (stage.classList.contains('nodim') ? 10 : 42));
+  // o singură față: dacă butoanele din colț ar acoperi cota de sus (pe ecrane înguste), ambalajul coboară sub ele
+  else if(sb && !stage.classList.contains('nodim')){ const cx = r.width/2, half = sm ? 52 : 32; if(st.right - sr.left > cx - half && st.left - sr.left < cx + half) pt = Math.max(pt, sb + 40); }
   const fitOf = () => Math.min((r.width - 2*px) / g.W, (r.height - pt - pb) / (g.H + up));
-  let fit = fitOf();
-  // butoanele de zoom (dreapta jos) nu acoperă ambalajul: dacă l-ar acoperi, ambalajul urcă și se micșorează puțin
+  let fit = fitOf(), dx = 0;
+  // butoanele de zoom (dreapta jos) nu acoperă ambalajul: întâi îl mutăm puțin spre stânga (fără să atingă miniatura
+  // din stânga jos); dacă nu e loc, urcă și se micșorează puțin
   const zc = $('zctl').querySelector('.zrow').getBoundingClientRect();
   if(zc.width){
     const pr = (BOTH() || shownSides()[0] === 'b' ? $('paneB') : $('paneF')).getBoundingClientRect(), zl = zc.left - pr.left, zt = zc.top - pr.top;
-    const ox = (r.width - g.W*fit)/2, oy = pt + (r.height - pt - pb)/2 - g.H*fit/2;
-    if(ox + g.W*fit > zl - 4 && oy + g.H*fit > zt - 6){ pb = Math.max(pb, r.height - zt + 8); fit = fitOf(); }
+    const w = g.W*fit, ox = (r.width - w)/2, oy = pt + (r.height - pt - pb)/2 - g.H*fit/2, bot = oy + g.H*fit;
+    if(ox + w > zl - 4 && bot > zt - 6){
+      const mc = $('mini').getBoundingClientRect(), mR = mc.width && bot > mc.top - pr.top - 6 ? mc.right - pr.left + 8 : 8;
+      const nx = zl - 8 - w;
+      if(nx >= mR) dx = nx - ox; else { pb = Math.max(pb, r.height - zt + 8); fit = fitOf(); }
+    }
   }
-  const z = fit * clamp(+zf || 1, 0.5, 8);
-  VIEW = {sm, z, fit, ox:(r.width - g.W*z)/2, oy:pt + (r.height - pt - pb)/2 - (g.H + up)*z/2 + up*z};
+  const zk = clamp(+zf || 1, 0.5, 8), z = fit * zk;
+  VIEW = {sm, z, fit, ox:(r.width - g.W*z)/2 + (Math.abs(zk - 1) < 0.01 ? dx : 0), oy:pt + (r.height - pt - pb)/2 - (g.H + up)*z/2 + up*z};
   applyView();
 }
 /* săgețile: mută vederea cu o cincime din panou; ambalajul nu poate ieși complet din vedere */
