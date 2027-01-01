@@ -173,11 +173,26 @@ function codeEval(string $code, array $job, float $net, string $email = '', ?arr
 /* folosirea se numără când comanda devine fermă: la OP și la termen imediat, la card după plată */
 function codeUse(array $o): void {
   $code = (string)($o['price']['code'] ?? ''); if($code === '') return;
-  $d = db(); $s = $d->prepare('SELECT firm FROM eld_code_uses WHERE order_n = ?'); $s->execute([$o['n']]); $f = $s->fetchColumn();
-  if($f !== false && (int)$f === 1) return;                                                       // deja numărat
-  if($f === false) $d->prepare('INSERT INTO eld_code_uses (order_n, code, email, net, disc, t, firm) VALUES (?,?,?,?,?,?,1)')->execute([$o['n'], $code, mb_strtolower((string)$o['client']['mail']), (float)$o['price']['net'], (float)$o['price']['codeDisc'], now()]);
-  else $d->prepare('UPDATE eld_code_uses SET firm = 1 WHERE order_n = ?')->execute([$o['n']]);        // rezervarea devine folosire
-  $d->prepare('UPDATE eld_codes SET uses = uses + 1 WHERE code = ?')->execute([$code]);
+  $d = db();
+  // scrierea se face într-o tranzacție IMMEDIATE (zăvorul de scriere luat de la început), cu cursorul de citire închis:
+  // altfel, sub comenzi simultane, SQLite poate refuza pe loc trecerea de la citire la scriere („database is locked”)
+  for($try = 0; ; $try++){
+    $own = false;
+    try{
+      if(!$d->inTransaction()){ try{ $d->exec('BEGIN IMMEDIATE'); $own = true; }catch(Throwable $e){ if(stripos($e->getMessage(), 'within a transaction') === false) throw $e; } }
+      $s = $d->prepare('SELECT firm FROM eld_code_uses WHERE order_n = ?'); $s->execute([$o['n']]); $f = $s->fetchColumn(); $s->closeCursor();
+      if($f !== false && (int)$f === 1){ if($own) $d->exec('COMMIT'); return; }                      // deja numărat
+      if($f === false) $d->prepare('INSERT INTO eld_code_uses (order_n, code, email, net, disc, t, firm) VALUES (?,?,?,?,?,?,1)')->execute([$o['n'], $code, mb_strtolower((string)$o['client']['mail']), (float)$o['price']['net'], (float)($o['price']['codeDisc'] ?? 0), now()]);
+      else $d->prepare('UPDATE eld_code_uses SET firm = 1 WHERE order_n = ?')->execute([$o['n']]);    // rezervarea devine folosire
+      $d->prepare('UPDATE eld_codes SET uses = uses + 1 WHERE code = ?')->execute([$code]);
+      if($own) $d->exec('COMMIT');
+      return;
+    }catch(Throwable $e){
+      if($own){ try{ $d->exec('ROLLBACK'); }catch(Throwable $e2){} }
+      if($try >= 5 || stripos($e->getMessage(), 'locked') === false) throw $e;
+      usleep(120000*($try + 1));
+    }
+  }
 }
 /* comanda anulată sau expirată eliberează codul: rezervarea mereu; folosirea fermă doar dacă nu s-a încasat nimic
    (o proformă neplătită sau o comandă la termen anulată nu consumă un cod de unică folosință) */

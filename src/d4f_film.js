@@ -23,7 +23,8 @@ const FILM = (() => {
     maieu:  {pillow:0.6,  folds:3, foldAmp:0.9, crease:0.8,  creaseAmp:0.5,  pucker:0.45, crinkle:0, gloss:0.45, spread:1.25, ang:Math.PI/2, handles:1},
     banana: {pillow:0.8,  folds:2, foldAmp:0.9, crease:0.3,  creaseAmp:0.55, pucker:0.45, crinkle:0, gloss:0.66, spread:0.95, ang:null},
     sac:    {pillow:0.8,  folds:3, foldAmp:1.0, crease:0.35, creaseAmp:0.6,  pucker:0.5,  crinkle:0, gloss:0.6,  spread:1.0, ang:null},
-    menajer:{pillow:0.55, folds:3, foldAmp:1.0, crease:0.9,  creaseAmp:0.55, pucker:0.55, crinkle:0, gloss:0.55, spread:1.15, ang:Math.PI/2}
+    menajer:{pillow:0.55, folds:3, foldAmp:1.0, crease:0.9,  creaseAmp:0.55, pucker:0.55, crinkle:0, gloss:0.55, spread:1.15, ang:Math.PI/2},
+    coltar: {pillow:0.45, folds:1, foldAmp:0.6, crease:0.25, creaseAmp:0.45, pucker:0.35, crinkle:0, gloss:0.62, spread:1.0, ang:null}
   };
   /* puncte pe contur (și pe decupaje), cu normala spre interior: de aici pornesc încrețirile marginilor */
   function edgePts(d, step, rand){
@@ -43,8 +44,9 @@ const FILM = (() => {
   /* sudurile tehnologice, în mm (aceleași ca în legenda editorului): dir = direcția cusăturii, inner = spre corpul ambalajului */
   function weldsOf(g){
     const W = g.W, H = g.H;
-    if(g.kind === 'plic') return [{x:0, y:0, w:5, h:H, dir:'v', inner:[1], t:'Sudură laterală'}, {x:W - 5, y:0, w:5, h:H, dir:'v', inner:[-1], t:'Sudură laterală'}];
+    if(g.kind === 'plic'){ const y0 = g.weldY0 || 0; return [{x:0, y:y0, w:5, h:H - y0, dir:'v', inner:[1], t:'Sudură laterală'}, {x:W - 5, y:y0, w:5, h:H - y0, dir:'v', inner:[-1], t:'Sudură laterală'}]; }
     if(g.kind === 'maieu') return [{x:0, y:H - 9, w:W, h:4, dir:'h', inner:[-1], t:'Sudură de fund'}];
+    if(g.kind === 'coltar') return [{x:0, y:H - 6, w:W, h:4, dir:'h', inner:[-1], t:'Sudură de fund'}];
     if(g.kind === 'sac' || g.kind === 'menajer'){
       const out = [{x:0, y:H - 12, w:W, h:5, dir:'h', inner:[-1], t:'Sudură de fund'}];
       if(g.kind === 'menajer' && g.snur) out.push({x:0, y:g.hem - 1.5, w:W, h:3, dir:'h', inner:[1], t:'Sudura tivului'});
@@ -113,7 +115,7 @@ const FILM = (() => {
   /* relieful și lumina pentru o față; s = pixeli pe mm */
   function relief(g, s, mat, side){
     s = Math.max(0.4, Math.min(s, 6));
-    const key = [g.kind, g.W, g.H, g.G || 0, g.snur ? 1 : 0, g.hem || 0, g.flap || 0, mat, side, s.toFixed(3)].join('|');
+    const key = [g.kind, g.W, g.H, g.G || 0, g.snur ? 1 : 0, g.hem || 0, g.flap || 0, g.weldY0 || 0, mat, side, s.toFixed(3)].join('|');
     const hit = CACHE.find(c => c.key === key); if(hit) return hit;
     const Wp = Math.max(2, Math.round(g.W*s)), Hp = Math.max(2, Math.round(g.H*s)), N = Wp*Hp, is = 1/s;
     const mc = mkc(Wp, Hp), mx = mc.getContext('2d'); mx.setTransform(s, 0, 0, s, 0, 0); mx.fill(new Path2D(g.path + ' ' + g.holes.join(' ')), 'evenodd');

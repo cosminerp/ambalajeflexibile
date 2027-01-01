@@ -114,18 +114,20 @@ const HBR = [
   {name:'cutiuța', slogan:'Cadouri livrate acasă', font:'Baloo 2', i1:'roz', i2:'bleumarin', icon:'gift'},
   {name:'Brutăria Veche', slogan:'Pâine caldă în fiecare dimineață', font:'Lobster', i1:'maro', i2:'portocaliu', icon:'bread'},
   {name:'codița', slogan:'Totul pentru animale', font:'Baloo 2', i1:'alb', i2:'alb', icon:'paw'},
-  {name:'boabe', slogan:'Cafea prăjită local', font:'Oswald', i1:'negru', i2:'maro', icon:'coffee'}
+  {name:'boabe', slogan:'Cafea prăjită local', font:'Oswald', i1:'negru', i2:'maro', icon:'coffee'},
+  {name:'Lipia Caldă', slogan:'Shaorma și wrapuri la jar', font:'Anton', i1:'rosu', i2:'portocaliu', icon:'flame'}
 ];
 /* scena din antet: familia de ambalaje, cu adâncime (rândul din spate mai sus și mai mic). x, y = colțul din stânga jos
    în % din scenă, w = lățimea imaginii în %; b = mărcile prin care trece (se schimbă câte una, încet) */
 const HSC = [
-  {k:'snur', film:'negru', tpl:'iconmare', b:[-1], x:0, y:30, w:29, r:-7, m:1},
-  {k:'plic', film:'alb', tpl:'mare', view:'b', b:[2], x:67, y:33, w:27, r:8, m:1},
-  {k:'sac', film:'alb', tpl:'mare', b:[3, 5], x:44, y:40, w:25, r:3, m:1},
-  {k:'maieu', film:'rosu', tpl:'mare', b:[4], x:15, y:13, w:28, r:-4},
-  {k:'maieu', film:'alb', tpl:'mare', b:[0, 3, 1], x:35, y:2, w:31, r:0},
-  {k:'banana', film:'alb', tpl:'vesel', b:[1, 5, 0], x:63, y:2, w:30, r:4},
-  {k:'plic', film:'alb', tpl:'mare', b:[2, 4, 0], x:2, y:1, w:30, r:-5}
+  {k:'snur', film:'negru', tpl:'iconmare', b:[-1], x:1, y:32, w:21, r:-7, m:1},
+  {k:'maieu', film:'rosu', tpl:'mare', b:[4], x:71, y:33, w:22, r:6, m:1},
+  {k:'maieu', film:'alb', tpl:'mare', b:[0, 3, 1], x:19, y:26, w:24, r:-2},
+  {k:'banana', film:'alb', tpl:'vesel', b:[1, 5, 0], x:46, y:28, w:23, r:3},
+  {k:'plic', film:'alb', tpl:'mare', b:[2, 4, 0], x:0, y:3, w:24, r:-4},
+  {k:'coltar', film:'alb', tpl:'mare', b:[6], x:24, y:2, w:20, r:3, m:1},
+  {k:'sac', film:'alb', tpl:'mare', b:[3, 5], x:43, y:4, w:22, r:-2},
+  {k:'folie', film:'alb', tpl:'model', b:[2, 1], x:64, y:1, w:34, r:0}
 ];
 function brandObjs(k, tplId, bi, film){
   const P = CFG.products[k], t = TPLS.find(x => x.id === tplId); if(!t) return [];
@@ -150,7 +152,7 @@ function renderHero(){
   const sc = $('hxScene'); if(!sc) return;
   const W = sc.clientWidth || 600, H = sc.clientHeight || 420, dpr = Math.min(2, devicePixelRatio || 1), small = W < 520;
   // pe telefon: patru ambalaje, mai mari
-  const MOB = {3:{x:1, y:16, w:32, r:-6}, 4:{x:29, y:2, w:38, r:0}, 5:{x:63, y:4, w:36, r:5}, 6:{x:3, y:1, w:33, r:-4}};
+  const MOB = {2:{x:2, y:22, w:34, r:-4}, 3:{x:33, y:24, w:33, r:2}, 4:{x:66, y:20, w:31, r:5}, 6:{x:8, y:2, w:30, r:-3}, 7:{x:50, y:1, w:46, r:0}};
   const items = HSC.map((it, i) => small && MOB[i] ? Object.assign({}, it, MOB[i]) : it).filter(it => prodOn(CFG.products[it.k] || {on:0}) && !(small && it.m));
   sc.querySelectorAll('.hi').forEach(e => e.remove());
   clearInterval(HXT);
@@ -173,36 +175,36 @@ function renderHero(){
 }
 /* restul gamei Electric (cu ofertă, nu din configurator): desene simple, cu linkuri spre site-ul principal */
 const GAMA = [
-  {n:'Sticle și borcane PET', t:'Sticle PET, borcane PET și flacoane PP, în modelele noastre sau după proiectul tău.', u:'https://electricsrl.ro/produse/ambalaje-rigide',
-    i:'<path d="M20 10h8v5l3 4v27a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3V19l3-4z"/><path d="M20 7h8v3h-8z" fill="#d42100" stroke="#d42100"/><path d="M17 27h14"/><path d="M38 24h12v3a4 4 0 0 1 2 3v16a3 3 0 0 1-3 3H39a3 3 0 0 1-3-3V30a4 4 0 0 1 2-3z"/><path d="M37 21h14v3H37z" fill="#d42100" stroke="#d42100"/>'},
-  {n:'Flacoane și canistre HDPE', t:'Pentru detergenți, produse de curățenie și lichide tehnice.', u:'https://electricsrl.ro/produse/ambalaje-rigide',
-    i:'<path d="M16 20h26a4 4 0 0 1 4 4v22a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3V24a4 4 0 0 1 4-4z"/><path d="M22 20v-6a4 4 0 0 1 4-4h10"/><path d="M36 14v6"/><path d="M38 8h6v6h-6z" fill="#d42100" stroke="#d42100"/><path d="M12 32h34"/>'},
-  {n:'Capace, mânere și dozatoare', t:'Capace și mânere din producție proprie, plus pompe, pulverizatoare și triggere din distribuție.', u:'https://electricsrl.ro/produse/inchideri-sisteme-de-dozare-si-pulverizare',
-    i:'<path d="M14 24h14l4 6v4H14z"/><path d="M14 16h12v8H14z"/><path d="M26 18h10l3 3"/><path d="M19 34v16h6V34"/><path d="M40 36h12v12a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z"/><path d="M40 32h12v4H40z" fill="#d42100" stroke="#d42100"/>'},
-  {n:'Doze PET', t:'Doze din PET cu capac din aluminiu, livrate și la export.', u:'https://doze.electricsrl.ro/',
-    i:'<path d="M20 12h24l2 4v32l-2 4H20l-2-4V16z"/><path d="M18 16h28M18 48h28"/><path d="M22 10h20v2H22z" fill="#d42100" stroke="#d42100"/><path d="M26 26h12v12H26z" stroke-dasharray="3 2"/>'},
-  {n:'Folii tehnice și de uz casnic', t:'Folii pentru solarii, gospodărie și construcții, folie contractibilă și folii la rolă.', u:'https://electricsrl.ro/produse/ambalaje-flexibile-si-folii',
-    i:'<ellipse cx="20" cy="30" rx="7" ry="16"/><ellipse cx="20" cy="30" rx="2.5" ry="6" fill="#d42100" stroke="#d42100"/><path d="M20 14h26l6 8v24H20"/><path d="M46 14v8h6"/>'},
-  {n:'De la idee la matriță', t:'Concept, design 3D, prototip pe imprimantele 3D proprii și matrițe pentru ambalajul tău.', u:'https://electricsrl.ro/procese',
-    i:'<path d="m32 10 16 9v18l-16 9-16-9V19z"/><path d="m16 19 16 9 16-9M32 28v18"/><path d="M42 44h10v6H42z" fill="#d42100" stroke="#d42100"/><path d="M47 38v6"/>'}
+  {ph:'sacose', n:'Sacoșe și pungi', t:'Maieu, banană, pungi alimentare și biodegradabile.', u:'https://bagstodoor.ro/pungi-si-sacose'},
+  {ph:'plicuri', n:'Plicuri de curierat', t:'Autoadezive, coextrudate, albe sau colorate.', u:'https://bagstodoor.ro/plicuri-curierat'},
+  {ph:'saci', n:'Saci menajeri', t:'Pe rolă, cu sau fără șnur, în mai multe volume.', u:'https://bagstodoor.ro/saci-menajeri'},
+  {ph:'folii', n:'Folii', t:'Stretch, construcții, UV pentru solarii și sere.', u:'https://bagstodoor.ro/folii'},
+  {ph:'flacoane', n:'Flacoane, borcane și închideri', t:'PET și HDPE, cu capace, pompițe și pulverizatoare.', u:'https://bagstodoor.ro/flacoane-si-sisteme-de-inchidere-dozare'},
+  {ph:'doze', n:'Doze PET', t:'Cu capac din aluminiu, pentru băuturi și deserturi.', u:'https://bagstodoor.ro/doze-pet-si-capace'},
+  {ph:'coltare', n:'Ambalaje fast-food', t:'Colțare pentru shaorma, burger și wrap.', u:'https://bagstodoor.ro/ambalaje-fast-food'},
+  {n:'Marcă proprie', t:'De la idee la ambalajul livrat: concept, design 3D, prototip, matriță și producție.', u:'https://electricsrl.ro/marca-proprie', red:1}
 ];
 function renderAlege(){
   const on = Object.entries(CFG.products).filter(([k,P]) => prodOn(P));
   updProjBtn();
   $('pgrid').innerHTML = on.map(([k,P]) => {
-    const gs = [...new Set(P.mats.map(m => CFG.mats[m]?.g).filter(Boolean))].map(x => x.toLowerCase());
-    const sz = P.sizes[0], sz2 = P.sizes[P.sizes.length-1], fp = fromPrice(k), {u, U} = unitOf(P);
-    return `<div class="pcw"><a class="pc" href="#editor" data-start="${k}"><div class="art"><img data-card="${k}" alt="${esc(PNAME2[k] || P.n)}, randare"></div><div class="ft"><h3>${esc(PNAME2[k] || P.n)}</h3><p>${esc(P.sub || '')}</p>
-      <ul class="spec"><li><b>${P.kind === 'folie' ? `${sz[0]}–${sz2[0]} mm` : `${sz[0]}×${sz[1]} – ${sz2[0]}×${sz2[1]} mm`}</b></li><li>${P.sizes.length} mărimi</li><li>minim <b>${ni(P.moq)} ${U}</b></li><li>${esc(gs.join(', '))}</li></ul>
+    const sz = P.sizes[0], sz2 = P.sizes[P.sizes.length-1], fp = fromPrice(k), {U} = unitOf(P);
+    const dims = P.kind === 'folie' ? `lățime ${sz[0]}–${sz2[0]} mm` : P.sizes.length > 1 ? `${Math.min(...P.sizes.map(z => z[0]))}–${Math.max(...P.sizes.map(z => z[0]))} mm lățime` : `${sz[0]}×${sz[1]} mm`;
+    return `<div class="pcw"><a class="pc" href="#editor" data-start="${k}"><div class="art"><img data-card="${k}" alt="${esc(PNAME2[k] || P.n)}, randare"></div><div class="ft"><h3>${esc(PNAME2[k] || P.n)}</h3><p class="sub">${esc(P.sub || '')}</p>
+      <p class="spec"><b>${P.sizes.length} ${P.sizes.length === 1 ? 'mărime' : 'mărimi'}</b> · ${dims} · minim ${ni(P.moq)} ${U}</p>
       ${fp ? `<div class="from">de la <b>${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}</b> + TVA</div>` : ''}
-      <span class="pers">Personalizează</span></div></a><button type="button" class="pcsheet" data-tsheet="${k}" aria-label="Fișa tehnică: ${esc(PNAME2[k] || P.n)}">${svgI('ruler', 16)}Fișă tehnică</button></div>`;
+      <span class="pers">Personalizează</span></div></a><button type="button" class="pcsheet" data-tsheet="${k}" aria-label="Fișa tehnică: ${esc(PNAME2[k] || P.n)}">${svgI('ruler', 16)}<span>Fișă tehnică</span></button></div>`;
   }).join('');
   $('hxCats').innerHTML = on.map(([k,P]) => { const fp = fromPrice(k), {U} = unitOf(P);
-    return `<a class="hx-cat" href="#editor" data-start="${k}"><img data-card="${k}" alt=""><span><b>${esc(PNAME2[k] || P.n)}</b><small>${fp ? `de la ${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}` : `${P.sizes.length} mărimi`}</small></span></a>`; }).join('');
-  $('gamaGrid').innerHTML = GAMA.map(x => `<a class="gm" href="${x.u}" target="_blank" rel="noopener"><span class="gi"><svg width="64" height="64" viewBox="0 0 64 60" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${x.i}</svg></span><span><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Cere ofertă ${svgI('ext', 14)}</em></span></a>`).join('');
+    return `<a class="hx-cat" href="#editor" data-start="${k}"><img data-card="${k}" alt=""><span><b>${esc(PSHORT[k] || P.n)}</b><small>${fp ? `de la ${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}` : `${P.sizes.length} mărimi`}</small></span></a>`; }).join('');
+  $('gamaGrid').innerHTML = GAMA.map(x => x.red
+    ? `<a class="gm red" href="${x.u}" target="_blank" rel="noopener"><span class="gt2"><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Vezi pe electricsrl.ro ↗</em></span></a>`
+    : `<a class="gm" href="${x.u}" target="_blank" rel="noopener"><img data-ph="${x.ph}" alt="${esc(x.n)}, Electric" width="640" height="360"><span class="gt2"><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Vezi în magazinul Bags to Door ↗</em></span></a>`).join('');
+  document.querySelectorAll('[data-ph]').forEach(im => { const u = IMG['ph/' + im.dataset.ph]; if(u && im.getAttribute('src') !== u) im.src = u; });
   const mq = CFG.products.maieu, fm = mq && prodOn(mq) ? fromPrice('maieu') : null;
   $('stMeta').innerHTML = fm ? `Exemplu: sacoșă maieu, ${ni(fm.qty)} buc. · ${nf(fm.unit, 4)} lei/buc. + TVA, tipar într-o culoare, clișee incluse, fără transport` : '';
-  document.querySelectorAll('[data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, im.closest('.hx-cat') ? 160 : 460); }catch(e){} });
+  const th = $('tolHome'); if(th) th.textContent = tolTxt();
+  document.querySelectorAll('[data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, im.closest('.hx-cat') ? 120 : 420); }catch(e){} });
   requestAnimationFrame(renderHero);
 }
 /* ===================== EDITOR: PANOUL DIN STÂNGA ===================== */
@@ -214,9 +216,9 @@ const quoteKey = () => JSON.stringify([jobSpec(), S.code || '', DIST ? DIST.emai
 const priceOk = () => !!(PRICE && PRICE._key === QST.key && QST.key === quoteKey() && !QST.err && !QST.busy);
 function invalidatePrice(){ const k = quoteKey(); if(k === QST.key && (PRICE || QST.busy)) return; QST.key = k; QST.err = ''; PRICE = null; gateOrder(); }
 function gateOrder(){ const b = $('btnOrder'); if(!b) return; { const l = b.querySelector('span'); if(l) l.textContent = CART.length ? `Finalizează coșul (${CART.length})` : 'Comandă'; const c = $('btnCart'); if(c){ c.disabled = lastChecks.some(x => x.l === 'e') || !priceOk(); const cl = c.querySelector('span'), ct = CARTX.size ? `Adaugă ${CARTX.size + 1} mărimi în coș` : 'Adaugă în coș'; if(cl) cl.textContent = ct; c.setAttribute('aria-label', ct); } } const e = lastChecks.some(c => c.l === 'e'); b.disabled = !CART.length && (e || !priceOk()); b.title = e ? 'Rezolvă întâi verificările marcate cu roșu' : !priceOk() ? 'Așteptăm prețul confirmat' : ''; const bi = $('buyInfo'); if(bi) bi.innerHTML = buyBarHtml(); }
-const PSHORT = {plic:'Plic curier', maieu:'Maieu', banana:'Banană', sac:'Sac', menajer:'Sac menajer', snur:'Sac cu șnur', folie:'Folie'};
-const PNAME2 = {plic:'Plic de curierat', maieu:'Sacoșă maieu', banana:'Sacoșă banană', sac:'Sac plat', menajer:'Sac menajer simplu', snur:'Sac menajer cu șnur', folie:'Folie la rolă'};
-const PNOUN = {plic:'plic', maieu:'sacoșă', banana:'sacoșă', sac:'sac', menajer:'sac', snur:'sac', folie:'folie'};
+const PSHORT = {plic:'Plic curier', maieu:'Maieu', banana:'Banană', sac:'Sac', menajer:'Sac menajer', snur:'Sac cu șnur', coltar:'Colțar', folie:'Folie'};
+const PNAME2 = {plic:'Plic de curierat', maieu:'Sacoșă maieu', banana:'Sacoșă banană', sac:'Sac', menajer:'Sac menajer simplu', snur:'Sac menajer cu șnur', coltar:'Colțar fast-food', folie:'Folie la rolă'};
+const PNOUN = {plic:'plic', maieu:'sacoșă', banana:'sacoșă', sac:'sac', menajer:'sac', snur:'sac', coltar:'colțar', folie:'folie'};
 function sizeLabel(P, z){ return P.kind === 'plic' ? `${z[0]} × ${z[1]} mm + clapetă ${P.flap}` : P.kind === 'folie' ? `lățime ${z[0]} mm · raport ${z[1]}` : typeof z[2] === 'string' ? `${z[2]} · ${z[0]} × ${z[1]} mm` : `${z[0]} × ${z[1]} mm${z[2] ? ` · pliuri ${z[2]}` : ''}`; }
 /* plăcuțele de tipar cu costul lor (ca la server) */
 const platesCost = pl => pl.map(p => { const pw = p.w + 2*CFG.plateMargin, ph = p.h + 2*CFG.plateMargin, cm2 = pw*ph/100; return Object.assign({}, p, {pw, ph, cm2, cost:Math.max(CFG.plateMin, cm2*CFG.plateCm2)}); });
@@ -228,8 +230,8 @@ const matSub = id => { const M = CFG.mats[id] || {}, pl = CFG.products[S.prod].k
 /* cât crește prețul cu tipar pe verso: îl calculează serverul (pe site) sau pagina (în demonstrație), la fel */
 function versoDelta(){ return PRICE && PRICE._prod === S.prod && PRICE.verso ? PRICE.verso : null; }
 const bani = v => nf(v*100, v*100 < 10 ? 2 : 1) + ' bani';
-function filmSwatches(list, cur, attr, hexCur, inId){
-  return `<div class="sw" role="radiogroup" aria-label="Culoarea foliei">${list.map(f => {
+function filmSwatches(list, cur, attr, hexCur, inId, lbl){
+  return `<div class="sw" role="radiogroup" aria-label="${esc(lbl || 'Culoarea foliei')}">${list.map(f => {
     if(f === 'custom') return `<button type="button" class="swc" ${attr}="custom" style="--c:${hexCur || CFG.films.custom.hex}" role="radio" aria-checked="${cur==='custom'}" title="Altă culoare, la alegere" aria-label="Altă culoare, la alegere"></button><input type="color" id="${inId}" class="fcol" value="${hexCur || CFG.films.custom.hex}" tabindex="-1" aria-hidden="true">`;
     const F = CFG.films[f];
     return `<button type="button" ${attr}="${f}" style="--c:${F.hex}" role="radio" aria-checked="${f===cur}" title="${esc(F.n)}" aria-label="${esc(F.n)}"></button>`;
@@ -239,14 +241,19 @@ const filmName = (id, hex) => id === 'custom' ? 'Altă culoare · ' + (hex || CF
 function filmHtml(P){
   const F = filmFor(S), co = !!F.coex, nm = filmName(S.film, S.filmHex);
   const fem = {alb:'albă', negru:'neagră', galben:'galbenă', rosu:'roșie', albastru:'albastră', verde:'verde', mov:'mov', transparent:'transparentă'};
-  const lbl = co ? `Plic ${nm.toLowerCase()}` : S.film === 'custom' ? `Folie, ${nm.toLowerCase()}` : `Folie ${fem[S.film] || nm.toLowerCase()}`;
-  const head = `<div class="filmr"><b>${esc(lbl)}</b>${filmSwatches(P.films, S.film, 'data-film', S.filmHex, 'filmCustom')}</div>`;
+  const lbl = co ? `Exterior ${nm.toLowerCase()}` : S.film === 'custom' ? `Folie, ${nm.toLowerCase()}` : `Folie ${fem[S.film] || nm.toLowerCase()}`;
+  const head = `<div class="filmr"><b>${esc(lbl)}</b>${filmSwatches(P.films, S.film, 'data-film', S.filmHex, 'filmCustom', co ? 'Culoarea exterioară' : 'Culoarea foliei')}</div>`;
   if(!co) return head + (S.film === 'custom' ? '<p class="hint2">Folia se colorează în masă la nuanța aleasă. Nuanța exactă o confirmăm la bunul de tipar.</p>' : '');
-  const inId = coexInner(S.prod, S.film), inN = CFG.films[inId].n.toLowerCase();
-  return head + `<div class="lyres"><span class="lyc" style="--a:${F.rhex};--b:${F.inHex}"></span><span><b>Exterior ${esc(nm.toLowerCase())}, interior ${esc(inN)}</b>${inId === 'negru'
-      ? 'Plicul alb are interiorul negru, ca să nu se vadă conținutul. Negrul se vede ușor prin alb, așa că exteriorul iese alb-gri.'
-      : 'Plicurile colorate au interiorul alb. Culoarea exterioară se vede ușor prin el, așa că interiorul iese ușor nuanțat (la roșu, alb-rozaliu).'} Randarea arată nuanța rezultată.</span></div>
-    ${S.film === 'custom' ? '<p class="hint2">Nuanța exactă a culorii la alegere o confirmăm la bunul de tipar.</p>' : ''}`;
+  /* plicul coextrudat: exteriorul și interiorul se aleg separat; culoarea unui strat se vede puțin prin celălalt */
+  const inId = coexPick(S.prod, S.film, S.filmIn), inN = filmName(inId, S.filmInHex).toLowerCase();
+  const inHead = `<div class="filmr"><b>Interior ${esc(inN)}</b>${filmSwatches(filmsIn(S.prod), inId, 'data-filmin', S.filmInHex, 'filmInCustom', 'Culoarea interioară')}</div>`;
+  const outL = relLum(filmRender(filmBase(S.film, S.filmHex))), inL = relLum(filmRender(filmBase(inId, S.filmInHex)));
+  const why = inId === S.film && S.film !== 'custom' ? 'Aceeași culoare la interior și la exterior.'
+    : outL > 0.6 && inL < 0.2 ? 'Interiorul închis ascunde conținutul. Se vede ușor prin exteriorul deschis, așa că albul iese alb-gri.'
+    : inL > 0.6 ? 'Culoarea exterioară se vede ușor prin interiorul deschis (la roșu, interiorul iese alb-rozaliu).'
+    : 'Culoarea fiecărui strat se vede ușor prin celălalt.';
+  return head + inHead + `<div class="lyres"><span class="lyc" style="--a:${F.rhex};--b:${F.inHex}"></span><span><b>Exterior ${esc(nm.toLowerCase())}, interior ${esc(inN)}</b>${why} Randarea arată nuanța rezultată.</span></div>
+    ${S.film === 'custom' || inId === 'custom' ? '<p class="hint2">Nuanța exactă a culorii la alegere o confirmăm la bunul de tipar.</p>' : ''}`;
 }
 const inkNames = ids => ids.map(id => (inkById(id) || {}).n || id).join(', ');
 const unitOf = P => P.unit === 'kg' ? {u:'kg', U:'kg', dec:2} : {u:'buc', U:'buc.', dec:4};
@@ -277,7 +284,7 @@ function renderLeft(){
   <div class="sec"><div class="sh"><span>Cantitate</span>${QTY_CUSTOM ? '' : `<button type="button" class="lnk" id="qtyAlt">Alt tiraj</button>`}</div>
     <table class="qt"><thead><tr><th scope="col">${P.unit === 'kg' ? 'Kilograme' : 'Bucăți'}</th><th scope="col">Lei/${U}<sup>1</sup></th><th scope="col">Cu TVA</th></tr></thead><tbody>${tiers.map(t => { const sv = best > 0 && t.unit ? Math.round((1 - t.unit/best)*100) : 0; return `<tr data-q="${t.q}" class="${t.q===S.qty ? 'on' : ''}" tabindex="0" role="button" aria-pressed="${t.q===S.qty}" aria-label="${ni(t.q)} ${U}${t.unit ? `, ${nf(t.unit, dec)} lei pe ${U === 'kg' ? 'kilogram' : 'bucată'}` : ''}"><td>${ni(t.q)}</td><td>${t.unit ? nf(t.unit, dec) : '…'}${sv > 0 ? `<small>−${sv}%</small>` : ''}</td><td>${t.unit ? nf(gross(t.unit*t.q)) : '…'}</td></tr>`; }).join('')}</tbody></table>
     ${QTY_CUSTOM ? `<div class="qalt"><label class="r2" style="flex:1"><span class="sr">Alt tiraj</span><input class="in" type="number" id="qtyIn" min="${P.step}" step="${P.step}" value="${S.qty}" inputmode="numeric" aria-label="Alt tiraj, în ${U}"><span class="muted">${U}</span></label><button type="button" class="btn sm" id="qtyOk">Gata</button></div>` : ''}
-    <p class="fn"><sup>1</sup> Fără TVA, cu clișeele și pregătirea graficii incluse. Transportul îl alegi la comandă. Minim ${ni(P.moq)} ${U}.</p>
+    <p class="fn"><sup>1</sup> Fără TVA, cu clișeele și pregătirea graficii incluse. Transportul îl alegi la comandă. Minim ${ni(P.moq)} ${U}.${tolTxt() ? ` Cantitatea livrată: ${tolTxt('short')}.` : ''}</p>
     ${low ? `<div class="note y qlow" role="status">${svgI('info',18)}<span>Sub minimul de ${ni(P.moq)} ${U} nu putem comanda online. Îți putem trimite o ofertă separată, după ce verificăm dacă tirajul se poate produce; cererea nu e o confirmare de producție.<br><button type="button" class="btn sm" id="leadBtn" style="margin-top:8px">Cere ofertă pentru ${ni(S.qty)} ${U}</button></span></div>` : ''}
     <div class="qalt"><button type="button" class="lnk" id="priceAll">Toate prețurile</button></div>
   </div>
@@ -327,6 +334,9 @@ function priceBoxHtml(){
   ${err ? `<div class="err" style="margin-bottom:6px">${esc(err)}</div>` : ''}
   <div class="pb-rows">
     <div><span>${ni(S.qty)} ${u} × ${nf(r.unit, dec)} lei</span><b>${nf(r.net)} lei</b></div>
+    ${(() => { const m = filmPerM({prod:S.prod, size:S.size, mat:S.mat, thick:S.thick}); return m ? `<div class="sub"><span>Informativ: ${nf(r.unit*m.kgm, 3)} lei/m liniar (${nf(m.gm, 1)} g/m, ${ni(Math.round(S.qty*m.mkg))} m)</span><b></b></div>` : ''; })()}
+    ${r.tierDisc ? `<div class="sub g"><span>Reducere de cantitate, −${nf(r.tierDisc, 0)}%</span><b>inclusă</b></div>` : ''}
+    ${r.promo ? `<div class="sub g"><span>${esc((CFG.promo || {}).label || 'Reducere')}, −${nf(r.promo, 0)}%</span><b>inclusă</b></div>` : ''}
     ${r.disc ? `<div class="sub g"><span>Reducere Bags to Door, −${Math.round(r.disc*100)}%</span><b>inclusă</b></div>` : ''}
     ${r.dist && r.dist.disc ? `<div class="sub g"><span>Prețul tău de distribuitor, −${nf(r.dist.disc, 0)}%</span><b>inclus</b></div>` : ''}
     ${t.cd ? `<div class="sub g"><span>Cod ${esc(r.code.code)}, ${esc(r.code.label)}</span><b>−${nf(t.cd)} lei</b></div>` : ''}
@@ -335,7 +345,7 @@ function priceBoxHtml(){
   </div>
   ${codeFieldHtml(r.code)}
   ${vd ? `<div class="nov">Fără verso ar fi cu <b>${nf(vd.net)} lei</b> mai ieftin. <button type="button" class="lnk" data-verso>Scoate verso-ul</button></div>` : ''}
-  <ul class="pb-in"><li>${svgI('check',16)}<span>Clișeele de tipar și pregătirea graficii sunt incluse</span></li><li>${svgI('check',16)}<span>${P.unit !== 'kg' && r.kg ? `${nf(r.kg, r.kg < 100 ? 1 : 0)} kg; transportul îl alegi la comandă` : 'Transportul îl alegi la comandă'}</span></li><li>${svgI('check',16)}<span>Execuție: ${esc(CFG.lead)}</span></li></ul>`;
+  <ul class="pb-in"><li>${svgI('check',16)}<span>Clișeele de tipar și pregătirea graficii sunt incluse</span></li><li>${svgI('check',16)}<span>${P.unit !== 'kg' && r.kg ? `${nf(r.kg, r.kg < 100 ? 1 : 0)} kg; transportul îl alegi la comandă` : 'Transportul îl alegi la comandă'}</span></li><li>${svgI('check',16)}<span>Execuție: ${esc(CFG.lead)}</span></li>${tolTxt() ? `<li>${svgI('info',16)}<span>${esc(tolTxt())}</span></li>` : ''}</ul>`;
 }
 const CART_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L21 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>';
 
@@ -517,7 +527,7 @@ let qT = 0, qSeq = 0;
 function jobSpec(qty){
   const pl = plateList();
   const co = coexOn(S.prod, S.mat);
-  return {prod:S.prod, size:S.size, mat:S.mat, thick:S.thick, film:S.film, filmHex:S.film === 'custom' ? S.filmHex : '', filmIn:co ? coexInner(S.prod, S.film) : '', filmInHex:'', var:S.var || '', qty:qty ?? S.qty, btd:!!S.btd, sides:S.sides === 2 ? 2 : 1,
+  return {prod:S.prod, size:S.size, mat:S.mat, thick:S.thick, film:S.film, filmHex:S.film === 'custom' ? S.filmHex : '', filmIn:co ? coexPick(S.prod, S.film, S.filmIn) : '', filmInHex:co && coexPick(S.prod, S.film, S.filmIn) === 'custom' ? (S.filmInHex || '') : '', var:S.var || '', qty:qty ?? S.qty, btd:!!S.btd, sides:S.sides === 2 ? 2 : 1,
     plates:pl.map(p => ({side:p.side, ink:p.ink, custom:!!inkById(p.ink)?.custom, w:+p.w.toFixed(1), h:+p.h.toFixed(1), raster:!!p.raster}))};
 }
 
@@ -595,7 +605,7 @@ async function renderPreview(){
   const box = $('pvImg'), two = PVVIEW === 'fb', hpx = Math.min(1100, Math.max(520, (box.clientHeight || 600) * (two ? 1.3 : 1.6)));
   if(PVVIEW === 'sheet'){                                                          // desenul tehnic al produsului, cu grafica reală
     const sh = sheetSvg(curSheet());
-    box.innerHTML = `<div class="sheetv">${sh.svg}<div class="sheetb"><button type="button" class="btn sm" id="sheetPdf">${svgI('down', 18)}Descarcă fișa tehnică (PDF)</button></div></div>`; return;
+    box.innerHTML = `<div class="sheetv">${sh.svg}<p class="sheetn">Fișa tehnică o descarci la final, împreună cu bunul de tipar, după ce termini designul.</p></div>`; return;
   }
   const objs = {f:sideObjs('f'), b:S.sides === 2 ? sideObjs('b') : []};
   const mk = v => renderMock({prod:S.prod, size:S.size, ...curFilm(), view:v, objs, px:hpx, pw:1200, dims:PVDIMS});
@@ -618,7 +628,16 @@ function sheetDialog(k){
   const P = CFG.products[k], o = prodSheet(k), sh = sheetSvg(o);
   openDlg(`Fișă tehnică: ${PNAME2[k] || P.n}`, `<div class="sheetd"><div class="sheetv">${sh.svg}</div><div>${sheetSpec(o).map(([a, b]) => `<div class="row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}
     <p class="muted" style="margin-top:8px;font-size:13px">Varianta standard. Mărimea, materialul, grosimea și culoarea se aleg în editor, iar fișa se actualizează.</p>
-    <div class="r2" style="margin-top:12px"><button type="button" class="btn" data-sheetpdf="${k}">${svgI('down', 18)}Descarcă PDF</button><a class="btn r" href="#editor" data-start="${k}" onclick="document.getElementById('dlg').close()">Personalizează</a></div></div></div>`);
+    ${k === 'coltar' ? coltarTable(P) : ''}
+    <p class="muted" style="font-size:13px">Fișa tehnică a ambalajului tău, cu grafica și culorile alese, se generează după ce termini designul și o descarci împreună cu bunul de tipar.</p>
+    <div class="r2" style="margin-top:12px"><a class="btn r" href="#editor" data-start="${k}" onclick="document.getElementById('dlg').close()">Personalizează</a></div></div></div>`);
+}
+/* colțarele: mărimile uzuale cu gramajul pe bucată, la grosimea minimă a mărimii și la 30 µm (standardul Electric, MDPE) */
+function coltarTable(P){
+  const g = (i, mat, t) => gramsFor(P, i, mat, t, '');
+  return `<table class="gt"><caption>Mărimi uzuale și gramaje</caption><thead><tr><th scope="col">Mărime</th><th scope="col">Minim</th><th scope="col">30 µm MDPE</th></tr></thead><tbody>${P.sizes.map((z, i) => { const mn = tMinFor(P, i);
+    return `<tr><td>${z[0]} × ${z[1]} mm</td><td>${mn} µm · ${nf(g(i, 'hdpe', mn), 2)} g</td><td>${nf(g(i, 'mdpe', 30), 2)} g</td></tr>`; }).join('')}</tbody></table>
+    <p class="muted" style="font-size:12px">Gramaj pe bucată (două straturi). La minim: HDPE, cel mai subțire colțar găsit pe piață. Pe orice mărime putem face și alte grosimi, din 5 în 5 µm.</p>`;
 }
 /* fișa tehnică în PDF: desenul, datele produsului și datele firmei */
 async function sheetPdf(o, name){
@@ -627,6 +646,12 @@ async function sheetPdf(o, name){
   await loadScript(SVG2PDF);
   const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4', compress:true});
   doc.addFileToVFS('DMSans-Regular.ttf', fr); doc.addFont('DMSans-Regular.ttf', 'DMSans', 'normal'); doc.addFileToVFS('DMSans-Bold.ttf', fb); doc.addFont('DMSans-Bold.ttf', 'DMSans', 'bold');
+  await sheetPage(doc, o);
+  const P = CFG.products[o.prod], g = geoFor(o.prod, o.size, o.var);
+  const blob = doc.output('blob'), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Fisa tehnica ${name || (PNAME2[o.prod] || P.n)} ${g.W}x${g.H}.pdf`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+/* pagina fișei tehnice, pe un PDF deschis (fonturile DMSans deja înregistrate); inBat: în bunul de tipar, fără data jos (acolo e numărul paginii) */
+async function sheetPage(doc, o, inBat){
   const PW = 297, PH = 210, ink = [30, 33, 39], mut = [90, 96, 107], red = [212, 33, 0];
   const T = (t, x, y, sz, b = false, col = ink, al = 'left') => { doc.setFont('DMSans', b ? 'bold' : 'normal'); doc.setFontSize(sz); doc.setTextColor(...col); doc.text(String(t), x, y, {align:al}); };
   const P = CFG.products[o.prod], g = geoFor(o.prod, o.size, o.var);
@@ -641,11 +666,10 @@ async function sheetPdf(o, name){
   let y = 36; const x0 = 200;
   T('Date tehnice', x0, y, 12, true); y += 7;
   for(const [a, b] of sheetSpec(o)){ T(a, x0, y, 8.5, false, mut); doc.setFont('DMSans', 'bold'); doc.setFontSize(9); doc.setTextColor(...ink); const L = doc.splitTextToSize(String(b), PW - 14 - x0); doc.text(L, x0, y + 4.2); y += 5 + L.length*4.1; doc.setDrawColor(230, 231, 234); doc.setLineWidth(0.2); doc.line(x0, y - 1.6, PW - 14, y - 1.6); y += 1.5; }
-  T('Toleranțele de fabricație și abaterile admise se confirmă odată cu oferta fermă.', x0, Math.min(y + 4, PH - 20), 7.5, false, mut);
+
   doc.setDrawColor(220, 222, 226); doc.setLineWidth(0.3); doc.line(14, PH - 12, PW - 14, PH - 12);
   T('Electric SRL · B-dul București nr. 16A, Focșani, jud. Vrancea · CUI RO1447920 · +40 237 22 10 82 · office@electricsrl.ro · www.electricsrl.ro', 14, PH - 7, 7.5, false, mut);
-  T(`Generat la ${new Date().toLocaleString('ro-RO')}`, PW - 14, PH - 7, 7.5, false, mut, 'right');
-  const blob = doc.output('blob'), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Fisa tehnica ${name || (PNAME2[o.prod] || P.n)} ${g.W}x${g.H}.pdf`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  if(!inBat) T(`Generat la ${new Date().toLocaleString('ro-RO')}`, PW - 14, PH - 7, 7.5, false, mut, 'right');
 }
 function specRowsHtml(pl, spec){
   const P = CFG.products[S.prod], g = geo(), M = CFG.mats[S.mat];
@@ -754,7 +778,8 @@ async function renderCrSum(fresh){
     <div class="coline tot"><span>Total de plată</span><b>${ready ? nf(t.total) + ' lei' : '…'}</b></div>
     ${xs.length ? `<p class="small" style="margin:6px 0 0">${xs.length + 1} produse într-o singură comandă, cu o singură livrare${card ? ' și o singură plată' : ''}. Codurile de reducere se folosesc la comenzile cu un singur produs.</p>` : codeFieldHtml(r.code)}
     <button type="button" class="cta payb" id="crSend" ${ready ? '' : 'disabled'}>${label}</button>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">Termen de execuție: ${esc(CFG.lead)}. ${card ? 'Plata se face integral, acum.' : CR.pay === 'op' ? 'Plătești pe baza proformei; producem după ce intră banii.' : 'Comanda intră direct în producție.'}</p>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">Termen de execuție: ${esc(CFG.lead)}. ${card ? 'Plata se face integral, acum.' : CR.pay === 'op' ? 'Plătești pe baza proformei; producem după ce intră banii.' : 'Comanda intră direct în producție.'}</p>${tolTxt() ? `
+    <p class="muted tolp">${esc(tolTxt())}</p>` : ''}
     <p class="small" style="margin-top:8px">Ai nevoie de ajutor? <a class="lnk" href="tel:+40237221082">+40 237 22 10 82</a></p></div>`;
   const mt = $('mtot'); if(mt) mt.innerHTML = `<span>Total de plată</span><b>${ready ? nf(t.total) + ' lei' : '…'}</b><button type="button" class="lnk" onclick="document.getElementById('crSum').scrollIntoView({behavior:'smooth'})">Detalii</button>`;
 }
@@ -802,7 +827,9 @@ const SVG2PDF = 'https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.3/dist/svg2pdf.umd.
 const BATC = {ink:'#172238', mut:'#526079', line:'#c9d0dc', dim:'#2846c8', no:'#e3262b'};
 function techSvg(k, o = {}){
   const g = geo(), F = filmFor(S), film = filmRender(F), W = g.W, H = g.H, two = S.sides === 2 || k === 'f';
-  const u = o.unit || 1, m = 26*u, full = g.path + ' ' + g.holes.join(' '), fs = 9*u, sw = 0.8*u;
+  // plicul pe verso: exteriorul clapetei e deasupra spatelui, din aceeași folie, și se poate tipări (top < 0)
+  const vB = g.kind === 'plic' && k === 'b' && !!g.flap, top = vB ? -g.flap : 0;
+  const u = o.unit || 1, m = 26*u, full = (vB ? `M0 ${top}H${W}V${H}H0Z` : g.path) + ' ' + g.holes.join(' '), fs = 9*u, sw = 0.8*u;
   const welds = FILM.weldsOf(g), lab = (x, y, t, a = 'middle', rot = 0) => `<text x="${f2(x)}" y="${f2(y)}" font-size="${f2(fs)}" font-family="DMSans, DM Sans, sans-serif" fill="${BATC.mut}" text-anchor="${a}"${rot ? ` transform="rotate(${rot} ${f2(x)} ${f2(y)})"` : ''}>${esc(t)}</text>`;
   let h = '';
   h += `<defs><clipPath id="bc${k}"><path d="${full}" clip-rule="evenodd" fill-rule="evenodd"/></clipPath></defs>`;
@@ -816,15 +843,17 @@ function techSvg(k, o = {}){
   for(const w of welds){ let l = ''; const st = 2.2*u; if(w.dir === 'h') for(let x = w.x; x <= w.x + w.w; x += st) l += `M${f2(x)} ${f2(w.y)}V${f2(w.y + w.h)}`; else for(let y = w.y; y <= w.y + w.h; y += st) l += `M${f2(w.x)} ${f2(y)}H${f2(w.x + w.w)}`;
     h += `<rect x="${f2(w.x)}" y="${f2(w.y)}" width="${f2(w.w)}" height="${f2(w.h)}" fill="#ffffff" fill-opacity=".55"/><path d="${l}" stroke="${BATC.mut}" stroke-width="${f2(sw*0.5)}" stroke-opacity=".7"/>`; }
   // clapeta (plic, verso), tivul (sac menajer cu șnur)
-  if(g.kind === 'plic' && k === 'b' && g.flap){ h += `<path d="M0 ${g.flap}H${W}" stroke="${BATC.dim}" stroke-width="${f2(sw)}" stroke-dasharray="${f2(4*u)} ${f2(3*u)}"/>` + lab(W/2, g.flap - 3*u, `clapetă ${g.flap} mm, cu bandă adezivă`); }
+  if(vB){ h += `<path d="M0 0H${W}" stroke="${BATC.dim}" stroke-width="${f2(sw)}" stroke-dasharray="${f2(4*u)} ${f2(3*u)}"/>` + lab(W/2, top + g.flap/2 + fs*0.35, `clapetă ${g.flap} mm: pliu, tipar pe exterior`); }
   if(g.kind === 'menajer' && g.hem){ h += `<path d="M0 ${g.hem}H${W}" stroke="${BATC.dim}" stroke-width="${f2(sw)}" stroke-dasharray="${f2(4*u)} ${f2(3*u)}"/>` + lab(W/2, g.hem - 3*u, `tiv ${g.hem} mm${g.snur ? ', cu șnur' : ''}`); }
   h += `<path d="${full}" fill="none" fill-rule="evenodd" stroke="${BATC.ink}" stroke-width="${f2(sw*1.4)}"/>`;
   for(const w of welds) h += lab(w.dir === 'h' ? W/2 : w.x + w.w/2, w.dir === 'h' ? w.y + w.h + fs*1.1 : H + fs*1.2, `${w.t.toLowerCase()}, netipărit`);
   // cotele
   const ar = (x1, y1, x2, y2) => { const a = 3.2*u, v = x1 === x2; return `<path d="M${f2(x1)} ${f2(y1)}L${f2(x2)} ${f2(y2)}" stroke="${BATC.dim}" stroke-width="${f2(sw)}"/><path d="${v ? `M${f2(x1)} ${f2(y1)}l${f2(-a*0.5)} ${f2(a)}h${f2(a)}zM${f2(x2)} ${f2(y2)}l${f2(-a*0.5)} ${f2(-a)}h${f2(a)}z` : `M${f2(x1)} ${f2(y1)}l${f2(a)} ${f2(-a*0.5)}v${f2(a)}zM${f2(x2)} ${f2(y2)}l${f2(-a)} ${f2(-a*0.5)}v${f2(a)}z`}" fill="${BATC.dim}"/>`; };
-  h += ar(0, -10*u, W, -10*u) + `<text x="${W/2}" y="${f2(-13*u)}" font-size="${f2(fs*1.15)}" font-family="DMSans, DM Sans, sans-serif" font-weight="700" fill="${BATC.dim}" text-anchor="middle">${W} mm</text>`;
+  h += ar(0, top - 10*u, W, top - 10*u) + `<text x="${W/2}" y="${f2(top - 13*u)}" font-size="${f2(fs*1.15)}" font-family="DMSans, DM Sans, sans-serif" font-weight="700" fill="${BATC.dim}" text-anchor="middle">${W} mm</text>`;
+  if(vB) h += ar(-10*u, top, -10*u, 0) + `<text x="${f2(-13*u)}" y="${f2(top/2)}" font-size="${f2(fs)}" font-family="DMSans, DM Sans, sans-serif" font-weight="700" fill="${BATC.dim}" text-anchor="middle" transform="rotate(-90 ${f2(-13*u)} ${f2(top/2)})">${g.flap}</text>`;
   h += ar(-10*u, 0, -10*u, H) + `<text x="${f2(-13*u)}" y="${H/2}" font-size="${f2(fs*1.15)}" font-family="DMSans, DM Sans, sans-serif" font-weight="700" fill="${BATC.dim}" text-anchor="middle" transform="rotate(-90 ${f2(-13*u)} ${H/2})">${H} mm</text>`;
-  return {svg:`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${f2(-m)} ${f2(-m)} ${f2(W + 2*m)} ${f2(H + 2*m)}" width="${f2(W + 2*m)}mm" height="${f2(H + 2*m)}mm">${h}</svg>`, w:W + 2*m, h:H + 2*m, m};
+  const HT = H - top;
+  return {svg:`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${f2(-m)} ${f2(top - m)} ${f2(W + 2*m)} ${f2(HT + 2*m)}" width="${f2(W + 2*m)}mm" height="${f2(HT + 2*m)}mm">${h}</svg>`, w:W + 2*m, h:HT + 2*m, m};
 }
 /* elementele de pe o față, cu mărimea și poziția în mm (de la colțul din stânga sus al ambalajului) */
 function batElems(k){
@@ -836,7 +865,7 @@ function batData(){
   const P = CFG.products[S.prod], g = geo(), pl = plateList(), M = CFG.mats[S.mat] || {}, {U} = unitOf(P), two = P.kind !== 'folie';
   const inks = side => [...new Set(pl.filter(p => p.side === side).map(p => p.ink))].map(id => { const k = inkById(id) || {n:id}; return {id, hex:inkHex(id), n:k.n, ref:k.ref || ''}; });
   return {P, g, two, U, specs:[['Produs', P.n], ['Dimensiune', niceLabel(g.label)], ['Material', `${M.n || S.mat}${M.g ? ', ' + M.g.toLowerCase() : ''}`], ['Grosime', `${S.thick} µm`], ['Gramaj', `${nf(gramsNow(), 2)} g/${P.unit === 'kg' ? 'raport' : 'buc.'}`],
-      ['Folie', filmLabel(curFilm(), S.prod)], ['Cantitate', `${ni(S.qty)} ${U}`]].concat(P.btd ? [['Chenar Bags to Door', S.btd ? `da, reducere ${CFG.btdPct}%` : 'nu']] : []),
+      ['Folie', filmLabel(curFilm(), S.prod)], ['Cantitate', `${ni(S.qty)} ${U}`]].concat(tolTxt() ? [['Toleranță cantitate', tolTxt('spec')]] : []).concat(P.btd ? [['Chenar Bags to Door', S.btd ? `da, reducere ${CFG.btdPct}%` : 'nu']] : []),
     fi:inks('f'), bi:S.sides === 2 ? inks('b') : [], ef:batElems('f'), eb:S.sides === 2 ? batElems('b') : [],
     checks:lastChecks.filter(c => c.l !== 'o' && c.act !== 'sample').map(c => c.t), when:new Date()};
 }
@@ -976,6 +1005,8 @@ async function batPdf(canvas){
         if(k === 'h'){ T(t, xx, yy + 2, 11, true); yy += 7.5; } else yy = TW(t, xx, yy, cw2, 7.8, false, k === 'c' ? mut : ink, 3.6) + 0.8;
       }
     }
+    // ultima pagină: fișa tehnică a ambalajului, cu grafica aprobată (se descarcă împreună cu bunul de tipar)
+    try{ const ok = await outlineTexts().catch(() => false); const so = curSheet(); if(ok) clearOutlines(); doc.addPage('a4', 'landscape'); await sheetPage(doc, so, true); }catch(e){ console.warn('Fișa tehnică nu a intrat în PDF:', e && e.message); }
     const NP = doc.getNumberOfPages(); for(let i = 1; i <= NP; i++){ doc.setPage(i); T(`Pagina ${i} din ${NP}`, PW - 14, PH - 7, 7.5, false, mut, 'right'); }
     doc.setProperties({title:'Bun de tipar · ' + S.name, author:'Electric SRL', subject:'Bun de tipar ' + (PROOF.id ? proofLabel() : ''), creator:'Designer de ambalaje Electric', keywords:'revizia ' + (PROOF.rev || '')});
     return doc.output('arraybuffer');
@@ -1059,7 +1090,7 @@ function batSectionHtml(o = {}){
         <div class="sigw" id="sigW" ${SIG.mode === 'type' ? 'hidden' : ''}><canvas id="sigPad" tabindex="0" role="img" aria-label="Spațiul pentru semnătură. Desenează cu degetul sau cu mouse-ul, sau alege „Scriu numele”." aria-describedby="e-sigPad"></canvas><span>Semnează aici, cu degetul sau cu mouse-ul</span></div>
         <label class="fl" id="sigTypeW" ${SIG.mode === 'type' ? '' : 'hidden'}>Numele tău complet, ca semnătură<input class="in" id="sigType" autocomplete="name" value="${esc(SIG.typed || '')}" aria-describedby="e-sigPad"></label>
         <span class="ferr" id="e-sigPad"></span>
-        <div class="sigb"><button type="button" class="btn sm" id="sigUndo">Anulează ultima linie</button><button type="button" class="btn sm" id="sigClear">Șterge semnătura</button><button type="button" class="btn sm" id="batDl">${svgI('download',16)}Descarcă PDF</button></div>
+        <div class="sigb"><button type="button" class="btn sm" id="sigUndo">Anulează ultima linie</button><button type="button" class="btn sm" id="sigClear">Șterge semnătura</button><button type="button" class="btn sm" id="batDl">${svgI('download',16)}Descarcă bunul de tipar și fișa tehnică</button></div>
         <a class="btn" href="#editor" id="batFix">${svgI('chat',18)}Cere modificări</a>
         ${DIST || USER ? `<button type="button" class="btn" id="apprOpen">${svgI('scan',18)}Trimite clientului la aprobare</button>` : ''}
       </div></div></div></div></section>`;
@@ -1224,6 +1255,7 @@ function renderComanda(o){
   <div class="card"><div class="ch"><h3>Rezumatul comenzii</h3></div><div class="cb"><div class="ptop" style="border:0"><div class="thumb" style="width:100%;height:220px"><img src="${o.thumb}" alt=""></div></div>
     <div class="row"><span>Proiect</span><b>${esc(o.name)}</b></div><div class="row"><span>Dimensiune și grosime</span><b>${esc(o.spec.label)}, ${o.spec.thick} µm</b></div><div class="row"><span>Livrare</span><b>${esc(o.delivery.method === 'ridicare' ? 'Ridicare din fabrică' : `${o.client.oras}, ${o.client.jud}`)}</b></div>${o.awb ? `<div class="row"><span>AWB FAN Courier</span><b><a href="https://www.fancourier.ro/awb-tracking/?tracking=${encodeURIComponent(o.awb)}" style="color:var(--cy)">${esc(o.awb)}</a></b></div>` : ''}
     ${priceRows(o)}</div></div></div>`;
+  if(tolTxt()) $('coBody').insertAdjacentHTML('beforeend', `<p class="muted tolp">${esc(tolTxt())}</p>`);
 }
 /* ===================== PROIECTELE MELE ===================== */
 let PF = 'toate', PQ = '', PSORT = 'recent';

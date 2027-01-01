@@ -13,14 +13,14 @@ function rready(keys){
 }
 function cnv(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 /* grafica unei fețe, desenată la s px/mm (din JSON-ul obiectelor Fabric) */
-function designImg(objs, W, H, s){
+function designImg(objs, W, H, s, y0 = 0){
   return new Promise(res => {
     if(!objs || !objs.length) return res(null);
     const sc = new fabric.StaticCanvas(null, {width:Math.round(W*s), height:Math.round(H*s), enableRetinaScaling:false});
     const nocache = o => { o.objectCaching = false; (o._objects || []).forEach(nocache); };
     sc.loadFromJSON({objects:objs}, () => {
       sc.getObjects().forEach(o => { if(o.visible === false) sc.remove(o); else { nocache(o); if(o.initDimensions) o.initDimensions(); } });
-      sc.setViewportTransform([s, 0, 0, s, 0, 0]); sc.renderAll();
+      sc.setViewportTransform([s, 0, 0, s, 0, -y0*s]); sc.renderAll();   // y0 < 0: zona începe deasupra corpului (clapeta plicului, pe verso)
       const c = cnv(W*s, H*s); c.getContext('2d').drawImage(sc.getElement(), 0, 0); sc.dispose(); res(c);
     });
   });
@@ -47,7 +47,7 @@ function svgImage(markup){ const im = new Image(); im.src = 'data:image/svg+xml;
 async function renderBag(o){
   const P = CFG.products[o.prod], g = geoFor(o.prod, o.size, o.var), F = filmFor(o), film = filmRender(F), view = o.view || 'f';
   const s = o.s || (o.px / g.H), Wp = g.W*s, Hp = g.H*s, dims = !!o.dims, sR = Math.min(s, 6);
-  const side = view === 'f' ? 'f' : 'b', open = g.kind === 'plic', flapUp = open ? g.flap*s : 0;
+  const side = view === 'f' ? 'f' : 'b', open = g.kind === 'plic', flapUp = open ? g.flap*s : 0, vB = open && side === 'b';
   const padL = (dims ? 58 : 16) + (o.pad || 0), padT = (dims ? 52 : 16) + (o.pad || 0), padR = (dims && open ? 70 + Wp*0.06 : 34) + (o.pad || 0), padB = 34 + (o.pad || 0);
   const c = cnv(padL + Wp + padR, padT + flapUp + Hp + padB), x = c.getContext('2d');
   const x0 = padL, y0 = padT + flapUp, outline = new Path2D(g.path + ' ' + g.holes.join(' '));
@@ -57,13 +57,19 @@ async function renderBag(o){
     if(flapUp) x.fillRect(0, -g.flap, g.W, g.flap);
     x.restore();
   }
-  const R = FILM.relief(g, sR, o.mat || (P.d || {}).mat, side);
-  const art = await designImg(o.objs ? o.objs[side] : null, g.W, g.H, sR);
+  // pe verso, clapeta e aceeași folie cu spatele: o singură suprafață, cu același relief și aceeași culoare, tipărită și pe clapetă
+  const gR = vB ? versoGeo(g) : g;
+  const R = FILM.relief(gR, sR, o.mat || (P.d || {}).mat, side);
+  const art = await designImg(o.objs ? o.objs[side] : null, g.W, gR.H, sR, vB ? -g.flap : 0);
   x.imageSmoothingQuality = 'high';
-  x.drawImage(FILM.compose(R, film, art, {tr:F.tr}), x0, y0, Wp, Hp);
-  // deschis: clapeta ridicată; pe verso cu interiorul foliei și banda adezivă cu folia ei de protecție
-  if(flapUp){
-    const im = await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wp)}" height="${Math.round(flapUp)}" viewBox="0 ${-g.flap} ${g.W} ${g.flap}" preserveAspectRatio="none">${flapSvg(g, F, side === 'f' ? 'b' : 'f', 'q')}</svg>`);
+  x.drawImage(FILM.compose(R, film, art, {tr:F.tr}), x0, vB ? y0 - flapUp : y0, Wp, vB ? Hp + flapUp : Hp);
+  if(vB){ x.fillStyle = `rgba(0,0,0,${filmDark(F) ? .45 : .18})`; x.fillRect(x0, y0 - Math.max(0.5, s*0.25), Wp, Math.max(1, s*0.5)); }
+  // colțarul: deschis sus și în dreapta; marginea stratului de deasupra se vede ca o muchie fină
+  if(g.kind === 'coltar'){ const d1 = 1.2*s, lw = Math.max(1, s*0.35); x.save(); x.lineWidth = lw; x.strokeStyle = `rgba(0,0,0,${filmDark(F) ? .5 : .16})`; x.beginPath(); x.moveTo(x0, y0 + d1); x.lineTo(x0 + Wp - d1, y0 + d1); x.lineTo(x0 + Wp - d1, y0 + Hp); x.stroke();
+    x.strokeStyle = `rgba(255,255,255,${filmDark(F) ? .12 : .5})`; x.beginPath(); x.moveTo(x0, y0 + d1*1.8); x.lineTo(x0 + Wp - d1*1.8, y0 + d1*1.8); x.lineTo(x0 + Wp - d1*1.8, y0 + Hp); x.stroke(); x.restore(); }
+  // pe față: clapeta ridicată, cu interiorul foliei și banda adezivă cu folia ei de protecție
+  if(flapUp && !vB){
+    const im = await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wp)}" height="${Math.round(flapUp)}" viewBox="0 ${-g.flap} ${g.W} ${g.flap}" preserveAspectRatio="none">${flapSvg(g, F, 'b', 'q')}</svg>`);
     if(im) x.drawImage(im, x0, y0 - flapUp, Wp, flapUp);
     const sh = x.createLinearGradient(0, y0, 0, y0 + 5*s); sh.addColorStop(0, 'rgba(0,0,0,.16)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sh; x.fillRect(x0, y0, Wp, 5*s);
   }

@@ -79,7 +79,7 @@ function cfg(): array {
   $o = json_decode((string)kv('cfg', ''), true);
   if(is_array($o)) $c = array_replace_recursive($c, $o);
   // listele (dimensiuni, materiale, cantități) se înlocuiesc întregi, nu se amestecă
-  if(is_array($o)) foreach(($o['products'] ?? []) as $k => $p) foreach(['sizes','mats','tiers','wt','thickList'] as $f) if(isset($p[$f]) && isset($c['products'][$k])) $c['products'][$k][$f] = $p[$f];
+  if(is_array($o)) foreach(($o['products'] ?? []) as $k => $p) foreach(['sizes','mats','tiers','tierDisc','tMinBy','wt','thickList'] as $f) if(isset($p[$f]) && isset($c['products'][$k])) $c['products'][$k][$f] = $p[$f];
   // ce nu se editează din administrare vine mereu din versiunea curentă a aplicației (denumiri, culori de folie, forme)
   $d0 = json_decode((string)file_get_contents(__DIR__ . '/config.default.json'), true);
   $c['films'] = $d0['films'];
@@ -135,7 +135,9 @@ function geo(array $P, int $size, string $var = ''): array {
   elseif($k === 'menajer') $label = (!empty($sz[2]) && !is_numeric($sz[2]) ? "{$sz[2]}, " : '') . "{$W}x{$H}mm, " . ($var === 'snur' ? 'cu șnur' : 'simplu');
   elseif($k === 'folie') $label = "lățime {$W}mm, raport {$H}mm";
   else $label = "{$W}x{$H}mm";
-  return ['W' => $W, 'H' => $H, 'G' => $G, 'label' => $label, 'pr' => ['f' => $pr, 'b' => $pr]];
+  // plicul: pe verso, exteriorul clapetei continuă spatele și se tipărește (zona de tipar urcă peste clapetă)
+  $prB = $k === 'plic' ? [0, -(float)$P['flap'], $W, $H + (float)$P['flap']] : $pr;
+  return ['W' => $W, 'H' => $H, 'G' => $G, 'label' => $label, 'pr' => ['f' => $pr, 'b' => $prB]];
 }
 /* gramaj pe bucată (la folie: pe un raport): (lățime + 2×pliu) × lungime × grosime × 2 / 1.000.000 × densitate − ștanța;
    gramajul trecut în administrare (la 50 µm) anulează calculul */
@@ -164,13 +166,19 @@ function cleanJob(array $j, bool $lead = false): array {
   $tl = array_map('intval', (array)($P['thickList'] ?? []));
   if($tl){ if(!in_array($thick, $tl, true)) fail('Grosimea se alege din: ' . implode(', ', $tl) . ' µm.'); }
   elseif($thick < (int)$P['tMin'] || $thick > (int)$P['tMax'] || $thick % $st) fail("Grosimea se alege între {$P['tMin']} și {$P['tMax']} µm, din $st în $st.");
+  // grosimea minimă a mărimii (colțare: minimul de pe piață pentru fiecare mărime)
+  $tmz = (int)(array_values((array)($P['tMinBy'] ?? []))[$size] ?? 0); if($tmz > 0 && $thick < $tmz) fail("Pentru această mărime, grosimea minimă este $tmz µm.");
   $film = (string)($j['film'] ?? ''); $filmIn = (string)($j['filmIn'] ?? '');
   if($film === 'albnegru' && $P['kind'] === 'plic'){ $film = 'alb'; $filmIn = 'negru'; }          // proiecte salvate înainte de v1.5
   if(!in_array($film, $P['films'], true)) fail('Culoarea foliei nu este disponibilă.');
   $filmHex = ''; $filmInHex = '';
   if($film === 'custom'){ $filmHex = strtolower((string)($j['filmHex'] ?? '')); if(!preg_match('/^#[0-9a-f]{6}$/', $filmHex)) fail('Alege nuanța foliei.'); }
-  // plic coextrudat (extruder AB, 2 straturi): interiorul nu se alege, urmează exteriorul — alb → interior negru, colorat → interior alb
-  $filmIn = coexOn($C, $P, $mat) ? coexInner($P, $film) : '';
+  // plic coextrudat (extruder AB, 2 straturi): exteriorul și interiorul se aleg separat (ian. 2027); fără alegere validă, perechea implicită
+  if(coexOn($C, $P, $mat)){
+    $inList = (array)($P['filmsIn'] ?? $P['films']);
+    if($filmIn === '' || !in_array($filmIn, $inList, true) || !isset($C['films'][$filmIn])) $filmIn = coexInner($P, $film);
+    if($filmIn === 'custom'){ $filmInHex = strtolower((string)($j['filmInHex'] ?? '')); if(!preg_match('/^#[0-9a-f]{6}$/', $filmInHex)) fail('Alege nuanța interiorului.'); }
+  } else $filmIn = '';
   $var = '';
   if(!empty($P['vars'])){ $ids = array_column($P['vars'], 'id'); $var = (string)($j['var'] ?? ''); if(!in_array($var, $ids, true)) $var = $P['d']['var'] ?? $ids[0]; }
   $qty = (int)($j['qty'] ?? 0);
@@ -236,7 +244,7 @@ function filmLabel(array $C, array $sp): string {
 function filmCost(array $C, array $job, string $matId): array {
   $P = $C['products'][$job['prod']]; $F = $C['films'][$job['film']] ?? [];
   if(!coexOn($C, $P, $matId)) return [!empty($F['col']) ? 1.0 : 0.0, !empty($F['custom'])];
-  $in = coexInner($P, $job['film']); $I = $C['films'][$in] ?? [];
+  $in = (string)($job['filmIn'] ?? ''); if($in === '' || !isset($C['films'][$in])) $in = coexInner($P, $job['film']); $I = $C['films'][$in] ?? [];
   return [(!empty($F['col']) ? 0.5 : 0) + (!empty($I['col']) && $in !== 'negru' ? 0.5 : 0), !empty($F['custom']) || !empty($I['custom'])];
 }
 
@@ -257,7 +265,10 @@ function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   $nB = count(array_filter($job['plates'], fn($p) => $p['side'] === 'b')); $nF = $nInk - $nB;
   // tipar continuu (în linie): aceeași regulă ca în pagină (d6_price.js)
   $IL = (array)($C['inline'] ?? []); $inl = !empty($P['inline']) && !empty($IL['on']) && $nB === 0 && $half === 0 && $nF > 0 && $nF <= (int)($IL['maxInks'] ?? 1);
-  $print = $inl ? (float)($IL['per1000'] ?? 0)/1000 : ($nF*$C['printInk'] + $nB*($V['printInk'] ?? $C['printInk']) + $half*$C['printInk']*$C['halftone']/100)/1000 + ($nB ? ($V['per1000'] ?? 0)/1000 : 0);
+  $pK = (float)($C['printKg'] ?? 0);   // folia la rolă: tiparul se plătește pe kg, pentru fiecare culoare (ca în d6_price.js)
+  if($inl) $print = (float)($IL['per1000'] ?? 0)/1000;
+  elseif($kgUnit) $print = ($nF*$pK + $half*$pK*$C['halftone']/100)*$gr/1000;
+  else $print = ($nF*$C['printInk'] + $nB*($V['printInk'] ?? $C['printInk']) + $half*$C['printInk']*$C['halftone']/100)/1000 + ($nB ? ($V['per1000'] ?? 0)/1000 : 0);
   $setupC = $inl ? (float)($IL['setup'] ?? 0) : $nF*$C['setupInk'] + $nB*($V['setupInk'] ?? $C['setupInk']);
   $varAdd = 0.0; foreach((array)($P['vars'] ?? []) as $vv) if(($vv['id'] ?? '') === ($job['var'] ?? '')) $varAdd = (float)($vv['add'] ?? 0)/1000;
   $varU = $matC + $conv + $print + $tape + $varAdd;
@@ -267,15 +278,20 @@ function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   $disc = $job['btd'] ? $C['btdPct']/100 : 0; $D = ctx()['dist'];
   $mg = $D && $D['margin'] !== null ? (float)$D['margin'] : (float)$C['margin']; $mgf = $D && $D['marginFix'] !== null ? (float)$D['marginFix'] : (float)$C['marginFix'];
   $pu = ($varU*(1 + $mg/100) + ($pieces > 0 ? $fixed*(1 + $mgf/100)/$pieces : 0)) * (1 - $disc);
+  // politica de prețuri: reducerea treptei de cantitate și reducerea generală (campanie), la fel ca în pagină
+  $td = tierDiscFor($P, (float)$qty); $pm = max(0.0, min(90.0, (float)($C['promo']['pct'] ?? 0)));
+  $pu *= (1 - $td/100) * (1 - $pm/100);
   $dd = $D ? (float)$D['disc'] : 0.0; if($dd > 0) $pu *= 1 - $dd/100;
   $unit = $kgUnit ? $pu*$pieces/max($qty, 1) : $pu;
   $unit = round($unit, 4);
   $net = $unit*$qty; $vat = $net*$C['vat']/100;
-  return ['unit' => $unit, 'net' => round($net, 2), 'vat' => round($vat, 2), 'gross' => round($net + $vat, 2), 'disc' => $disc, 'distDisc' => $dd, 'kg' => $kgUnit ? $qty : $gr*$qty/1000, 'grams' => round($gr, 3), 'nB' => $nB,
+  return ['unit' => $unit, 'net' => round($net, 2), 'vat' => round($vat, 2), 'gross' => round($net + $vat, 2), 'disc' => $disc, 'distDisc' => $dd, 'tierDisc' => $td, 'promo' => $pm, 'kg' => $kgUnit ? $qty : $gr*$qty/1000, 'grams' => round($gr, 3), 'nB' => $nB,
     'unitName' => $kgUnit ? 'kg' : 'buc', '_fixed' => $fixed, '_plates' => $platesCost, '_grams' => $gr, '_label' => geo($P, $job['size'], $job['var'] ?? '')['label'],
     '_kgPrice' => $kgPrice, '_mat' => $matC, '_conv' => $conv, '_print' => $print, '_tape' => $tape, '_varAdd' => $varAdd, '_varU' => $varU, '_pieces' => $pieces, '_mg' => $mg, '_mgf' => $mgf, '_btd' => $disc,
     '_prep' => $nInk ? (float)$C['prepress'] : 0.0, '_setup' => $setupC, '_inks' => $newInks*$C['newInk'], '_nInk' => $nInk, 'inline' => $inl];
 }
+/* reducerea treptei de cantitate: cea mai mare treaptă atinsă (tierDisc[i] e procentul pentru tiers[i]) */
+function tierDiscFor(array $P, float $qty): float { $v = 0.0; foreach(array_values((array)($P['tiers'] ?? [])) as $i => $q) if($qty >= (float)$q) $v = (float)(array_values((array)($P['tierDisc'] ?? []))[$i] ?? 0); return max(0.0, min(90.0, $v)); }
 function quote(array $job): array {
   $r = calcJob($job); $C = cfg(); $P = $C['products'][$job['prod']];
   $t = $P['tiers']; if(!in_array($job['qty'], $t, true)) $t[] = $job['qty']; sort($t);
@@ -499,15 +515,18 @@ function mailWrap(string $title, string $body): string {
     . '<div style="background:#fff;border-radius:0 0 14px 14px;padding:20px"><h2 style="margin:0 0 10px;font-size:20px">' . h($title) . '</h2>' . $body . '</div>'
     . '<p style="color:#778;font-size:12px;text-align:center">Electric SRL · B-dul București 16A, Focșani · +40 237 22 10 82 · office@electricsrl.ro</p></div></body></html>';
 }
+/* toleranța de cantitate (±%): în e-mailurile cu oferta și comanda, ca în pagină */
+function tolLine(): string { $T = (array)(cfg()['tol'] ?? []); $p = (float)($T['pct'] ?? 0); if($p <= 0) return ''; $d = (float)($T['disc'] ?? 0);
+  return '<p style="color:#556;font-size:13px">Cantitatea livrată poate ieși cu până la ' . nf($p, 0) . '% mai mare sau mai mică decât comanda. Diferența în minus ți-o returnăm, iar cantitatea în plus o facturăm ' . ($d > 0 ? 'cu ' . nf($d, 0) . '% reducere' : 'cu reducere') . '.</p>'; }
 function btn(string $url, string $t): string { return '<p><a href="' . h($url) . '" style="display:inline-block;background:#e6332a;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:999px">' . h($t) . '</a></p>'; }
 function mailClient(array $o, string $what): void {
   $c = $o['client']; $hi = '<p>Bună ziua, ' . h($c['nume']) . ',</p>';
   if($what === 'oferta'){
     $b = $hi . '<p>Oferta <b>' . h($o['offer']) . '</b> pentru proiectul <b>' . h($o['name']) . '</b> este gata: ' . ni($o['spec']['qty']) . ' ' . unitW($o) . ', ' . nf($o['price']['unit'], 4) . ' lei/' . (unitW($o) === 'kg' ? 'kg' : 'buc') . ' + TVA, total <b>' . nf($o['price']['total']) . ' lei cu TVA</b>, transportul inclus. Clișeele de tipar sunt incluse.</p><p>Oferta este valabilă până la ' . date('d.m.Y', (int)($o['validUntil']/1000)) . '. Termen de execuție: ' . h(cfg()['lead']) . '.</p>' . btn(orderLink($o, 'oferta'), 'Vezi oferta și comandă');
-    sendMail($c['mail'], "Oferta {$o['offer']} · {$o['name']}", mailWrap('Oferta ta este gata', $b));
+    sendMail($c['mail'], "Oferta {$o['offer']} · {$o['name']}", mailWrap('Oferta ta este gata', $b . tolLine()));
   } elseif($what === 'platita'){
     $b = $hi . '<p>Am primit plata de <b>' . nf($o['price']['total']) . ' lei</b> pentru comanda <b>' . h($o['id']) . '</b>. Verificăm acum grafica pentru tipar și comandăm clișeele. Factura o primești pe e-mail.</p>' . btn(orderLink($o), 'Urmărește comanda');
-    sendMail($c['mail'], "Plată confirmată · comanda {$o['id']}", mailWrap('Mulțumim! Comanda a intrat în lucru', $b));
+    sendMail($c['mail'], "Plată confirmată · comanda {$o['id']}", mailWrap('Mulțumim! Comanda a intrat în lucru', $b . tolLine()));
   } elseif($what === 'acceptata' || $what === 'termen'){
     $F = sellerInfo(); $bank = trim((string)settings()['bankText']); $p = $o['price'];
     $rows = '<table cellpadding="6" style="border-collapse:collapse;font:14px Arial;width:100%">'
@@ -519,11 +538,11 @@ function mailClient(array $o, string $what): void {
     $pay = '<p style="background:#f3f4f7;border-radius:10px;padding:10px 12px">Beneficiar: <b>' . h($F['nume']) . '</b>, CUI ' . h($F['cui']) . ($F['iban'] ? '<br>IBAN: <b>' . h($F['iban']) . '</b>' . ($F['banca'] ? ', ' . h($F['banca']) : '') : '') . ($bank ? '<br>' . nl2br(h($bank)) : '') . '<br>Mențiune la plată: <b>' . h('PF-' . $o['n']) . '</b></p>';
     if($what === 'acceptata'){
       $b = $hi . '<p>Comanda <b>' . h($o['id']) . '</b> pentru <b>' . h($o['name']) . '</b> este înregistrată. Mai jos ai factura proformă <b>PF-' . (int)$o['n'] . '</b>; o poți descărca și în PDF din pagina comenzii. Comanda intră în producție după ce primim plata (proforma e valabilă ' . (int)$F['opDays'] . ' zile lucrătoare).</p>' . $rows . $pay . btn(orderLink($o), 'Vezi comanda și proforma');
-      sendMail($c['mail'], "Factura proformă PF-{$o['n']} · comanda {$o['id']}", mailWrap('Comanda ta este înregistrată', $b));
+      sendMail($c['mail'], "Factura proformă PF-{$o['n']} · comanda {$o['id']}", mailWrap('Comanda ta este înregistrată', $b . tolLine()));
     } else {
       $due = date('d.m.Y', (int)(($o['pay']['due'] ?? now())/1000));
       $b = $hi . '<p>Comanda <b>' . h($o['id']) . '</b> pentru <b>' . h($o['name']) . '</b> a intrat în lucru. Plata se face prin ordin de plată până la <b>' . $due . '</b>, pe baza facturii pe care o primești la livrare.</p>' . $rows . $pay . btn(orderLink($o), 'Urmărește comanda');
-      sendMail($c['mail'], "Comanda {$o['id']} a intrat în lucru · plată la termen", mailWrap('Comanda ta a intrat în lucru', $b));
+      sendMail($c['mail'], "Comanda {$o['id']} a intrat în lucru · plată la termen", mailWrap('Comanda ta a intrat în lucru', $b . tolLine()));
     }
   } elseif($what === 'expediata'){
     $tr = !empty($o['awb']) ? '<p>AWB FAN Courier: <b>' . h($o['awb']) . '</b>. <a href="https://www.fancourier.ro/awb-tracking/?tracking=' . rawurlencode($o['awb']) . '">Urmărește coletul</a>.</p>' : ($o['delivery']['method'] === 'ridicare' ? '<p>Comanda este gata de ridicare din fabrica noastră din Focșani, B-dul București 16A, luni–vineri 8–16.</p>' : '<p>Comanda a plecat cu transport paletizat. Te sună șoferul înainte de livrare.</p>');

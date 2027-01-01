@@ -39,7 +39,8 @@ function calc(qty, pl, o={}){
   const nF = plates.filter(p => p.side !== 'b').length, nB = nInk - nF;
   // tipar continuu (în linie): produsele marcate, o față, fără semitonuri, cel mult CFG.inline.maxInks culori
   const IL = CFG.inline || {}, inl = !!(P.inline && IL.on && nB === 0 && !half && nF > 0 && nF <= (IL.maxInks || 1));
-  const print = inl ? (+IL.per1000 || 0)/1000 : (nF*CFG.printInk + nB*(V.printInk ?? CFG.printInk) + half*CFG.printInk*CFG.halftone/100)/1000 + (nB ? (V.per1000 || 0)/1000 : 0);
+  const pK = +CFG.printKg || 0;                                       // folia la rolă: tiparul se plătește pe kg, pentru fiecare culoare
+  const print = inl ? (+IL.per1000 || 0)/1000 : kgUnit ? (nF*pK + half*pK*CFG.halftone/100)*grams/1000 : (nF*CFG.printInk + nB*(V.printInk ?? CFG.printInk) + half*CFG.printInk*CFG.halftone/100)/1000 + (nB ? (V.per1000 || 0)/1000 : 0);
   const VV = (P.vars || []).find(v => v.id === S.var), varAdd = VV ? (+VV.add || 0)/1000 : 0;   // ex. șnurul la sacul menajer, lei/1000 buc
   const varU = mat + conv + print + tape + varAdd;
   const newInks = new Set(plates.map(p => p.ink).filter(id => inkById(id)?.custom)).size;
@@ -48,13 +49,26 @@ function calc(qty, pl, o={}){
   const fixed = prep + setup + platesCost + inkCost + versoFix + filmFix;
   const disc = (S.btd && P.btd) ? CFG.btdPct/100 : 0;
   let pu = (varU*(1+CFG.margin/100) + (pieces > 0 ? fixed*(1+CFG.marginFix/100)/pieces : 0)) * (1-disc);
+  const tierD = tierDiscFor(P, qty), promo = clamp(+((CFG.promo || {}).pct) || 0, 0, 90);          // politica de prețuri: treapta de cantitate și campania
+  pu *= (1 - tierD/100) * (1 - promo/100);
   if(typeof DIST !== 'undefined' && DIST && !API && DIST.disc > 0) pu *= 1 - DIST.disc/100;   // demonstrația: prețul distribuitorului de probă (pe site îl calculează serverul)
   let unit = kgUnit ? pu*pieces/Math.max(qty,1) : pu;
   unit = Math.round(unit*10000)/10000;
   const net = unit*qty, vat = net*CFG.vat/100;
   const kg = kgUnit ? qty : grams*qty/1000;
-  return {grams, kg, pieces, kgPrice, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc', inline:inl};
+  return {grams, kg, pieces, kgPrice, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, tierDisc:tierD, promo, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc', inline:inl};
 }
+/* reducerea treptei de cantitate: cea mai mare treaptă atinsă (tierDisc[i] e procentul pentru tiers[i]) */
+function tierDiscFor(P, qty){ const t = P.tiers || [], d = P.tierDisc || []; let v = 0; t.forEach((q, i) => { if(qty >= q) v = +d[i] || 0; }); return clamp(v, 0, 90); }
+/* toleranța de cantitate, pentru toate locurile unde clientul vede cantitatea (preț, coș, comandă, fișă, bun de tipar) */
+function tolTxt(kind){
+  const T = CFG.tol || {}, p = +T.pct || 0, d = +T.disc || 0; if(!p) return '';
+  if(kind === 'short') return `±${p}% față de comandă`;
+  if(kind === 'spec') return `±${p}%; diferența în minus se returnează, cantitatea în plus se facturează ${d ? `cu ${nf(d, 0)}% reducere` : 'cu reducere'}`;
+  return `Cantitatea livrată poate ieși cu până la ${p}% mai mare sau mai mică decât comanda. Diferența în minus ți-o returnăm, iar cantitatea în plus o facturăm ${d ? `cu ${nf(d, 0)}% reducere` : 'cu reducere'}.`;
+}
+/* folia la rolă: metri liniari dintr-un kg și prețul informativ pe metru (lățime × grosime × densitate) */
+function filmPerM(o){ const P = CFG.products[o.prod] || {}; if(P.unit !== 'kg') return null; const sz = P.sizes[o.size] || P.sizes[0], M = CFG.mats[o.mat] || {dens:0.92}; const kgm = sz[0]*o.thick*M.dens/1e6; return kgm > 0 ? {kgm, gm:kgm*1000, mkg:1/kgm} : null; }
 function qtyErr(q){
   const P = CFG.products[S.prod];
   const u = P.unit === 'kg' ? 'kg' : 'bucăți';
@@ -200,13 +214,15 @@ function designSvg(k, target){
   }
   return s;
 }
+/* suprafața tipăribilă a unei fețe, în mm: corpul; la plic, pe verso, și exteriorul clapetei (deasupra, y negativ) */
+function sideBox(k){ const g = geo(), pr = g.pr[k]; return pr.y < 0 ? {x:0, y:pr.y, w:g.W, h:g.H - pr.y} : {x:0, y:0, w:g.W, h:g.H}; }
 function plateSvg(p){
-  const g = geo(), pr = g.pr[p.side], x = pr.x - CFG.plateMargin, y = pr.y - CFG.plateMargin;
-  return `<svg viewBox="0 0 ${g.W} ${g.H}" xmlns="http://www.w3.org/2000/svg" width="${g.W}mm" height="${g.H}mm"><rect width="${g.W}" height="${g.H}" fill="#fff"/>${designSvg(p.side, p.ink)}</svg>`;
+  const b = sideBox(p.side);
+  return `<svg viewBox="0 ${b.y} ${b.w} ${b.h}" xmlns="http://www.w3.org/2000/svg" width="${b.w}mm" height="${b.h}mm"><rect y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff"/>${designSvg(p.side, p.ink)}</svg>`;
 }
 function compositeFile(k){
-  const g = geo();
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${g.W}mm" height="${g.H}mm" viewBox="0 0 ${g.W} ${g.H}">\n<title>${esc(prodName())} - ${SIDE_N[k]}</title>\n${designSvg(k)}\n</svg>`;
+  const b = sideBox(k);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${b.w}mm" height="${b.h}mm" viewBox="0 ${b.y} ${b.w} ${b.h}">\n<title>${esc(prodName())} - ${SIDE_N[k]}</title>\n${designSvg(k)}\n</svg>`;
 }
 /* rastru: detaliu mărit dintr-o separație, cu punctele la unghiul și liniatura clișeului */
 function halftoneDetail(o, sep, ang, lpi, cb){

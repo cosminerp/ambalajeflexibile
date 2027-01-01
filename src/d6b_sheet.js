@@ -107,6 +107,13 @@ function sheetSvg(o){
     h += `<line x1="${f2(wl)}" y1="${f2(y + hm)}" x2="${f2(wr)}" y2="${f2(y + hm)}" stroke="${foldC}" stroke-width="1.4" stroke-dasharray="6 5"/>`;
     cap.push('Șnur de închidere prin interior, se trage din mijlocul gurii');
   }
+  // colțarul: închis în stânga (pliu) și jos (sudură), deschis sus și în dreapta
+  if(kind === 'coltar'){
+    const [xl, yt] = M(0, 0), [xr, yb] = M(W, H), o2 = 3.2;
+    h += `<path d="M${f2(xl)} ${f2(yt + o2)}H${f2(xr - o2)}V${f2(yb)}" fill="none" stroke="${edge}" stroke-width="1" stroke-dasharray="6 4" opacity=".7"/>`;
+    h += `<text x="${f2((xl + xr)/2)}" y="${f2(yt + 18)}" font-size="${TD.fss}" fill="${TD.grey}" text-anchor="middle">deschis</text><text x="${f2(xr - 12)}" y="${f2((yt + yb)/2)}" font-size="${TD.fss}" fill="${TD.grey}" text-anchor="middle" transform="rotate(90 ${f2(xr - 12)} ${f2((yt + yb)/2)})">deschis</text><text x="${f2(xl + 12)}" y="${f2((yt + yb)/2)}" font-size="${TD.fss}" fill="${TD.grey}" text-anchor="middle" transform="rotate(-90 ${f2(xl + 12)} ${f2((yt + yb)/2)})">pliu</text>`;
+    cap.push('Două straturi: închis în stânga (pliu) și jos (sudură), deschis sus și în dreapta');
+  }
   // cotele (doar ce există), grosimea în dreapta
   const wl = G ? `${W} + (2 × ${G}) mm` : `${W} mm`;
   h += plic ? tdDim([x, y + bh], [x + bw, y + bh], [0, 1], 18, wl) : tdDim([x, y], [x + bw, y], [0, -1], 14, wl);
@@ -123,11 +130,13 @@ function sheetSpec(o){
   const rows = [['Produs', PNAME2[o.prod] || P.n], ['Dimensiune', `${g.W} × ${g.H} mm${g.G ? `, pliu lateral 2 × ${g.G} mm` : ''}${g.kind === 'plic' ? `, clapetă ${g.flap} mm` : ''}${typeof (P.sizes[o.size] || [])[2] === 'string' ? ` (${P.sizes[o.size][2]})` : ''}`]];
   if(g.kind === 'plic') rows.push(['Închidere', `Bandă adezivă ${g.tape.w} mm, cu folie de protecție`]);
   if(g.kind === 'menajer') rows.push(['Închidere', g.snur ? `Șnur prin tivul gurii (tiv ${g.hem} mm)` : 'Se leagă prin nod']);
-  rows.push(['Material', `${M.n || o.mat}${M.g ? ', ' + M.g.toLowerCase() : ''}`], ['Grosime', `${o.thick} µm`], ['Gramaj', `${nf(gramsFor(P, o.size, o.mat, o.thick, o.var), 2)} g/buc.`],
+  rows.push(['Material', `${M.n || o.mat}${M.g ? ', ' + M.g.toLowerCase() : ''}`], ['Grosime', `${o.thick} µm`], ['Gramaj', `${nf(gramsFor(P, o.size, o.mat, o.thick, o.var), 2)} ${P.unit === 'kg' ? 'g/raport' : 'g/buc.'}`],
     ['Folie', filmLabel({film:o.film, filmHex:o.filmHex || ''}, o.prod)], ['Suduri', FILM.weldsOf(g).filter(w => !(g.snur && w.t === 'Sudura tivului')).map(w => w.t.toLowerCase()).join(', ') || '—']);
   const inl = P.inline && (CFG.inline || {}).on;
   if(o.inks) rows.push(['Tipar', o.inks.length ? `${o.inks.length} ${o.inks.length === 1 ? 'culoare' : 'culori'} ${inl ? 'în linie (tipar continuu)' : 'flexo'}: ${o.inks.map(i => i.n + (i.ref ? ` (${i.ref})` : '')).join(', ')}` : 'fără tipar']);
   else if(inl) rows.push(['Tipar', `Tipar continuu, în linie, până la ${(CFG.inline || {}).maxInks || 1} culoare`]);
   rows.push(['Comandă minimă', `${ni(P.moq)} ${U}`]);
+  if(P.unit === 'kg'){ const m = filmPerM(o); if(m) rows.push(['Metri pe kg', `${nf(m.mkg, 1)} m/kg (${nf(m.gm, 1)} g/m liniar); se vinde la kg`]); }
+  if(tolTxt()) rows.push(['Toleranță cantitate', tolTxt('spec')]);
   return rows;
 }

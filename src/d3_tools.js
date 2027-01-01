@@ -219,7 +219,7 @@ const TPLS = [
   }}
 ];
 function sizeTo(o, mw, mh, x, y){ const s = Math.min(mw/o.width, mh/o.height); o.scale(s); o.set({left:x, top:y, originX:'center', originY:'center'}); o.setCoords(); return o; }
-function workPr(k){ const g = geo(), pr = Object.assign({}, g.pr[k]), m = g.safe + 4; pr.x += m; pr.w -= 2*m; pr.y += m; pr.h -= 2*m;
+function workPr(k){ const g = geo(), pr = Object.assign({}, (g.prW || g.pr)[k]), m = g.safe + 4; pr.x += m; pr.w -= 2*m; pr.y += m; pr.h -= 2*m;
   if(g.kind === 'maieu' || g.kind === 'banana'){ const top = g.kind === 'maieu' ? g.H*0.3 : g.H*0.14; pr.h -= top - pr.y; pr.y = top; }
   if(g.kind === 'plic' && k === 'b'){ pr.h -= g.flap + 6 - pr.y; pr.y = g.flap + 6; }
   if(g.kind === 'menajer'){ pr.h -= g.hem + 8 - pr.y; pr.y = g.hem + 8; }

@@ -1,9 +1,26 @@
-# Ambalab · designerul de ambalaje Electric SRL (v3.1)
+# Ambalab · designerul de ambalaje Electric SRL (v3.2)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
-sac, sac menajer simplu, sac menajer cu șnur): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
+sac, sac menajer simplu, sac menajer cu șnur, colțar fast-food, folie la rolă): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
 și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
 vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
+
+## Ce e nou în v3.2
+
+- Temă nouă, compactă: antet de 46 px cu sigla Electric și sigla Ambalab (semn vectorial + nume, în `brand/`:
+  SVG cu textul în contururi, PNG, variantă albă pe roșu). Prima pagină: scena cu toate cele 8 ambalaje pe fundalul
+  cald al pozelor Electric, catalogul în 4 coloane (2 pe telefon), pașii comenzii, fabrica și gama Electric cu pozele
+  de pe bagstodoor.ro (`assets/ph/`).
+- Produse noi: **colțar fast-food** (10 mărimi uzuale 140–250 mm și colțarul lung 110×240, MDPE/HDPE/LDPE, grosime
+  minimă pe mărime după ce se găsește pe piață, tabel cu gramaje) și **folie la rolă** (la kg, minim 600 kg, trepte
+  600/1.000/1.600/2.000/5.000 kg, preț informativ pe metru liniar). „Sac plat” se numește acum „Sac”.
+- Plicul: se tipărește și pe exteriorul clapetei (pe verso, clapeta face parte din spate, aceeași culoare și același
+  relief); culoarea se alege separat la exterior și la interior.
+- Fișa tehnică nu se mai descarcă din catalog sau din previzualizare: intră în PDF-ul bunului de tipar, la final.
+- Toleranța de cantitate ±8% apare peste tot (preț, coș, comandă, fișă, bun de tipar, e-mailuri); reducerea pentru
+  cantitatea livrată în plus se setează în Administrare → Prețuri → Politica de prețuri.
+- Politica de prețuri: reducere generală (campanie) și reduceri pe trepte de cantitate pe fiecare produs, peste
+  prețurile calculate din materia primă și costuri; grilă culori × cantități în administrare, recalculată singură.
 
 ## Ce e nou în v3.1
 

@@ -160,7 +160,7 @@ const tagH = () => { const h = $('ptagF').offsetHeight; if(h) TAGH = h; return T
 const tagsOn = () => BOTH() && $('edgrid').dataset.sheet !== 'on';
 function placeTags(){
   if(!BOTH()) return;
-  const g = geo(), x = VIEW.ox + g.W*VIEW.z/2, y = VIEW.oy - (VIEW.dimT ?? 40) - tagH() - 4;
+  const g = geo(), x = VIEW.ox + g.W*VIEW.z/2, y = VIEW.oy - flapExt(g)*VIEW.z - (VIEW.dimT ?? 40) - tagH() - 4;   // deasupra clapetei plicului, nu peste ea
   for(const k of ['F','B']){ const t = $('ptag' + k); t.style.left = f2(x) + 'px'; t.style.top = f2(Math.max(4, y)) + 'px'; }
 }
 function zoomAt(f, px, py){
@@ -297,18 +297,24 @@ function drawSide(k){
   const g = geo(), F = filmFor(S), L = LAY[k], id = 'z' + k;
   const tr = `matrix(${VIEW.z} 0 0 ${VIEW.z} ${VIEW.ox} ${VIEW.oy})`;
   const sw = 1/VIEW.z, fs = 11/VIEW.z, film = filmRender(F), dark = lab(hexRgb(F.hex))[0] < 50;
-  const full = bagOutline(g) + ' ' + g.holes.join(' '), real = S.real !== false, bl = clamp(g.W*0.024, 4, 12);
-  const ext = flapExt(g), flapD = ext ? `M0 ${-ext}H${g.W}V0H0Z` : '';     // plicul: clapeta deschisă, deasupra corpului
+  const ext = flapExt(g), vB = !!ext && k === 'b';     // plicul pe verso: exteriorul clapetei continuă spatele și se tipărește
+  const full = (vB ? `M0 ${-ext}H${g.W}V${g.H}H0Z` : bagOutline(g)) + ' ' + g.holes.join(' '), real = S.real !== false, bl = clamp(g.W*0.024, 4, 12);
+  const flapD = ext && !vB ? `M0 ${-ext}H${g.W}V0H0Z` : '';     // pe față: clapeta deschisă, cu interiorul și banda adezivă, deasupra corpului
   // dedesubt: umbra pe masă și folia
   L.under.innerHTML = `<defs><filter id="${id}u1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f2(bl)}"/></filter><filter id="${id}u2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f2(bl*0.3)}"/></filter></defs><g transform="${tr}">
     <path d="${full} ${flapD}" fill-rule="evenodd" fill="#10141f" opacity=".2" filter="url(#${id}u1)" transform="translate(${f2(g.W*0.01)} ${f2(g.W*0.024)})"/>
     <path d="${full} ${flapD}" fill-rule="evenodd" fill="#10141f" opacity=".24" filter="url(#${id}u2)" transform="translate(${f2(g.W*0.002)} ${f2(g.W*0.005)})"/>
     ${F.tr ? `<path d="${full}" fill-rule="evenodd" fill="#fff" opacity=".55"/>` : ''}
-    <path d="${full}" fill-rule="evenodd" fill="${film}" ${F.tr ? 'fill-opacity=".45"' : ''}/>${ext ? flapSvg(g, F, k === 'f' ? 'b' : 'f', id + 'fl') + `<rect x="0" y="0" width="${g.W}" height="${f2(Math.min(5, g.H*0.02))}" fill="url(#${id}fs)"/><linearGradient id="${id}fs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>` : ''}</g>`;
+    <path d="${full}" fill-rule="evenodd" fill="${film}" ${F.tr ? 'fill-opacity=".45"' : ''}/>${ext && !vB ? flapSvg(g, F, 'b', id + 'fl') + `<rect x="0" y="0" width="${g.W}" height="${f2(Math.min(5, g.H*0.02))}" fill="url(#${id}fs)"/><linearGradient id="${id}fs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>` : ''}</g>`;
   // peste grafică: relieful foliei (umbre și reflexii), ca imprimarea să pară pe folie
-  const E = real && !g.folie ? editorLayers(k, g) : null;
-  L.tex.innerHTML = E && E.mul ? `<g transform="${tr}"><image href="${E.mul}" x="0" y="0" width="${g.W}" height="${g.H}" preserveAspectRatio="none"/></g>` : '';
-  L.hil.innerHTML = E && E.scr ? `<g transform="${tr}"><image href="${E.scr}" x="0" y="0" width="${g.W}" height="${g.H}" preserveAspectRatio="none" opacity="${dark ? 1 : 0.85}"/></g>` : '';
+  const gE = vB ? versoGeo(g) : g, y0 = vB ? -ext : 0;
+  const E = real && !g.folie ? editorLayers(k, gE) : null;
+  /* pe verso, pliul clapetei: o muchie fină, peste tipar (ca la folia îndoită), fără linie punctată */
+  const crease = vB ? `<line x1="0" y1="0" x2="${g.W}" y2="0" stroke="#000" stroke-opacity="${dark ? .5 : .2}" stroke-width="${f2(Math.max(0.5, 1.2*sw))}"/><line x1="0" y1="${f2(Math.max(0.6, 1.4*sw))}" x2="${g.W}" y2="${f2(Math.max(0.6, 1.4*sw))}" stroke="#000" stroke-opacity=".06" stroke-width="${f2(Math.max(0.5, 1*sw))}"/>` : '';
+  /* colțarul: sus și în dreapta e deschis, se vede marginea stratului de deasupra (o muchie fină, la 1,2 mm) */
+  const lip = g.kind === 'coltar' ? `<path d="M0 1.2H${f2(g.W - 1.2)}V${g.H}" fill="none" stroke="#000" stroke-opacity="${dark ? .5 : .16}" stroke-width="${f2(Math.max(0.4, 1*sw))}"/><path d="M0 2.1H${f2(g.W - 2.1)}V${g.H}" fill="none" stroke="#fff" stroke-opacity="${dark ? .12 : .5}" stroke-width="${f2(Math.max(0.4, 0.8*sw))}"/>` : '';
+  L.tex.innerHTML = (E && E.mul) || crease || lip ? `<g transform="${tr}">${E && E.mul ? `<image href="${E.mul}" x="0" y="${y0}" width="${g.W}" height="${gE.H}" preserveAspectRatio="none"/>` : ''}${crease}${lip}</g>` : '';
+  L.hil.innerHTML = E && E.scr ? `<g transform="${tr}"><image href="${E.scr}" x="0" y="${y0}" width="${g.W}" height="${gE.H}" preserveAspectRatio="none" opacity="${dark ? 1 : 0.85}"/></g>` : '';
   // grila, cotele și marginea netipăribilă (doar cât timp lucrezi cu un element)
   let o = `<g transform="${tr}"><path d="${full} ${flapD}" fill="none" fill-rule="evenodd" stroke="${dark ? '#ffffff30' : '#00000022'}" stroke-width="${f2(sw)}"/>`;
   const gs = gridSvg(g, sw, fs, dark);
@@ -318,8 +324,8 @@ function drawSide(k){
     o += `<text x="${f2(g.W+8*sw)}" y="${g.H/2}" font-size="${f2(fs)}" fill="#3c6f96" font-family="DM Sans,Inter" transform="rotate(90 ${f2(g.W+8*sw)} ${g.H/2})" text-anchor="middle">raport ${g.H} mm, modelul se repetă pe toată rola</text>`;
   } else {
     /* zona de tipar: o linie punctată fină la marginea netipăribilă (fără benzi roșii); mai vizibilă cât muți un element */
-    const sd = safePath(g), sc = dark ? '#ffffff' : '#1e2127';
-    o += `<g class="safel"><path d="${sd}" fill="none" stroke="${dark ? '#000' : '#fff'}" stroke-opacity=".55" stroke-width="${f2(2.4*sw)}"/><path d="${sd}" fill="none" stroke="${sc}" stroke-opacity=".62" stroke-width="${f2(1.1*sw)}" stroke-dasharray="${f2(5*sw)} ${f2(3.5*sw)}"/></g>`;
+    const sd = safePath(vB ? versoGeo(g) : g), sc = dark ? '#ffffff' : '#1e2127';
+    o += `<g class="safel"${vB ? ` transform="translate(0 ${-ext})"` : ''}><path d="${sd}" fill="none" stroke="${dark ? '#000' : '#fff'}" stroke-opacity=".55" stroke-width="${f2(2.4*sw)}"/><path d="${sd}" fill="none" stroke="${sc}" stroke-opacity=".62" stroke-width="${f2(1.1*sw)}" stroke-dasharray="${f2(5*sw)} ${f2(3.5*sw)}"/></g>`;
   }
   o += dimSvg(g, sw, fs);
   if(ext && !VIEW.sm) o += flapDim(g, sw, fs);

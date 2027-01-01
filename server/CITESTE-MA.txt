@@ -1,4 +1,4 @@
-ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.1
+ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.2
 =================================================
 
 Ce este
@@ -7,6 +7,15 @@ Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
 iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
 proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
+
+Ce e nou în v3.2
+----------------
+- Temă nouă compactă, sigla Ambalab (fișierele în brand/), prima pagină cu toate produsele și pozele Electric.
+- Produse noi: colțar fast-food (10 mărimi, grosime minimă pe mărime) și folie la rolă (la kg, minim 600 kg).
+- Plic: tipar și pe exteriorul clapetei; culoare aleasă separat la exterior și la interior.
+- Fișa tehnică se descarcă doar împreună cu bunul de tipar.
+- Toleranța ±8% peste tot; reducerea pentru surplus, reducerea generală și reducerile pe trepte se setează în
+  Administrare → Prețuri → Politica de prețuri. Tariful de tipar pe folie (lei/kg/culoare) e valoare de test.
 
 Ce e nou în v3.1
 ----------------

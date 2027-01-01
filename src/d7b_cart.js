@@ -68,7 +68,7 @@ async function renderCos(){
       <div class="coline sub"><span>Clișee de tipar și pregătirea graficii</span><b class="g">incluse</b></div>
       <div class="coline sub"><span>TVA ${CFG.vat}%</span><b>${nf(vat)} lei</b></div>
       <div class="coline tot"><span>Total, fără transport</span><b>${nf(net + vat)} lei</b></div>
-      <p class="muted" style="font-size:13px">Transportul se calculează o singură dată, pentru tot coșul, la pasul următor.</p>
+      <p class="muted" style="font-size:13px">Transportul se calculează o singură dată, pentru tot coșul, la pasul următor.</p>${tolTxt() ? `<p class="muted tolp">${esc(tolTxt())}</p>` : ''}
       <button type="button" class="cta" data-cartgo="1" style="width:100%;justify-content:center">Finalizează comanda</button>
       ${upsellChips() ? `<h4 style="margin:16px 0 8px">Pune același design și pe…</h4><div class="upcs">${upsellChips()}</div>` : ''}</aside></div>`;
   document.querySelectorAll('[data-upimg]').forEach(async im => { try{ im.src = await cardImg(im.dataset.upimg, 160); }catch(e){} });

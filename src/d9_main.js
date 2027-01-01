@@ -7,7 +7,8 @@ const SAMPLES = {
   sac:{film:'alb', name:'Sac Brutăria Veche', brand:{name:'Brutăria Veche', slogan:'Pâine caldă în fiecare dimineață', font:'Lobster', i1:'maro', i2:'portocaliu', icon:'bread', phone:'', web:''}, tpl:'mare'},
   menajer:{film:'alb', name:'Sac menajer', brand:{name:'', slogan:'', font:'Montserrat', i1:'verdei', i2:'verdei', icon:'recycle', phone:'', web:''}, tpl:'iconmare'},
   snur:{film:'negru', name:'Sac menajer cu șnur', brand:{name:'', slogan:'', font:'Montserrat', i1:'alb', i2:'alb', icon:'recycle', phone:'', web:''}, tpl:'iconmare'},
-  folie:{film:'rosu', name:'Folie pentru cadouri', brand:{name:'', slogan:'', font:'Montserrat', i1:'bordo', i2:'bordo', icon:'heart', phone:'', web:''}, tpl:'model'}
+  coltar:{film:'alb', name:'Colțar Lipia Caldă', brand:{name:'Lipia Caldă', slogan:'Shaorma și wrapuri la jar', font:'Anton', i1:'rosu', i2:'portocaliu', icon:'flame', phone:'', web:''}, tpl:'mare'},
+  folie:{film:'alb', name:'Folie pentru cadouri', brand:{name:'', slogan:'', font:'Montserrat', i1:'bordo', i2:'bordo', icon:'heart', phone:'', web:''}, tpl:'model'}
 };
 TPLS.push(
   {id:'mare', n:'Nume mare și iconiță', f:(pr,b) => {
@@ -370,6 +371,8 @@ function setProduct(patch){
   relayout(old); layoutPanes(); repaintAll(); syncLegal(); pushHist('f'); pushHist('b'); changed();
 }
 const filmToast = () => {};
+/* exteriorul plicului: dacă interiorul era perechea implicită a vechii culori, trece la perechea implicită a celei noi */
+function extFilm(id){ const def = S.filmIn === coexInner(S.prod, S.film); S.film = id; if(def) S.filmIn = coexInner(S.prod, id); filmToast(fixFilmIn()); filmChanged(); }
 function filmChanged(){ drawBag(); repaintAll(); changed(); }
 $('pLeft').addEventListener('click', e => {
   const t = e.target.closest('button, tr[data-q]'); if(!t || t.disabled) return;
@@ -380,7 +383,8 @@ $('pLeft').addEventListener('click', e => {
   if(d.var){ setProduct({var:d.var}); return; }
   if(d.verso !== undefined){ setVerso(!S.verso); return; }
   if(d.prod && d.prod !== S.prod) setProduct({prod:d.prod, _from:S.prod});
-  else if(d.film){ if(d.film === 'custom'){ const ci = $('filmCustom'); if(ci){ ci.click(); } if(!S.filmHex) setCustomFilm(CFG.films.custom.hex); } S.film = d.film; filmToast(fixFilmIn()); filmChanged(); }
+  else if(d.film){ if(d.film === 'custom'){ const ci = $('filmCustom'); if(ci){ ci.click(); } if(!S.filmHex) setCustomFilm(CFG.films.custom.hex); } extFilm(d.film); }
+  else if(d.filmin){ if(d.filmin === 'custom'){ const ci = $('filmInCustom'); if(ci){ ci.click(); } if(!S.filmInHex) S.filmInHex = CFG.films.custom.hex; } S.filmIn = d.filmin; fixFilmIn(); filmChanged(); }
   else if(d.q){ S.qty = +d.q; store.set('eld_tiers', 1); changed(); }
   else if(d.mat){ setProduct({mat:d.mat}); }
 });
@@ -389,7 +393,8 @@ $('pLeft').addEventListener('change', e => {
   if(t.id === 'selSize') setProduct({size:+t.value});
   if(t.id === 'selMat') setProduct({mat:t.value});
   if(t.id === 'thIn'){ setThick(parseInt(t.value) || 50); }
-  if(t.id === 'filmCustom'){ setCustomFilm(t.value); S.film = 'custom'; filmToast(fixFilmIn()); filmChanged(); }
+  if(t.id === 'filmCustom'){ setCustomFilm(t.value); extFilm('custom'); }
+  if(t.id === 'filmInCustom' && /^#[0-9a-f]{6}$/i.test(t.value)){ S.filmInHex = t.value.toLowerCase(); S.filmIn = 'custom'; fixFilmIn(); filmChanged(); }
   if(t.id === 'qtyIn'){ S.qty = parseInt(t.value) || 0; QTY_CUSTOM = false; changed(); }
   if(t.id === 'btdChk'){ S.btd = t.checked; changed(); toast(t.checked ? `Am adăugat sigla Bags to Door jos și am aplicat reducerea de ${CFG.btdPct}%.` : 'Am scos sigla Bags to Door.'); }
 });

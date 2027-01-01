@@ -56,6 +56,7 @@ const DEF = {
     rcoex:{n:'rLDPE coextrudat, 2 straturi',s:'rLDPE coextrudat',g:'Reciclat',dens:0.93,kg:8.7,ric:4,code:'LDPE',rec:70,coex:1},
     ldpe:{n:'LDPE',s:'LDPE',g:'Virgin',dens:0.92,kg:9.5,ric:4,code:'LDPE'},
     hdpe:{n:'HDPE',s:'HDPE',g:'Virgin',dens:0.95,kg:9.2,ric:2,code:'HDPE'},
+    mdpe:{n:'MDPE',s:'MDPE',g:'Virgin',dens:0.935,kg:9.4,ric:4,code:'PE'},          // colțarele fast-food (ca pe bagstodoor.ro: MDPE virgin 30 µm)
     rldpe:{n:'rLDPE',s:'rLDPE',g:'Reciclat',dens:0.93,kg:7.2,ric:4,code:'LDPE',rec:80},
     rhdpe:{n:'rHDPE',s:'rHDPE',g:'Reciclat',dens:0.95,kg:7.0,ric:2,code:'HDPE',rec:80},
     comp:{n:'Compostabil EN 13432 (NU SUNT PLASTIC)',s:'Compostabil',g:'Compostabil',dens:1.25,kg:26,comp:1}
@@ -77,7 +78,7 @@ const DEF = {
       sizes:[[250,350],[300,400],[350,450],[400,500],[450,500],[500,600]],
       mats:['ldpe','rldpe'],tMin:10,tMax:120,films:['alb','galben','rosu','albastru','verde','mov','negru','transparent','custom'],
       d:{size:3,mat:'ldpe',thick:50,film:'alb'},conv:30,moq:5000,step:1000,tiers:[5000,10000,25000,50000,100000],maxInks:6,legal:1,btd:1,unit:'buc',wt:{}},
-    sac:{n:'Sac fără mânere',sub:'Sac plat, sudat la bază',kind:'sac',bg:'#d8ebff',ac:'#1d4fb8',
+    sac:{n:'Sac',sub:'Fără mânere, sudat la bază',kind:'sac',bg:'#d8ebff',ac:'#1d4fb8',
       sizes:[[300,400,0],[400,500,0],[500,600,0],[600,800,0],[700,1000,0]],
       mats:['ldpe','rldpe','hdpe','rhdpe'],tMin:15,tMax:150,films:['alb','galben','rosu','albastru','verde','mov','negru','transparent','custom'],
       d:{size:1,mat:'ldpe',thick:50,film:'alb'},conv:16,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:4,legal:0,btd:1,unit:'buc',wt:{}},
@@ -95,10 +96,22 @@ const DEF = {
       thickList:[10,12,15,18,20,22,25,27,30,35,40],
       mats:['ldpe','rldpe','hdpe','rhdpe'],tMin:10,tMax:40,films:['negru','alb','albastru','galben','verde','rosu','mov','transparent','custom'],
       d:{size:2,mat:'rldpe',thick:25,film:'negru',var:'snur'},conv:24,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:1,legal:0,btd:1,unit:'buc',wt:{}},
-    folie:{on:0,n:'Folie imprimată la rolă',sub:'Model care se repetă pe toată rola',kind:'folie',bg:'#ffe1d6',ac:'#d7263d',
+    /* colțarul fast-food (ian. 2027): pătrat din două straturi, închis pe două laturi (pliu în stânga, sudură jos) și deschis
+       sus și în dreapta; ține shaorma, burgerul, wrapul. 10 mărimi uzuale 140–250 mm; Electric îl face din MDPE virgin 30 µm
+       (190×190 alb și 200×200 negru pe bagstodoor.ro). Cantitățile și confecția sunt valori de TEST, de confirmat în administrare */
+    coltar:{n:'Colțar fast-food',sub:'Pentru shaorma, burger și wrap; deschis pe două laturi',kind:'coltar',bg:'#fff1e6',ac:'#c2410c',
+      /* 10 mărimi uzuale (cercetare ian. 2027: 16×16 döner, 18×18 și 19×19 shaorma în România, 20×20 Electric negru, 11×24 colțar lung);
+         grosimea minimă pe mărime (tMinBy) = cel mai subțire colțar de pe piață (~15 µm HDPE, ~1 g la 19×19), mai mult la mărimile mari */
+      sizes:[[140,140],[160,160],[170,170],[180,180],[190,190],[200,200],[210,210],[220,220],[250,250],[110,240]],
+      tMinBy:[15,15,15,15,15,20,20,20,25,15],
+      mats:['mdpe','hdpe','ldpe'],tMin:15,tMax:50,films:['alb','negru','transparent','rosu','galben','albastru','verde','custom'],
+      d:{size:4,mat:'mdpe',thick:30,film:'alb'},conv:9,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:6,legal:0,btd:0,unit:'buc',wt:{}},
+    /* folia la rolă (al 7-lea produs, ian. 2027): se vinde doar la kg (minim 600 kg pe comandă), cu preț informativ pe metru liniar.
+       Prețul depinde de numărul de culori și de treapta de cantitate (600 / 1.000 / 1.600 / 2.000 / 5.000 kg) */
+    folie:{on:1,n:'Folie la rolă',sub:'Imprimată cu modelul tău, se vinde la kg',kind:'folie',bg:'#ffe1d6',ac:'#d7263d',
       sizes:[[300,400,'lățime 300mm'],[500,500,'lățime 500mm'],[800,600,'lățime 800mm'],[1000,700,'lățime 1.000mm'],[1300,800,'lățime 1.300mm']],
       mats:['ldpe','rldpe'],tMin:20,tMax:200,films:['transparent','alb','rosu','galben','albastru','verde','negru'],
-      d:{size:1,mat:'ldpe',thick:50,film:'rosu'},conv:0.4,moq:300,step:50,tiers:[300,500,1000,2000,5000],maxInks:6,legal:0,btd:0,unit:'kg',wt:{}}
+      d:{size:1,mat:'ldpe',thick:50,film:'alb'},conv:0.4,moq:600,step:100,tiers:[600,1000,1600,2000,5000],maxInks:6,legal:0,btd:0,unit:'kg',wt:{}}
   },
   thickStep:5,
   /* tipar pe verso: formule separate (valori de test până primim formulele reale) */
@@ -107,6 +120,13 @@ const DEF = {
      pe tipar continuu (produsele cu inline:1). Valori de TEST până primim tarifele reale: lei / 1.000 buc. și cost fix pe comandă */
   inline:{on:1, maxInks:1, per1000:8, setup:45},
   customFilmFix:0,        // folie în altă culoare decât cele standard: cost fix pe comandă (lei), se setează din administrare
+  /* toleranța de cantitate la producție: livrăm cu până la ±pct% față de comandă. Diferența în minus se returnează,
+     cantitatea în plus se facturează cu reducerea disc (%), setată din administrare (0 = „cu reducere”, fără procent) */
+  tol:{pct:8, disc:0},
+  /* politica de prețuri (ian. 2027): prețurile pleacă din materia primă și costuri și se leagă între ele; peste ele,
+     reducerea generală (campanie) și reducerile pe trepte de cantitate ale fiecărui produs (tierDisc, aliniate cu tiers) */
+  promo:{pct:0, label:''},
+  printKg:1.2,            // folia la rolă: tipar, lei pe kg pentru fiecare culoare (valoare de TEST până primim tariful real)
   tapeM:0.35,             // bandă adezivă la plic: lei pe metru liniar
   /* reguli de pregătire a graficii (din fabrică); grosimea trăsăturii literelor nu are încă profil aprobat: verificare asistată */
   minLine:0.25,           // grosimea minimă a unei linii, mm
@@ -194,7 +214,7 @@ function purgeCustom(){
 
 /* ===================== GEOMETRIE PRODUSE (mm) ===================== */
 /* conturul vine din randarea reală (normalizat 0..1) și se întinde pe dimensiunea aleasă */
-const RKEY = {maieu:'maieu', banana:'banana', plic:'plic', sac:'sac', menajer:'sac', folie:'plic'};
+const RKEY = {maieu:'maieu', banana:'banana', plic:'plic', sac:'sac', menajer:'sac', folie:'plic', coltar:'plic'};
 function polyPath(poly, W, H){ return 'M' + poly.map(([x,y]) => `${(x*W).toFixed(1)} ${(y*H).toFixed(1)}`).join('L') + 'Z'; }
 function gramsFor(P, size, mat, thick, v){
   const sz = P.sizes[size] || P.sizes[0], W = sz[0], H = sz[1], G = typeof sz[2] === 'number' ? sz[2] : 0, M = CFG.mats[mat] || {dens:0.92};
@@ -214,19 +234,34 @@ function geoFor(prod, size, v){
   if(k === 'menajer'){ const one = (P.vars || []).length === 1 ? P.vars[0].id : ''; g.snur = (one || v || (typeof S !== 'undefined' && S.prod === prod ? S.var : '') || (P.d || {}).var) === 'snur'; g.hem = g.snur ? (P.hem || 35) : 0; }
   if(k !== 'folie'){ const sh = bagShape(k, W, H, G, g); g.path = sh.path; g.holes = sh.holes; }
   g.pr.f = g.pr.b = {x:0, y:0, w:W, h:H};
-  if(k === 'plic'){ g.flap = P.flap; g.tape = P.tape; g.label = `${W}x${H}mm, clapetă ${P.flap}mm`; }
+  if(k === 'plic'){ g.flap = P.flap; g.tape = P.tape; g.label = `${W}x${H}mm, clapetă ${P.flap}mm`;
+    /* pe verso, exteriorul clapetei continuă spatele plicului și se poate tipări: zona de tipar urcă peste clapetă.
+       Elementele noi se așază tot pe corp (prW), ca să nu cadă din greșeală peste pliul clapetei */
+    g.pr.b = {x:0, y:-P.flap, w:W, h:H + P.flap}; g.prW = {f:g.pr.f, b:{x:0, y:0, w:W, h:H}}; }
   else if(k === 'maieu') g.label = `${W}x${H}mm, pliuri ${G}mm`;
   else if(k === 'banana') g.label = `${W}x${H}mm, mâner decupat`;
   else if(k === 'menajer') g.label = (sz[2] ? `${sz[2]}, ` : '') + `${W}x${H}mm, ${g.snur ? 'cu șnur' : 'simplu'}`;
   else if(k === 'folie'){ g.repeatLen = H; g.folie = 1; g.label = `lățime ${W}mm, raport ${H}mm`; }
+  else if(k === 'coltar'){ g.label = `${W}x${H}mm`; g.open = ['t','r']; }
   else g.label = `${W}x${H}mm`;
   g.dev = k === 'plic' ? `${W} × ${2*H + P.flap} mm` : k === 'folie' ? `${W} × ${H} mm` : `${W + 2*G} × ${H} mm × 2`;
   return g;
 }
 const geo = () => geoFor(S.prod, S.size);
+/* plicul văzut pe verso: spatele și clapeta ridicată sunt aceeași folie, deci un singur dreptunghi (clapeta sus, de la y = 0).
+   Sudurile laterale încep sub clapetă (weldY0); relieful și culoarea sunt aceleași pe toată suprafața */
+function versoGeo(g){
+  if(!g || g.kind !== 'plic' || !g.flap) return g;
+  const f = g.flap, H2 = g.H + f;
+  return Object.assign({}, g, {H:H2, path:`M0 0H${g.W}V${H2}H0Z`, holes:[], weldY0:f, flapB:f, flap:0});
+}
 const gramsNow = () => gramsFor(CFG.products[S.prod], S.size, S.mat, S.thick, S.var);
 /* grosimile posibile: lista produsului (la sacul menajer) sau din 5 în 5 µm între minim și maxim */
-const thickList = P => { if((P.thickList || []).length) return P.thickList.slice().sort((a,b) => a - b); const out = [], st = CFG.thickStep || 5; for(let t = P.tMin; t <= P.tMax; t += st) out.push(t); return out; };
+/* grosimea minimă a mărimii (la colțare: minimul găsit pe piață pentru fiecare mărime, tMinBy aliniat cu sizes) */
+const tMinFor = (P, size) => Math.max(+P.tMin || 0, +((P.tMinBy || [])[size]) || 0);
+const thickList = (P, size) => { const sz = size ?? (typeof S !== 'undefined' && S && CFG.products[S.prod] === P ? S.size : (P.d || {}).size), mn = tMinFor(P, sz);
+  if((P.thickList || []).length){ const L = P.thickList.slice().sort((a,b) => a - b).filter(t => t >= mn); return L.length ? L : [Math.max(...P.thickList)]; }
+  const out = [], st = CFG.thickStep || 5; for(let t = P.tMin; t <= P.tMax; t += st) if(t >= mn) out.push(t); return out.length ? out : [P.tMax]; };
 const prodOn = P => P.on !== 0 && P.on !== false;
 const filmRender = F => (F && (F.rhex || F.hex)) || '#ffffff';
 /* ===================== FOLIA: O CULOARE SAU DOUĂ STRATURI (PLIC COEXTRUDAT) ===================== */
@@ -239,7 +274,7 @@ function filmFor(o){
   o = o || S;
   const P = CFG.products[o.prod] || {}, d = P.d || {}, mat = o.mat || d.mat, out = filmBase(o.film, o.film === 'custom' ? (o.filmHex || (o === S ? S.filmHex : '')) : '');
   if(!coexOn(o.prod, mat)) return Object.assign({}, out, {coex:0, inHex:filmRender(out), colShare:out.col ? 1 : 0, custom:!!out.custom});
-  const inId = coexInner(o.prod, o.film), inn = filmBase(inId, ''), t = CFG.coexTint ?? 0.1;
+  const inId = coexPick(o.prod, o.film, o.filmIn), inn = filmBase(inId, inId === 'custom' ? (o.filmInHex || (o === S ? S.filmInHex : '')) : ''), t = CFG.coexTint ?? 0.1;
   const ro = filmRender(out), ri = filmRender(inn);
   return {n:`exterior ${out.n.toLowerCase()}, interior ${inn.n.toLowerCase()}`, outN:out.n, inN:inn.n, coex:1,
     hex:mixHex(out.hex, inn.hex, t*relLum(out.hex)), rhex:mixHex(ro, ri, t*relLum(ro)), inHex:mixHex(inId === 'negru' ? '#1d1d1f' : ri, ro, t*relLum(ri)), outHex:out.hex, inSw:inn.hex,
@@ -250,11 +285,21 @@ function filmLabel(o, prod){
   const nm = (id, hex) => id === 'custom' ? 'Altă culoare ' + String(hex || CFG.films.custom.hex).toUpperCase() : (CFG.films[id] || {}).n || id;
   if(o.film === 'albnegru') return 'Exterior alb, interior negru';
   const F = filmFor(Object.assign({prod}, o));
-  return F.coex ? `Exterior ${nm(o.film, o.filmHex).toLowerCase()}, interior ${nm(coexInner(prod, o.film), '').toLowerCase()}` : nm(o.film, o.filmHex);
+  const inId = coexPick(prod, o.film, o.filmIn);
+  return F.coex ? `Exterior ${nm(o.film, o.filmHex).toLowerCase()}, interior ${nm(inId, o.filmInHex).toLowerCase()}` : nm(o.film, o.filmHex);
 }
-/* interiorul plicului coextrudat nu se alege: urmează exteriorul (alb → interior negru, colorat → interior alb) */
+/* plicul coextrudat: culoarea se alege separat la exterior și la interior (ian. 2027). Implicit interiorul urmează exteriorul
+   (alb → interior negru, colorat → interior alb); coexInner dă perechea implicită, coexPick interiorul ales dacă e valid */
 function coexInner(prod, film){ const m = (CFG.products[prod] || {}).coexIn || {alb:'negru', '*':'alb'}; return m[film] || m['*'] || 'alb'; }
-function fixFilmIn(){ if(coexOn(S.prod, S.mat)){ S.filmIn = coexInner(S.prod, S.film); S.filmInHex = ''; } return ''; }
+const filmsIn = prod => { const P = CFG.products[prod] || {}; return P.filmsIn || P.films || []; };
+function coexPick(prod, film, filmIn){ return filmIn && filmIn !== 'albnegru' && filmsIn(prod).includes(filmIn) && CFG.films[filmIn] ? filmIn : coexInner(prod, film); }
+function fixFilmIn(){
+  if(!coexOn(S.prod, S.mat)) return '';
+  const v = coexPick(S.prod, S.film, S.filmIn);
+  if(v !== S.filmIn){ S.filmIn = v; }
+  if(S.filmIn !== 'custom') S.filmInHex = ''; else if(!/^#[0-9a-f]{6}$/i.test(S.filmInHex || '')) S.filmInHex = '#ff7a00';
+  return '';
+}
 function setCustomFilm(hex){ if(/^#[0-9a-f]{6}$/i.test(hex || '')){ CFG.films.custom = Object.assign({}, CFG.films.custom, {hex:hex.toLowerCase(), n:'Altă culoare'}); S.filmHex = hex.toLowerCase(); } }
 const curFilm = () => ({film:S.film, filmHex:S.filmHex, filmIn:S.filmIn, filmInHex:S.filmInHex, mat:S.mat});
 const prodName = () => { const P = CFG.products[S.prod]; return `${P.n} ${geo().label}`; };

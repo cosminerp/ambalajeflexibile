@@ -100,12 +100,15 @@ if(isset($_POST['act']) && postOk()){
 /* ---------- produse și prețuri: aceeași configurație, salvată din două pagini ---------- */
 function saveCfgPost(): void {
   $C = cfg(); $o = json_decode((string)kv('cfg', ''), true) ?: [];
-  foreach(['vat','btdPct','offerDays','colorFilm','scrap','printInk','halftone','margin','marginFix','prepress','setupInk','newInk','plateCm2','plateMin','plateMargin','plateT','mylar','repeat','stations','lpi','minDot','maxDot','tapeM','thickStep','customFilmFix','minDpi','minLine','minTextH'] as $k) if(isset($_POST['c'][$k])) $C[$k] = num($_POST['c'][$k]);
+  foreach(['vat','btdPct','offerDays','colorFilm','scrap','printInk','halftone','margin','marginFix','prepress','setupInk','newInk','plateCm2','plateMin','plateMargin','plateT','mylar','repeat','stations','lpi','minDot','maxDot','tapeM','thickStep','customFilmFix','minDpi','minLine','minTextH','printKg'] as $k) if(isset($_POST['c'][$k])) $C[$k] = num($_POST['c'][$k]);
   // toleranțele de fișier: nu sub pragurile sigure pentru tipar flexo (300 dpi, 0,1 mm, 1 mm)
   if(isset($C['minDpi'])) $C['minDpi'] = max(300, (int)$C['minDpi']); if(isset($C['minLine'])) $C['minLine'] = max(0.1, round((float)$C['minLine'], 2)); if(isset($C['minTextH'])) $C['minTextH'] = max(1.0, round((float)$C['minTextH'], 1));
   if(isset($_POST['c']['lead'])) $C['lead'] = str($_POST['c']['lead'], 120);
   foreach(['fanBase','fanKg','fanMaxKg','pallex','palletKg'] as $k) if(isset($_POST['ship'][$k])) $C['ship'][$k] = num($_POST['ship'][$k]);
   foreach(['printInk','setupInk','fix','per1000'] as $k) if(isset($_POST['verso'][$k])) $C['verso'][$k] = num($_POST['verso'][$k]);
+  // politica de prețuri: reducerea generală (campanie) și toleranța de cantitate (±%, reducerea pentru cantitatea livrată în plus)
+  if(isset($_POST['promo'])){ $Pm = (array)$_POST['promo']; $C['promo'] = ['pct' => max(0, min(90, num($Pm['pct'] ?? 0))), 'label' => str($Pm['label'] ?? '', 60)]; }
+  if(isset($_POST['tol'])){ $Tl = (array)$_POST['tol']; $C['tol'] = ['pct' => max(0, min(30, num($Tl['pct'] ?? 8))), 'disc' => max(0, min(90, num($Tl['disc'] ?? 0)))]; }
   // tipar continuu (în linie): activ, culori maxime, lei / 1.000 buc., cost fix pe comandă
   if(isset($_POST['inline'])){ $I = (array)$_POST['inline']; $C['inline'] = ['on' => !empty($I['on']) ? 1 : 0, 'maxInks' => max(1, min(2, (int)($I['maxInks'] ?? 1))), 'per1000' => num($I['per1000'] ?? 0), 'setup' => num($I['setup'] ?? 0)]; }
   foreach(($_POST['mat'] ?? []) as $id => $m) if(isset($C['mats'][$id])){ if(isset($m['n'])) $C['mats'][$id]['n'] = str($m['n'], 80) ?: $C['mats'][$id]['n']; foreach(['kg','dens'] as $f) if(isset($m[$f])) $C['mats'][$id][$f] = num($m[$f]); if(isset($m['rec'])) $C['mats'][$id]['rec'] = (int)$m['rec']; }
@@ -118,6 +121,8 @@ function saveCfgPost(): void {
     if(isset($p['thickList'])){ $tl = array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,;]+/', (string)$p['thickList'])), fn($t) => $t >= 5 && $t <= 300))); sort($tl); if($tl){ $P['thickList'] = $tl; $P['tMin'] = $tl[0]; $P['tMax'] = end($tl); } }
     if(isset($p['vars']) && !empty($P['vars'])) foreach($P['vars'] as $i => &$vv){ $pv = $p['vars'][$i] ?? null; if(!$pv) continue; if(isset($pv['n'])) $vv['n'] = str($pv['n'], 40) ?: $vv['n']; if(isset($pv['sub'])) $vv['sub'] = str($pv['sub'], 80); if(isset($pv['add'])) $vv['add'] = round(num($pv['add']), 2); } unset($vv);
     if(isset($p['tiers'])){ $t = array_values(array_unique(array_filter(array_map('intval', preg_split('/[\s,;.]+/', (string)$p['tiers'])), fn($q) => $q > 0))); sort($t); if($t) $P['tiers'] = $t; }
+    // reducerile pe trepte de cantitate (%), în ordinea cantităților din tabel; lipsa = 0
+    if(isset($p['tierDisc'])){ $td = array_map(fn($v) => round(max(0, min(90, (float)$v)), 2), array_values(array_filter(preg_split('/[\s,;]+/', trim((string)$p['tierDisc'])), fn($v) => $v !== ''))); $P['tierDisc'] = array_slice(array_pad($td, count($P['tiers']), 0), 0, count($P['tiers'])); }
     if(isset($p['matf'])){ $ms = array_values(array_intersect(array_keys($C['mats']), (array)($p['mats'] ?? []))); if(!$ms) go('t=produse', $P['n'] . ': alege cel puțin un material. Nu am salvat.'); $P['mats'] = $ms; }
     // dimensiunile, rând cu rând: lățime, lungime, pliu (sau volum la sacul menajer), gramajul nostru la 50 µm
     if(isset($p['sz'])){
@@ -334,7 +339,7 @@ if($tab === 'preturi'){
     $sim = '<table class="t brk"><tr><th>Pe bucată</th><th class="r">lei</th><th></th></tr>'
       . $line('Material', $k4($r['_mat']), nf($r['_grams'], 2) . ' g × ' . nf($r['_kgPrice']) . ' lei/kg × (1 + ' . nf($C['scrap'], 1) . '% pierderi)')
       . $line('Confecție', $k4($r['_conv']), nf($P['conv']) . ' lei / 1.000 ' . ($u === 'kg' ? 'kg' : 'buc'))
-      . $line('Tipar', $k4($r['_print']), $r['_nInk'] . ' culori × ' . nf($C['printInk']) . ' lei / 1.000 buc')
+      . $line('Tipar', $k4($r['_print']), $r['_nInk'] . ' culori × ' . ($u === 'kg' ? nf($C['printKg'] ?? 0) . ' lei / kg' : nf($C['printInk']) . ' lei / 1.000 buc'))
       . ($r['_tape'] ? $line('Bandă adezivă', $k4($r['_tape']), '') : '') . ($r['_varAdd'] ? $line('Variantă', $k4($r['_varAdd']), '') : '')
       . $line('<b>Cost variabil</b>', '<b>' . $k4($r['_varU']) . '</b>', 'adaos ' . nf($r['_mg'], 1) . '%')
       . '<tr><th>Pe lucrare (o singură dată)</th><th class="r">lei</th><th></th></tr>'
@@ -349,7 +354,32 @@ if($tab === 'preturi'){
   $html = '<div class="top"><h2>Prețuri și formule</h2><span class="mut">Toate sumele sunt în lei, fără TVA. Se aplică imediat pe site; clienții văd doar prețul final.</span></div>';
   $html .= '<div class="g2"><div class="card"><h3>Cum se calculează prețul</h3><ol class="formula"><li><b>Cost variabil pe bucată</b> = material (gramaj × lei/kg × pierderi) + confecție + tipar (culori × lei/1.000 buc) + banda adezivă la plic + varianta aleasă.</li><li><b>Costuri fixe pe lucrare</b> = pregătirea tiparului + reglajul mașinii pe culoare + clișeele (după suprafață, cu un minim) + cernelurile noi + suplimentul de verso.</li><li><b>Preț pe bucată</b> = cost variabil × (1 + adaos variabil) + costuri fixe × (1 + adaos fix) ÷ cantitate.</li><li>Apoi, pe rând: reducerea pentru chenarul Bags to Door (dacă e bifată), reducerea distribuitorului (dacă e autentificat) și, la total, codul de reducere.</li></ol><p class="hint">Distribuitorii cu adaos propriu folosesc adaosurile lor în locul celor de mai jos.</p></div>';
   $html .= '<div class="card"><h3>Simulator</h3><form class="grid sim"><input type="hidden" name="t" value="preturi"><label>Produs<select name="sp" onchange="this.form.submit()">' . $opt(array_map(fn($x) => $x['n'], $C['products']), $sp) . '</select></label><label>Dimensiune<select name="ss">' . $opt(array_map(fn($z) => implode('×', $z), $P['sizes']), $ss) . '</select></label><label>Material<select name="sm">' . $opt(array_combine($P['mats'], array_map(fn($m) => $C['mats'][$m]['s'] ?? $C['mats'][$m]['n'], $P['mats'])), $sm) . '</select></label>' . fld('st', (string)($_GET['st'] ?? $P['d']['thick']), 'Grosime (µm)', 'number') . fld('sq', (string)$sq, 'Cantitate', 'number') . fld('sf', (string)$sf, 'Culori față', 'number') . fld('sb', (string)$sb, 'Culori verso', 'number') . '<label>Distribuitor<select name="sd"><option value="0">Client obișnuit</option>' . implode('', array_map(fn($dd) => '<option value="' . $dd['id'] . '"' . ($dd['id'] === $sd ? ' selected' : '') . '>' . h($dd['firma'] ?: $dd['email']) . '</option>', $dists)) . '</select></label><button class="b">Calculează</button></form>' . $sim . '</div></div>';
-  $html .= '<form method="post">' . tok() . '<div class="g2"><div class="col"><div class="card"><h3>Materiale</h3><table class="t resp"><tr><th>Material</th><th>Gama</th><th>lei/kg</th><th>Densitate</th><th>% reciclat</th></tr>';
+  /* grila de prețuri: culori × trepte de cantitate, pe varianta implicită; se recalculează din prețurile de bază */
+  $gp = $_GET['gp'] ?? ''; if(!isset($C['products'][$gp])) $gp = isset($C['products']['folie']) ? 'folie' : array_key_first($C['products']);
+  $GP = $C['products'][$gp]; $gu = ($GP['unit'] ?? '') === 'kg' ? 'kg' : 'buc'; $gridH = '';
+  try{
+    $gg = geo($GP, (int)$GP['d']['size']); $gTh = '<tr><th>Culori</th>'; foreach($GP['tiers'] as $q) $gTh .= '<th class="r">' . ni($q) . ' ' . $gu . '</th>'; $gridH = '<table class="t">' . $gTh . '</tr>';
+    $kgm = $gu === 'kg' ? ((float)$GP['sizes'][$GP['d']['size']][0]) * (float)$GP['d']['thick'] * (float)($C['mats'][$GP['d']['mat']]['dens'] ?? 0.92) / 1e6 : 0;
+    for($n = 1; $n <= (int)$GP['maxInks']; $n++){
+      $pl = []; for($i = 0; $i < $n; $i++) $pl[] = ['side' => 'f', 'ink' => "c$i", 'w' => $gg['pr']['f'][2]*0.8, 'h' => $gg['pr']['f'][3]*0.6, 'raster' => false, 'custom' => false];
+      $jb = ['prod' => $gp, 'size' => (int)$GP['d']['size'], 'mat' => $GP['d']['mat'], 'thick' => (int)$GP['d']['thick'], 'film' => $GP['d']['film'], 'filmIn' => $GP['d']['filmIn'] ?? '', 'var' => $GP['d']['var'] ?? '', 'qty' => $GP['moq'], 'btd' => false, 'sides' => 1, 'plates' => $pl];
+      $gridH .= '<tr><td>' . $n . ' ' . ($n === 1 ? 'culoare' : 'culori') . '</td>';
+      foreach($GP['tiers'] as $q){ $rr = calcJob($jb, $q); $gridH .= '<td class="r">' . nf($rr['unit'], $gu === 'kg' ? 2 : 4) . ($kgm > 0 ? '<br><small class="mut">' . nf($rr['unit']*$kgm, 3) . ' lei/m</small>' : '') . '</td>'; }
+      $gridH .= '</tr>';
+    }
+    $gridH .= '</table>';
+  }catch(Throwable $e){ $gridH = '<p class="err">' . h($e->getMessage()) . '</p>'; }
+  $gsel = '<form class="grid"><input type="hidden" name="t" value="preturi"><label>Produs<select name="gp" onchange="this.form.submit()">' . $opt(array_map(fn($x) => $x['n'], $C['products']), $gp) . '</select></label></form>';
+  $html .= '<div class="card"><h3>Grila de prețuri: culori × cantități</h3><p class="hint">Prețul pe ' . $gu . ', fără TVA, pentru varianta standard (' . h(geo($GP, (int)$GP['d']['size'])['label']) . ', ' . (int)$GP['d']['thick'] . ' µm), cu clișeele incluse. Nu se scrie de mână: se recalculează din materia primă, costuri, adaos și reducerile de mai jos.' . ($gu === 'kg' ? ' Sub fiecare preț: prețul informativ pe metru liniar.' : '') . '</p>' . $gsel . $gridH . '</div>';
+  $TL = $C['tol'] ?? ['pct' => 8, 'disc' => 0]; $PM = $C['promo'] ?? ['pct' => 0, 'label' => ''];
+  $pol = '<div class="card"><h3>Politica de prețuri</h3><p class="hint">Prețurile se leagă între ele: schimbi prețul materiei prime (lei/kg, la Materiale) sau un cost, iar toate prețurile, pe toate cantitățile și pe orice număr de culori, se recalculează singure. Aici adaugi reducerile.</p><div class="grid">'
+    . numf('promo[pct]', $PM['pct'] ?? 0, 'Reducere generală, pe toate produsele (%)') . '<label>Numele reducerii (apare clientului)<input name="promo[label]" value="' . h($PM['label'] ?? '') . '" placeholder="ex.: Campania de primăvară"></label>'
+    . numf('tol[pct]', $TL['pct'] ?? 8, 'Toleranța cantității livrate (±%)') . numf('tol[disc]', $TL['disc'] ?? 0, 'Reducere pentru cantitatea livrată în plus (%)', 'Necompletat sau 0: scriem doar „cu reducere”, fără procent.')
+    . numf('c[printKg]', $C['printKg'] ?? 0, 'Folie la rolă: tipar, lei / kg / culoare', 'Valoare de test: completează tariful real.') . '</div>'
+    . '<h4>Reduceri pe trepte de cantitate</h4><p class="hint">Câte un procent pentru fiecare cantitate din tabelul produsului, în aceeași ordine (ex.: 0, 2, 4, 6, 8). Se aplică peste prețul calculat.</p><table class="t resp"><tr><th>Produs</th><th>Cantitățile</th><th>Reduceri (%)</th></tr>';
+  foreach($C['products'] as $id => $p) $pol .= '<tr><td data-l="Produs">' . h($p['n']) . '</td><td data-l="Cantitățile" class="mut">' . h(implode(' · ', array_map('ni', $p['tiers']))) . ' ' . (($p['unit'] ?? '') === 'kg' ? 'kg' : 'buc') . '</td><td data-l="Reduceri (%)"><input name="prod[' . $id . '][tierDisc]" value="' . h(implode(', ', array_map(fn($v) => rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'), array_pad((array)($p['tierDisc'] ?? []), count($p['tiers']), 0)))) . '" class="md"></td></tr>';
+  $pol .= '</table></div>';
+  $html .= '<form method="post">' . tok() . '' . $pol . '<div class="g2"><div class="col"><div class="card"><h3>Materiale</h3><table class="t resp"><tr><th>Material</th><th>Gama</th><th>lei/kg</th><th>Densitate</th><th>% reciclat</th></tr>';
   foreach($C['mats'] as $id => $m) $html .= '<tr><td data-l="Material"><input name="mat[' . $id . '][n]" value="' . h($m['n']) . '"></td><td data-l="Gama">' . h($m['g']) . '</td><td data-l="lei/kg"><input name="mat[' . $id . '][kg]" value="' . h($m['kg']) . '" class="sm" inputmode="decimal"></td><td data-l="Densitate"><input name="mat[' . $id . '][dens]" value="' . h($m['dens']) . '" class="sm" inputmode="decimal"></td><td data-l="% reciclat">' . (isset($m['rec']) ? '<input name="mat[' . $id . '][rec]" value="' . h($m['rec']) . '" class="sm">' : '—') . '</td></tr>';
   $html .= '</table><div class="grid">' . numf('c[scrap]', $C['scrap'], 'Pierderi material (%)') . numf('c[colorFilm]', $C['colorFilm'], 'Folie colorată: supliment lei/kg') . numf('c[customFilmFix]', $C['customFilmFix'] ?? 0, 'Folie în altă culoare: cost fix pe comandă') . numf('c[tapeM]', $C['tapeM'] ?? 0, 'Bandă adezivă plic (lei/m)') . numf('c[thickStep]', $C['thickStep'] ?? 5, 'Pasul grosimii (µm)') . '</div></div>';
   $html .= '<div class="card"><h3>Confecție</h3><table class="t resp"><tr><th>Produs</th><th>lei / 1.000 buc (la folie: lei/kg)</th></tr>';
