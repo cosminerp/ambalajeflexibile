@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
 # Același ordin de concatenare ca în tools/build.py, fără căi fixe.
-ORDINE = "d1_config d1b_art cartus d2_stage d3_tools d4_mock d4f_film d4t_tpl d5_upload d6_price d6b_sheet d7_ui d7t_gal d8_api d9_main"
+ORDINE = "d1_config d1b_art cartus d2_stage d3_tools d4_mock d4f_film d4t_tpl d5_upload d6_price d6b_sheet d7_ui d7t_gal d7h_home d7b_cart d8_api d9_main"
 # (v3.1) ordinea se verifică față de tools/build.py, ca să nu mai rămână în urmă
 try:
     import re as _re
@@ -60,6 +60,7 @@ def demo(repo, folder):
         "__IMG__": json.dumps(imgs).replace("</",r"<\/"),
         "__GEO__": read("assets/r/geo.json"),
         **({"__MOTOR__": read("src/vendor/ambalab2.js").replace("</script", r"<\/script")} if (repo/"src/vendor/ambalab2.js").is_file() else {}),
+        **({"__LOGO__": read("src/logo.svg")} if (repo/"src/logo.svg").is_file() else {}),
         "__APP__": "\n".join(read("src/"+name+".js") for name in ORDINE.split()),
     }.items():
         if marker not in html:

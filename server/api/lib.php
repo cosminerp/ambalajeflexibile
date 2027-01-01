@@ -88,6 +88,8 @@ function cfg(): array {
   if(is_array($o) && isset($o['cartus'])) $c['cartus'] = $o['cartus'];
   // galeria de modele: listele (colecții ascunse, coduri ascunse, modelele Electric) se înlocuiesc întregi
   if(is_array($o) && isset($o['tpl']) && is_array($o['tpl'])) $c['tpl'] = array_merge(['on' => 1, 'off' => [], 'hide' => [], 'own' => []], $o['tpl']);
+  // prima pagină: textele de sus și categoriile de șabloane (lista se înlocuiește întreagă, ca să se poată scoate sau reordona)
+  if(is_array($o) && isset($o['home']) && is_array($o['home'])){ $c['home'] = array_merge((array)($d0['home'] ?? []), $o['home']); if(isset($o['home']['cats']) && is_array($o['home']['cats'])) $c['home']['cats'] = array_values($o['home']['cats']); }
   // grosimea minimă pe mărime (tMinBy) rămâne doar unde o are versiunea curentă (colțarele au acum 20–90 µm)
   foreach($c['products'] as $k => &$pt){ if(!isset($d0['products'][$k]['tMinBy'])) unset($pt['tMinBy']); } unset($pt);
   if(is_array($o) && isset($o['inks'])) $c['inks'] = $o['inks'];

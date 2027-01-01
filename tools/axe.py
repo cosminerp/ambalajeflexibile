@@ -19,6 +19,10 @@ async def main():
     async with async_playwright() as pw:
         b, pg, errs = await run.page(pw, 1366, 900)
         await axe(pg, 'start', res)
+        # v3.4: meniul Ambalaje din antet, categoriile de șabloane (după încărcarea siglelor), galeria pe o categorie
+        await pg.click('#hAmb'); await pg.wait_for_timeout(300); await axe(pg, 'meniul-ambalaje', res); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
+        await pg.evaluate("document.getElementById('atGrid').scrollIntoView()"); await pg.wait_for_timeout(1500); await axe(pg, 'start-sabloane', res, '#hmodele')
+        await pg.click('.atc-a[data-hcat="cofetarie"]'); await pg.wait_for_timeout(1500); await axe(pg, 'sabloane-categorie', res)
         # v3.3: galeria de modele, previzualizarea, modelul în editor și generatorul de siglă
         await pg.evaluate("location.hash='#modele-maieu'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele', res)
         await pg.click('#tgGrid .tc'); await pg.wait_for_timeout(700); await axe(pg, 'modele-previzualizare', res, '#dlg')
@@ -46,6 +50,7 @@ async def main():
         await b.close()
         b, pg, errs = await run.page(pw, 390, 844, True)
         await axe(pg, 'start-telefon', res)
+        await pg.click('#burger'); await pg.wait_for_timeout(300); await axe(pg, 'meniul-telefon', res); await pg.click('#burger'); await pg.wait_for_timeout(200)
         await pg.evaluate("location.hash='#modele-plic'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele-telefon', res)
         await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
         await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor-telefon', res)

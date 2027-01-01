@@ -32,7 +32,8 @@ const VIEWS = ['alege','modele','editor','preview','cerere','oferta','plata','co
 let VIEW_NOW = '';
 async function route(){
   const h = location.hash.replace('#','') || 'alege';
-  const [v, n] = h.split(/-(.+)/);
+  let [v, n] = h.split(/-(.+)/);
+  if(v === 'sabloane') v = 'modele';                                               // #sabloane (numele din antet) = galeria
   const view = VIEWS.includes(v) ? v : 'alege';
   if(view === 'modele' && !tplOn()){ location.hash = '#alege'; return; }
   for(const x of VIEWS) $('v-'+x).hidden = x !== view;
@@ -41,7 +42,7 @@ async function route(){
   if(view === 'cerere' && VIEW_NOW !== 'cerere') SHIP = {key:'', r:null};
   VIEW_NOW = view; ROOT.dataset.view = view;
   document.querySelectorAll('.eh2 a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#alege' && ['alege','editor','preview','cerere'].includes(view)));
-  $('crumbT').textContent = {modele:'Modele', proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat', cos:'Coșul', grup:'Comanda'}[view] || '';
+  $('crumbT').textContent = {modele:'Șabloane', proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat', cos:'Coșul', grup:'Comanda'}[view] || '';
   clChip();
   $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
   if(!ROOT.dataset.embed) window.scrollTo(0, 0);
@@ -743,7 +744,7 @@ $('clChip').addEventListener('click', () => { if(CUR && CUR.clientId) CLSEL = CU
 $('dlgB').addEventListener('click', e => { if(!e.target.closest('#aOpen')) return; const v = $('aLink').value, i = v.indexOf('#aprobare-'); if(i < 0) return; closeDlg(); location.hash = v.slice(i); });
 /* ===================== PORNIRE ===================== */
 async function start(hot){
-  $('logoImg').src = IMG['logo-h'] || IMG.logo; $('logoImg2').src = IMG.logo;
+  { const l1 = $('logoImg'); if(l1) l1.src = IMG['logo-h'] || IMG.logo; } $('logoImg2').src = IMG.logo;
   { const y = $('efYear'); if(y) y.textContent = new Date().getFullYear(); }
   updCartBtn();
   try{ const c = await DB.config(); if(c && c.cfg){ CFG = Object.assign(CFG, c.cfg); PAY = c.pay; SELLER = c.seller; DIST = c.dist; } }catch(e){ console.warn('config', e); }
@@ -752,7 +753,6 @@ async function start(hot){
   if(store.get('eld_grid')){ stage.classList.add('grid'); $('gridBtn').setAttribute('aria-pressed', true); }
   sizeCanvases();
   await Promise.all([fontsOk(), tplFaces()]);                                      // și fonturile modelelor din galerie (Fraunces, Lora…)
-  { const t = ni(tplTotal()); ['hzTot','htTot'].forEach(id => { const x = $(id); if(x) x.textContent = t; }); }
   const st = (hot && hot.d) ? {id:hot.cur?.id, created:hot.cur?.created, d:hot.d} : store.get('eld_cur');
   // intrarea din campanie: direct la modelul promovat, la tirajul promovat sau la minimul real, fără cont
   const qp = new URLSearchParams(location.search), cp = qp.get('produs') || qp.get('model'), CP = cp && CFG.products[cp];
@@ -774,6 +774,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }};
+window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }, hcatPick, hcatById, favSet, galSearch, galCat, renderHome};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

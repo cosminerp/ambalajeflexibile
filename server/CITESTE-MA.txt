@@ -1,4 +1,4 @@
-ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.3
+ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.4
 =================================================
 
 Ce este
@@ -7,6 +7,15 @@ Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
 iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
 proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
+
+Ce e nou în v3.4
+----------------
+- Prima pagină după macheta Ambalab, pe telefon și pe calculator: sigla Ambalab, violetul Ambalab pe tot site-ul,
+  „Tu îl creezi. Noi îl fabricăm.”, căutarea după afacere, cele 8 produse și categoriile de șabloane cu poze.
+  Fișierele assets/home/*.webp (pozele) se urcă împreună cu restul fișierelor din assets.
+- Administrare → Șabloane → Prima pagină: textele de sus și categoriile (nume, produs, domenii, șablonul creionului,
+  afișată pe telefon, ordinea). „Revino la categoriile implicite” readuce cele 15 categorii cu poze.
+- Inima de pe șabloane le salvează la Favorite, pe dispozitivul clientului (fără cont).
 
 Ce e nou în v3.3
 ----------------

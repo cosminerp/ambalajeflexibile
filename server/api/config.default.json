@@ -1055,6 +1055,233 @@
   "hide": [],
   "own": []
  },
+ "home": {
+  "h1a": "Tu îl creezi.",
+  "h1b": "Noi îl fabricăm.",
+  "sub": "Îl tipărim în fabrica noastră din Vrancea.",
+  "cats": [
+   {
+    "id": "brutarie",
+    "n": "Brutărie",
+    "prod": "maieu",
+    "secs": [
+     "Brutării",
+     "Patiserii"
+    ],
+    "col": "#f5c21b",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "florarie",
+    "n": "Florărie",
+    "prod": "banana",
+    "secs": [
+     "Florării",
+     "Flori și plante"
+    ],
+    "col": "#a6e3bf",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "fastfood",
+    "n": "Fast-food",
+    "prod": "maieu",
+    "secs": [
+     "Restaurante rapide",
+     "Burgeri",
+     "Pizzerii",
+     "Pizza",
+     "Cartofi prăjiți",
+     "Cartofi",
+     "Tacos",
+     "Sandvișuri",
+     "Meniu mixt",
+     "Kebab",
+     "Rotiserii",
+     "Rotiserie"
+    ],
+    "col": "#141414",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "online",
+    "n": "Magazin online",
+    "prod": "plic",
+    "secs": [
+     "Comerț online",
+     "Curierat urban",
+     "Livrare colete"
+    ],
+    "col": "#ff6a13",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "bacanie",
+    "n": "Băcănie",
+    "prod": "maieu",
+    "secs": [
+     "Băcănii",
+     "Fructării",
+     "Aprozare",
+     "Magazine alimentare",
+     "Produse alimentare"
+    ],
+    "col": "#ffffff",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "cofetarie",
+    "n": "Cofetărie",
+    "prod": "banana",
+    "secs": [
+     "Cofetării",
+     "Deserturi fine",
+     "Deserturi"
+    ],
+    "col": "#f6b3cf",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "moda",
+    "n": "Modă",
+    "prod": "banana",
+    "secs": [
+     "Îmbrăcăminte",
+     "Încălțăminte",
+     "Modă italiană",
+     "Bijuterii"
+    ],
+    "col": "#10845a",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "petshop",
+    "n": "Pet shop",
+    "prod": "maieu",
+    "secs": [
+     "Magazine pentru animale",
+     "Produse pentru animale"
+    ],
+    "col": "#f7cf1d",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "productie",
+    "n": "Producție",
+    "prod": "folie",
+    "secs": [],
+    "col": "#ffffff",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "salubritate",
+    "n": "Salubritate",
+    "prod": "menajer",
+    "secs": [
+     "Deșeuri mixte",
+     "Plastic și metal",
+     "Hârtie și carton",
+     "Colectare sticlă",
+     "Curățenie",
+     "Primării"
+    ],
+    "col": "#1d3fc4",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "delicatese",
+    "n": "Delicatese",
+    "prod": "maieu",
+    "secs": [
+     "Magazine italiene",
+     "Măcelării",
+     "Lăptării",
+     "Pescării",
+     "Stupine",
+     "Ferme avicole"
+    ],
+    "col": "#fbf3e4",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "constructii",
+    "n": "Construcții",
+    "prod": "banana",
+    "secs": [
+     "Bricolaj și construcții",
+     "Construcții",
+     "Tâmplărie",
+     "Echipamente și unelte"
+    ],
+    "col": "#1d3fc4",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "saormerie",
+    "n": "Șaormerie",
+    "prod": "coltar",
+    "secs": [
+     "Șaorma",
+     "Shaormerii",
+     "Kebab"
+    ],
+    "col": "#ffffff",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   },
+   {
+    "id": "jucarii",
+    "n": "Jucării",
+    "prod": "banana",
+    "secs": [
+     "Jucării",
+     "Copii și jucării"
+    ],
+    "col": "#1fb8cf",
+    "tk": "",
+    "m": 0,
+    "on": 1
+   },
+   {
+    "id": "craciun",
+    "n": "Crăciun",
+    "prod": "banana",
+    "secs": [
+     "Crăciun",
+     "Sărbători de iarnă"
+    ],
+    "col": "#1c7a3e",
+    "tk": "",
+    "m": 1,
+    "on": 1
+   }
+  ]
+ },
  "tapeM": 0.35,
  "minLine": 0.25,
  "minTextH": 1.8,

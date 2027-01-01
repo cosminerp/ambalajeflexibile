@@ -404,6 +404,10 @@ if($tab === 'preturi'){
 
 /* ---------- galeria de modele: colecțiile pe produs, codurile ascunse, modelele Electric (SVG curățat) ---------- */
 function tplCfg(): array { $C = cfg(); return array_merge(['on' => 1, 'off' => [], 'hide' => [], 'own' => []], (array)($C['tpl'] ?? [])); }
+function homeCfg(): array { $C = cfg(); return array_merge(['h1a' => 'Tu îl creezi.', 'h1b' => 'Noi îl fabricăm.', 'sub' => 'Îl tipărim în fabrica noastră din Vrancea.', 'cats' => []], (array)($C['home'] ?? [])); }
+/* codul unui șablon (ca în galerie: A2-SM-0012 ilustrat, SM-001 siglă, E… șablon Electric) → cheia din aplicație */
+function tplKey(string $v): string { $v = strtoupper(trim($v)); if(preg_match('/^[MCO]:/', $v)) $v = substr($v, 2);
+  if(preg_match('/^A2-[A-Z]{2}-\d{4}$/', $v)) return 'm:' . $v; if(preg_match('/^[A-Z]{2}-\d{3}$/', $v)) return 'c:' . $v; if(preg_match('/^E[0-9A-Z]{3,20}$/', $v)) return 'o:' . $v; return ''; }
 function tplSave(array $T): void { $o = json_decode((string)kv('cfg', ''), true) ?: []; $o['tpl'] = $T; kvSet('cfg', json_encode($o, JSON_UNESCAPED_UNICODE)); logLine('Galeria de modele: setări salvate'); }
 /* SVG-ul încărcat: doar forme vectoriale; fără scripturi, evenimente, obiecte străine, imagini, stiluri sau legături externe */
 function svgClean(string $svg): array {
@@ -443,18 +447,54 @@ if($tab === 'modele' && postOk()){
       'scl' => round(max(.2, min(1, num($_POST['scl'] ?? 70)/100)), 3), 'centre' => round(max(.2, min(.9, num($_POST['centre'] ?? 55)/100)), 3), 'colors' => $cols, 'svg' => $svg];
     tplSave($T); go('t=modele', 'Am adăugat modelul în galerie.');
   }
+  if($a === 'home' || $a === 'homereset'){
+    $o = json_decode((string)kv('cfg', ''), true) ?: [];
+    if($a === 'homereset'){ unset($o['home']); kvSet('cfg', json_encode($o, JSON_UNESCAPED_UNICODE)); logLine('Prima pagină: înapoi la valorile implicite'); go('t=modele', 'Prima pagină a revenit la textele și categoriile implicite.'); }
+    $rows = []; $seen = [];
+    foreach((array)($_POST['cat'] ?? []) as $i => $r){
+      if(!is_array($r) || !empty($r['del'])) continue;
+      $n = str($r['n'] ?? '', 30); if($n === '') continue;
+      $id = strtolower(preg_replace('/[^a-z0-9]/i', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', str($r['id'] ?? '', 30) ?: $n) ?: '')) ?: 'cat';
+      $id = substr($id, 0, 24); $b = $id; $k = 2; while(isset($seen[$id])) $id = $b . $k++; $seen[$id] = 1;
+      $prod = isset($C['products'][$r['prod'] ?? '']) ? $r['prod'] : 'maieu';
+      $secs = array_slice(array_values(array_filter(array_map(fn($v) => str($v, 40), explode(',', (string)($r['secs'] ?? ''))), fn($v) => $v !== '')), 0, 20);
+      $col = preg_match('/^#[0-9a-f]{6}$/i', (string)($r['col'] ?? '')) ? strtolower($r['col']) : '';
+      $rows[] = ['id' => $id, 'n' => $n, 'prod' => $prod, 'secs' => $secs, 'col' => $col, 'tk' => tplKey((string)($r['tk'] ?? '')), 'm' => !empty($r['m']) ? 1 : 0, 'on' => !empty($r['on']) ? 1 : 0, '_o' => (float)str_replace(',', '.', (string)($r['o'] ?? $i))];
+      if(count($rows) >= 30) break;
+    }
+    usort($rows, fn($x, $y) => $x['_o'] <=> $y['_o']); foreach($rows as &$rr) unset($rr['_o']); unset($rr);
+    $o['home'] = ['h1a' => str($_POST['h1a'] ?? '', 40) ?: 'Tu îl creezi.', 'h1b' => str($_POST['h1b'] ?? '', 40) ?: 'Noi îl fabricăm.', 'sub' => str($_POST['sub'] ?? '', 90), 'cats' => $rows];
+    kvSet('cfg', json_encode($o, JSON_UNESCAPED_UNICODE)); logLine('Prima pagină: texte și categorii salvate (' . count($rows) . ' categorii)');
+    go('t=modele', 'Am salvat prima pagină.');
+  }
   if($a === 'del'){ $id = (string)($_POST['id'] ?? ''); $T['own'] = array_values(array_filter($T['own'], fn($o) => ($o['id'] ?? '') !== $id)); tplSave($T); go('t=modele', 'Am scos modelul din galerie.'); }
   go('t=modele');
 }
 if($tab === 'modele'){
   $T = tplCfg(); $C = cfg(); $con = ['plic','maieu','banana','sac','menajer','snur'];
-  $html = '<div class="top"><h2>Modele</h2><span class="mut">Galeria de pe site: 7.942 de modele ilustrate (motorul Ambalab2, fără dubluri) și 600 de sigle, plus modelele voastre. Clientul pornește de la un model și îl editează.</span></div>';
-  $html .= '<form method="post" class="card">' . tok() . '<input type="hidden" name="a" value="set"><label class="onl"><input type="checkbox" name="on" value="1"' . (!empty($T['on']) ? ' checked' : '') . '> Galeria de modele este vizibilă pe site</label>';
-  $html .= '<table class="t"><tr><th>Produs</th><th>Modele ilustrate</th><th>Sigle (100)</th></tr>';
+  $html = '<div class="top"><h2>Șabloane</h2><span class="mut">Galeria de pe site: 7.942 de șabloane ilustrate (motorul Ambalab2, fără dubluri) și 600 de sigle, plus șabloanele voastre. Clientul pornește de la un șablon și îl editează.</span></div>';
+  $html .= '<form method="post" class="card">' . tok() . '<input type="hidden" name="a" value="set"><label class="onl"><input type="checkbox" name="on" value="1"' . (!empty($T['on']) ? ' checked' : '') . '> Galeria de șabloane este vizibilă pe site</label>';
+  $html .= '<table class="t"><tr><th>Produs</th><th>Șabloane ilustrate</th><th>Sigle (100)</th></tr>';
   foreach($C['products'] as $p => $P){ if(!in_array($P['kind'], ['plic','maieu','banana','sac','menajer','folie','coltar'], true)) continue;
     $html .= '<tr><td data-l="Produs">' . h($P['n']) . '</td><td data-l="Ilustrate"><input type="hidden" name="colf[m][' . h($p) . ']" value="1"><label class="onl"><input type="checkbox" name="col[m][' . h($p) . ']" value="1"' . (!in_array('m:' . $p, $T['off'], true) ? ' checked' : '') . '> afișate</label></td><td data-l="Sigle">'
       . (in_array($p, $con, true) ? '<input type="hidden" name="colf[c][' . h($p) . ']" value="1"><label class="onl"><input type="checkbox" name="col[c][' . h($p) . ']" value="1"' . (!in_array('c:' . $p, $T['off'], true) ? ' checked' : '') . '> afișate</label>' : '<span class="mut">—</span>') . '</td></tr>'; }
-  $html .= '</table><label class="full">Coduri de model ascunse (de ex. A2-SM-0001, PC-001), separate cu virgulă<textarea name="hide" rows="2">' . h(implode(', ', $T['hide'])) . '</textarea></label><button class="btn">Salvează</button></form>';
+  $html .= '</table><label class="full">Coduri de șablon ascunse (de ex. A2-SM-0001, PC-001), separate cu virgulă<textarea name="hide" rows="2">' . h(implode(', ', $T['hide'])) . '</textarea></label><button class="btn">Salvează</button></form>';
+  $H = homeCfg(); $pn = fn($p) => $C['products'][$p]['n'] ?? $p;
+  $html .= '<form method="post" class="card">' . tok() . '<input type="hidden" name="a" value="home"><h3>Prima pagină</h3><p class="hint">Textele de sus și categoriile din „Pornește de la un șablon”. Cardul deschide galeria pe domeniile categoriei; creionul pune pe ambalaj șablonul ales aici (sau, dacă e gol, un șablon ilustrat din acele domenii, pe folia cea mai apropiată de culoarea dată). Pozele sunt pentru cele 15 categorii inițiale; o categorie nouă apare cu șablonul desenat pe ambalaj.</p>'
+    . '<div class="hgrid"><label>Primul rând<input name="h1a" maxlength="40" value="' . h($H['h1a']) . '"></label><label>Al doilea rând (violet)<input name="h1b" maxlength="40" value="' . h($H['h1b']) . '"></label><label>Textul de sub titlu<input name="sub" maxlength="90" value="' . h($H['sub']) . '"></label></div>'
+    . '<table class="t hc resp"><tr><th>Ordine</th><th>Afișată</th><th>Pe telefon</th><th>Numele</th><th>Produsul</th><th>Domeniile (exact ca în galerie, cu virgulă)</th><th>Codul șablonului</th><th>Culoarea foliei</th><th>Scoate</th></tr>';
+  $rowsH = array_values((array)$H['cats']); $rowsH[] = ['id' => '', 'n' => '', 'prod' => 'maieu', 'secs' => [], 'col' => '', 'tk' => '', 'm' => 0, 'on' => 1];
+  foreach($rowsH as $i => $r){ $f = 'cat[' . $i . ']';
+    $html .= '<tr><td data-l="Ordine"><input name="' . $f . '[o]" value="' . ($i + 1) . '" inputmode="numeric" class="sm"><input type="hidden" name="' . $f . '[id]" value="' . h($r['id'] ?? '') . '"></td>'
+      . '<td data-l="Afișată"><input type="checkbox" name="' . $f . '[on]" value="1"' . (!empty($r['on']) ? ' checked' : '') . ' aria-label="Afișată"></td>'
+      . '<td data-l="Pe telefon"><input type="checkbox" name="' . $f . '[m]" value="1"' . (!empty($r['m']) ? ' checked' : '') . ' aria-label="Pe telefon"></td>'
+      . '<td data-l="Numele"><input name="' . $f . '[n]" maxlength="30" value="' . h($r['n'] ?? '') . '" placeholder="' . ($r['id'] === '' ? 'Categorie nouă' : '') . '"></td>'
+      . '<td data-l="Produsul"><select name="' . $f . '[prod]">' . implode('', array_map(fn($p) => '<option value="' . h($p) . '"' . (($r['prod'] ?? '') === $p ? ' selected' : '') . '>' . h($pn($p)) . '</option>', array_keys($C['products']))) . '</select></td>'
+      . '<td data-l="Domeniile"><input name="' . $f . '[secs]" value="' . h(implode(', ', (array)($r['secs'] ?? []))) . '" placeholder="toate domeniile"></td>'
+      . '<td data-l="Codul șablonului"><input name="' . $f . '[tk]" value="' . h(preg_replace('/^[mco]:/', '', (string)($r['tk'] ?? ''))) . '" placeholder="automat" class="sm2"></td>'
+      . '<td data-l="Culoarea foliei"><input type="color" name="' . $f . '[col]" value="' . h(($r['col'] ?? '') ?: '#ffffff') . '" aria-label="Culoarea foliei preferate"></td>'
+      . '<td data-l="Scoate">' . (($r['id'] ?? '') !== '' ? '<input type="checkbox" name="' . $f . '[del]" value="1" aria-label="Scoate categoria">' : '') . '</td></tr>'; }
+  $html .= '</table><div class="row2"><button class="btn">Salvează prima pagină</button><button class="btn ghost" name="a" value="homereset" onclick="return confirm(\'Revii la textele și categoriile implicite ale primei pagini?\')">Revino la categoriile implicite</button></div></form>';
   $html .= '<form method="post" enctype="multipart/form-data" class="card">' . tok() . '<input type="hidden" name="a" value="add"><h3>Adaugă un model Electric (SVG)</h3><p class="hint">Grafică vectorială, fără imagini incluse, cel mult 400 KB. Culorile se potrivesc la cernelurile voastre; clientul îl mută, îl mărește și îi schimbă culorile.</p>'
     . '<div class="grid"><label>Numele modelului<input name="n" maxlength="40"></label><label>Domeniul<input name="sector" maxlength="40" placeholder="Modele Electric"></label>' . numf('scl', 70, 'Lățimea pe ambalaj (%)') . numf('centre', 55, 'Centrul pe înălțime (%)') . '</div>'
     . '<h4>Pe ce produse</h4><div class="checks">' . implode('', array_map(fn($p) => '<label class="onl"><input type="checkbox" name="prods[]" value="' . h($p) . '"> ' . h($C['products'][$p]['n']) . '</label>', array_keys($C['products']))) . '</div>'
@@ -464,7 +504,7 @@ if($tab === 'modele'){
     foreach($T['own'] as $o) $html .= '<div class="ownc"><img alt="" src="data:image/svg+xml;base64,' . base64_encode($o['svg']) . '"><b>' . h($o['n']) . '</b><small class="mut">' . h($o['sector']) . ' · ' . h(implode(', ', array_map(fn($p) => $C['products'][$p]['n'] ?? $p, $o['prods']))) . '</small><form method="post" onsubmit="return confirm(\'Scoți modelul din galerie?\')">' . tok() . '<input type="hidden" name="a" value="del"><input type="hidden" name="id" value="' . h($o['id']) . '"><button class="btn sm">Scoate</button></form></div>';
     $html .= '</div></div>';
   }
-  page('Modele', $html . '<style>.owng{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ownc{display:grid;gap:4px;border:1px solid #e2e3e6;border-radius:10px;padding:8px}.ownc img{width:100%;aspect-ratio:1;object-fit:contain;background:#f5f5f6;border-radius:6px}</style>');
+  page('Șabloane', $html . '<style>.hc input:not([type=checkbox]):not([type=color]),.hc select{min-width:0;width:100%}.hc td input.sm{width:56px!important}.hc td input.sm2{width:130px!important}.hc td:nth-child(2),.hc td:nth-child(3),.hc td:nth-child(9){text-align:center}.hgrid{display:grid;grid-template-columns:1fr 1fr 2fr;gap:10px}.hgrid input{width:100%}@media (max-width:760px){.hgrid{grid-template-columns:1fr}}.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.owng{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ownc{display:grid;gap:4px;border:1px solid #e2e3e6;border-radius:10px;padding:8px}.ownc img{width:100%;aspect-ratio:1;object-fit:contain;background:#f5f5f6;border-radius:6px}</style>');
 }
 
 if($tab === 'coduri'){
@@ -656,7 +696,7 @@ details summary{cursor:pointer;font-weight:600;margin:8px 0 4px}.radios{display:
 .login{max-width:360px;margin:12vh auto;display:grid;gap:10px}.login h2{margin:0}
 CSS;
   echo '<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . h($title) . ' · Designer de ambalaje</title><style>' . $css . '</style></head><body>';
-  if($nav) echo '<header><b>electric · designer</b><nav>' . implode('', array_map(fn($k, $l) => '<a href="?t=' . $k . '"' . ($tab === $k && !isset($_GET['n']) ? ' class="on"' : '') . '>' . $l . '</a>', ['comenzi', 'cereri', 'produse', 'preturi', 'modele', 'coduri', 'distribuitori', 'utilizatori', 'clienti', 'aprobari', 'chenar', 'setari', 'jurnal'], ['Comenzi', 'Cereri de ofertă', 'Produse', 'Prețuri și formule', 'Modele', 'Coduri', 'Distribuitori', 'Utilizatori', 'Clienți', 'Aprobări', 'Chenar', 'Setări', 'Jurnal'])) . '</nav><span class="sp"></span><a class="xl" href="../" target="_blank">Deschide designerul</a><a class="xl" href="?iesire=1">Ieșire</a></header>';
+  if($nav) echo '<header><b>electric · designer</b><nav>' . implode('', array_map(fn($k, $l) => '<a href="?t=' . $k . '"' . ($tab === $k && !isset($_GET['n']) ? ' class="on"' : '') . '>' . $l . '</a>', ['comenzi', 'cereri', 'produse', 'preturi', 'modele', 'coduri', 'distribuitori', 'utilizatori', 'clienti', 'aprobari', 'chenar', 'setari', 'jurnal'], ['Comenzi', 'Cereri de ofertă', 'Produse', 'Prețuri și formule', 'Șabloane', 'Coduri', 'Distribuitori', 'Utilizatori', 'Clienți', 'Aprobări', 'Chenar', 'Setări', 'Jurnal'])) . '</nav><span class="sp"></span><a class="xl" href="../" target="_blank">Deschide designerul</a><a class="xl" href="?iesire=1">Ieșire</a></header>';
   $err = stripos($flash, 'eroare') !== false || stripos($flash, 'nu am salvat') !== false || stripos($flash, 'NU a') !== false;
   echo '<main>' . ($flash ? '<div class="flash' . ($err ? ' e' : '') . '">' . h($flash) . '</div>' : '') . $body . '</main></body></html>';
   exit;

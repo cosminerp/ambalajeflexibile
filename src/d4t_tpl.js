@@ -332,7 +332,7 @@ function tplConfigure(e, prod){
 /* „Editează modelul”: proiect nou pe produsul ales, cu modelul pe față */
 async function tplOpen(e, opts = {}){
   const prod = opts.prod || e.prod, P = CFG.products[prod];
-  if(!P || !prodOn(P)){ toast('Produsul acestui model nu este disponibil acum.'); return; }
+  if(!P || !prodOn(P)){ toast('Produsul acestui șablon nu este disponibil acum.'); return; }
   await newProject(prod, {blank:true});
   if(prod === e.prod || (e.w && CFG.products[e.prod] && CFG.products[e.prod].kind === P.kind)) tplConfigure(e, prod); else { const f = tplFilm(e, prod); if(f.film === 'custom') setCustomFilm(f.hex); S.film = f.film; fixFilmIn(); }
   const ov = Object.assign({}, tplOv(e) || {}, opts.ov || {});
@@ -343,7 +343,7 @@ async function tplOpen(e, opts = {}){
   S.brandSample = false;
   RT = 'sabloane'; renderRight(); renderLeft(); changed();
   if(location.hash !== '#editor') location.hash = '#editor';
-  setTimeout(() => toast(e.src === 'm' ? 'Modelul e pe ambalaj. Schimbă numele și sloganul în panoul din stânga sau direct pe ambalaj.' : 'Modelul e pe ambalaj. Poți schimba culorile, mări sau muta sigla și adăuga textele tale.', 6500), 400);
+  setTimeout(() => toast(e.src === 'm' ? 'Șablonul e pe ambalaj. Schimbă numele și sloganul în panoul din stânga sau direct pe ambalaj.' : 'Șablonul e pe ambalaj. Poți schimba culorile, mări sau muta sigla și adăuga textele tale.', 6500), 400);
 }
 /* din editor: modelul pe fața curentă, fără să schimbăm produsul (sau ca siglă, din generator) */
 async function tplUseHere(e, opts = {}){
@@ -353,7 +353,7 @@ async function tplUseHere(e, opts = {}){
   if(!opts.asLogo && e.base && S.prod === e.prod){ const f = tplFilm(e, S.prod); if(f.film !== S.film && f.film !== 'custom'){ S.film = f.film; fixFilmIn(); repaintAll(); } }
   S.brandSample = false;
   RT = 'sabloane'; renderRight(); renderLeft(); changed();
-  if(had) toast('Am pus modelul în locul designului de pe această față. Ctrl+Z îl aduce înapoi.', 5000);
+  if(had) toast('Am pus șablonul în locul designului de pe această față. Ctrl+Z îl aduce înapoi.', 5000);
 }
 /* regenerarea din panoul „Modelul ales”: același loc, aceleași cerneluri alese de client */
 async function tplRegen(k, patch){

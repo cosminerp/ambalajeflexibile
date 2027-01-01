@@ -1,9 +1,25 @@
-# Ambalab · designerul de ambalaje Electric SRL (v3.3)
+# Ambalab · designerul de ambalaje Electric SRL (v3.4)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
 sac, sac menajer simplu, sac menajer cu șnur, colțar fast-food, folie la rolă): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
 și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
 vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
+
+## Ce e nou în v3.4
+
+- **Prima pagină după macheta Ambalab** (telefon și calculator): antetul cu sigla Ambalab (sacoșa zâmbăreață, vector în
+  `src/logo.svg`), meniul „Ambalaje”, „Șabloane”, „Cum funcționează”, „Proiectele mele”, „Contul meu”; sus „Tu îl creezi.
+  Noi îl fabricăm.” peste fundalul cu ambalaje, căutarea după afacere și cele două butoane; apoi „Ce vrei să personalizezi?”
+  (cele 8 produse cu poze) și „Pornește de la un șablon” (categoriile de afaceri cu poze, inimă și creion).
+- Pozele (`assets/home/`) sunt decupate din macheta primită, fără textele ei, și mărite de 4 ori cu Real-ESRGAN;
+  macheta rămâne în afara depozitului. Pe telefon se folosesc pozele din macheta de telefon.
+- **Violetul Ambalab** pe tot site-ul (variabilele din `src/style.css`), titlurile în Rubik (inclus în pagină, SIL OFL:
+  `assets/fonts/OFL-Rubik.txt`).
+- **Categoriile** (`CFG.home`, din Administrare → Șabloane → Prima pagină): numele, produsul, domeniile, șablonul pe care îl
+  pune creionul (sau automat, după culoarea foliei), afișarea pe telefon, ordinea; textele de sus. Cardul deschide galeria
+  pe categorie; creionul pune șablonul direct în editor; inima îl salvează la **Favorite** (pe dispozitiv).
+- **Căutarea** găsește fără diacritice și după rădăcina cuvântului („brutarie” → Brutării) și deschide galeria pe
+  produsul cu cele mai multe rezultate. Galeria se numește acum **Șabloane** (`#sabloane`; `#modele` merge în continuare).
 
 ## Ce e nou în v3.3
 
@@ -81,7 +97,8 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 | `src/d2_stage.js` | scena editorului (Fabric.js), încadrarea, zoom, rigle, gesturi |
 | `src/d3_tools.js`, `src/d5_upload.js` | unelte de design, modelul de pornire, încărcarea logo-ului (PNG, JPG, SVG, PDF, AI) și separarea pe culori |
 | `src/d4_mock.js`, `src/d4f_film.js` | randările: relieful foliei, lumina de studio, imprimarea care urmează relieful |
-| `src/d4t_tpl.js`, `src/d7t_gal.js`, `src/vendor/` | modelele: catalogul, desenul pe ambalaj, importul editabil și regenerarea; galeria, previzualizarea, generatorul de siglă |
+| `src/d4t_tpl.js`, `src/d7t_gal.js`, `src/vendor/` | șabloanele: catalogul, desenul pe ambalaj, importul editabil și regenerarea; galeria, favoritele, previzualizarea, generatorul de siglă |
+| `src/d7h_home.js`, `src/logo.svg`, `assets/home/` | prima pagină: titlul, căutarea, produsele, categoriile de șabloane, meniul Ambalaje; sigla Ambalab; pozele din machetă |
 | `src/d6_price.js` | clișeele, verificările de tipar, calculul de preț (identic cu serverul) |
 | `src/d7_ui.js`, `src/d9_main.js` | panourile, bunul de tipar (ecran și PDF vectorial), comanda, clienții, aprobarea externă, evenimentele |
 | `src/d8_api.js` | legătura cu serverul (sau, fără server, varianta demonstrativă), salvarea cu stări și conflicte |
@@ -118,6 +135,7 @@ separate ale pachetului, cu baze de date noi și e-mail simulat; nu trimit nimic
 | `t19` | același proiect dă aceleași clișee și același preț pe telefon, tabletă și desktop |
 | `t20` | verso: acordul cu diferența de preț, „Renunț” fără efect, ascunderea fără pierderea elementelor |
 | `t26` | galeria de modele, filtrele, numele clientului, deschiderea în editor, regenerarea, generatorul de siglă, colțarele 20–90 µm |
+| `t27` | prima pagină după machetă: titlul, căutarea, produsele, categoriile, creionul, favoritele, meniurile, telefonul, fără derulare laterală |
 | `t21` | intrarea din campanie (produs, tiraj, mărime) și cererea de ofertă sub minim |
 | `t22` | bunul de tipar în PDF comparat cu editorul și cu clișeele, pe fiecare familie, pe față și pe ambele fețe |
 | `t23` | formularul de comandă: textul rămâne, cursorul la primul câmp greșit, mesaj la fiecare câmp marcat |

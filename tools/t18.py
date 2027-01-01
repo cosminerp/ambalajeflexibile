@@ -14,7 +14,11 @@ async def main():
         p0 = await pg.evaluate("ELD.CUR ? ELD.CUR.id : null")
         n0 = await pg.evaluate("Object.keys(JSON.parse(localStorage.getItem('eld_projects') || '{}')).length")
         check('fără cont, modelul deschis nu devine proiect și nu primește număr', not p0 and n0 == 0, (p0, n0))
-        check('fără cont, „Proiectele mele” nu apare', not await pg.is_visible('#projBtn'))
+        # v3.4 (macheta): „Proiectele mele” e mereu în antet; fără cont pagina nu arată proiecte, doar îndemnul de a intra în cont
+        await pg.click('#projBtn'); await pg.wait_for_timeout(900)
+        pj = await pg.evaluate("({cards:document.querySelectorAll('#prBody .jc').length, note:!!document.querySelector('#prBody .prnote [data-dist]')})")
+        check('fără cont, „Proiectele mele” nu arată proiecte, doar intrarea în cont', pj['cards'] == 0 and pj['note'], pj)
+        await pg.evaluate("location.hash='#editor'"); await pg.wait_for_timeout(1200)
         check('fără cont, legătura Clienți e ascunsă', not await pg.is_visible('#cliBtn'))
         await pg.click('#distBtn'); await pg.wait_for_timeout(300); await pg.fill('#dMail', 'distribuitor@exemplu.ro'); await pg.fill('#dPass', 'demo2026'); await pg.click('#distF button[type=submit]'); await pg.wait_for_timeout(1500)
         await pg.fill('#pName', 'Proiect în cont'); await pg.wait_for_timeout(1900)

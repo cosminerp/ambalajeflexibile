@@ -119,28 +119,15 @@ const GAMA = [
   {n:'Marcă proprie', t:'De la idee la ambalajul livrat: concept, design 3D, prototip, matriță și producție.', u:'https://electricsrl.ro/marca-proprie', red:1}
 ];
 function renderAlege(){
-  const on = Object.entries(CFG.products).filter(([k,P]) => prodOn(P));
   updProjBtn();
-  $('pgrid').innerHTML = on.map(([k,P]) => {
-    const sz = P.sizes[0], sz2 = P.sizes[P.sizes.length-1], fp = fromPrice(k), {U} = unitOf(P);
-    const dims = P.kind === 'folie' ? `lățime ${sz[0]}–${sz2[0]} mm` : P.sizes.length > 1 ? `${Math.min(...P.sizes.map(z => z[0]))}–${Math.max(...P.sizes.map(z => z[0]))} mm lățime` : `${sz[0]}×${sz[1]} mm`;
-    return `<div class="pcw"><a class="pc" href="#editor" data-start="${k}"><div class="art"><img data-card="${k}" alt="${esc(PNAME2[k] || P.n)}, randare"></div><div class="ft"><h3>${esc(PNAME2[k] || P.n)}</h3><p class="sub">${esc(P.sub || '')}</p>
-      <p class="spec"><b>${P.sizes.length} ${P.sizes.length === 1 ? 'mărime' : 'mărimi'}</b> · ${dims} · minim ${ni(P.moq)} ${U}</p>
-      ${fp ? `<div class="from">de la <b>${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}</b> + TVA</div>` : ''}
-      <span class="pers">Personalizează</span></div></a><button type="button" class="pcsheet" data-tsheet="${k}" aria-label="Fișa tehnică: ${esc(PNAME2[k] || P.n)}">${svgI('ruler', 16)}<span>Fișă tehnică</span></button></div>`;
-  }).join('');
-  $('hxCats').innerHTML = on.map(([k,P]) => { const fp = fromPrice(k), {U} = unitOf(P);
-    return `<a class="hx-cat" href="#editor" data-start="${k}"><img data-card="${k}" alt=""><span><b>${esc(PSHORT[k] || P.n)}</b><small>${fp ? `de la ${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}` : `${P.sizes.length} mărimi`}</small></span></a>`; }).join('');
+  renderHome();
   $('gamaGrid').innerHTML = GAMA.map(x => x.red
     ? `<a class="gm red" href="${x.u}" target="_blank" rel="noopener"><span class="gt2"><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Vezi pe electricsrl.ro ↗</em></span></a>`
-    : `<a class="gm" href="${x.u}" target="_blank" rel="noopener"><img data-ph="${x.ph}" alt="${esc(x.n)}, Electric" width="640" height="360"><span class="gt2"><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Vezi în magazinul Bags to Door ↗</em></span></a>`).join('');
+    : `<a class="gm" href="${x.u}" target="_blank" rel="noopener"><img data-ph="${x.ph}" alt="${esc(x.n)}, Electric" width="640" height="360" loading="lazy"><span class="gt2"><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Vezi în magazinul Bags to Door ↗</em></span></a>`).join('');
   document.querySelectorAll('[data-ph]').forEach(im => { const u = IMG['ph/' + im.dataset.ph]; if(u && im.getAttribute('src') !== u) im.src = u; });
   const mq = CFG.products.maieu, fm = mq && prodOn(mq) ? fromPrice('maieu') : null;
   $('stMeta').innerHTML = fm ? `Exemplu: sacoșă maieu, ${ni(fm.qty)} buc. · ${nf(fm.unit, 4)} lei/buc. + TVA, tipar într-o culoare, clișee incluse, fără transport` : '';
   const th = $('tolHome'); if(th) th.textContent = tolTxt();
-  document.querySelectorAll('[data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, im.closest('.hx-cat') ? 120 : 420); }catch(e){} });
-  renderHomeTpl();
-  requestAnimationFrame(renderHeroTpl);
 }
 /* ===================== EDITOR: PANOUL DIN STÂNGA ===================== */
 let PRICE = null, QTY_CUSTOM = false;
@@ -288,7 +275,7 @@ const CART_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 let RT = 'logo', GTAB = 'forme';
 const KNAME = {text:'Text', shape:'Formă', icon:'Iconiță', logo:'Siglă', qr:'Cod QR', vec:'Siglă', photo:'Imagine', legal:'Banda legală'};
 const RTN = {logo:'Sigla ta', text:'Text', sabloane:'Modele', grafica:'Grafică', culori:'Culori de tipar', straturi:'Straturi', ajutor:'Ajutor', altele:'Altele'};
-const RAIL = [['logo','Logo','img'],['text','Text','text'],['sabloane','Modele','tpl'],['grafica','Grafică','graf'],['culori','Culori','cul'],['straturi','Straturi','layers']];
+const RAIL = [['logo','Logo','img'],['text','Text','text'],['sabloane','Șabloane','tpl'],['grafica','Grafică','graf'],['culori','Culori','cul'],['straturi','Straturi','layers']];
 function objName(o){ if(o.kind === 'text'){ const t = String(o.text || '').replace(/\s+/g, ' ').trim(); return t.length > 28 ? t.slice(0, 27).trimEnd() + '…' : (t || 'Text'); } if(o.kind === 'logo') return 'Siglă ' + (S.brand.name || ''); if(o.meta && o.meta.src) return o.meta.src; if(o.kind === 'icon') return 'Iconiță ' + ((ICONS.find(i => i.n === o.meta?.icon) || {}).l || ''); return KNAME[o.kind] || 'Element'; }
 const isSample = o => !!(o && o.meta && o.meta.sample);
 const railOn = () => { const m = $('edgrid').dataset.mtab; return m === 'produs' ? 'produs' : (cv().getActiveObject() ? '' : RT); };
@@ -1084,8 +1071,8 @@ function renderDist(){
   const db = $('distBtn'); if(!db) return;
   const on = !!(DIST || USER), nm = DIST ? DIST.firma : USER ? (USER.name || USER.email) : '';
   db.classList.toggle('on', on);
-  db.innerHTML = on ? `<span class="av" aria-hidden="true">${esc(firmInitials(nm))}</span><span class="hbl">${esc(nm)}</span>` : `<span class="av" aria-hidden="true">${svgI('user',18)}</span><span class="hbl">Cont</span>`;
-  db.setAttribute('aria-label', on ? `Contul tău: ${nm}` : 'Intră în cont (distribuitori și echipa Electric)');
+  db.innerHTML = on ? `<span class="av" aria-hidden="true">${esc(firmInitials(nm))}</span><span class="hbl">${esc(nm)}</span>` : `<span class="av" aria-hidden="true">${svgI('user',18)}</span><span class="hbl">Contul meu</span>`;
+  db.setAttribute('aria-label', on ? `Contul tău: ${nm}` : 'Contul meu: intră în cont');
   const cb = $('cliBtn'); if(cb) cb.hidden = !(DIST || USER);
   updProjBtn();
 }
@@ -1095,11 +1082,11 @@ let PLIST = null;
 function updProjBtn(list){
   if(list) PLIST = list;
   const acct = !!(DIST || USER), L = PLIST || [], ord = L.filter(p => p.order), b = $('projBtn'); if(!b) return;
-  b.hidden = !acct && !ord.length;
-  const l = b.querySelector('.hbl'); if(l) l.textContent = acct ? 'Proiectele mele' : 'Comenzile mele';
+  b.hidden = false;                                                                  // mereu în antet (macheta); fără cont arată comenzile din acest browser
   $('projN').textContent = acct ? L.length : ord.length;
-  $('needN').textContent = L.filter(p => p.order ? ['oferta','acceptata'].includes(p.order.status) : acct).length;
-  const rs = $('stResume'); if(rs) rs.hidden = !acct;
+  const need = L.filter(p => p.order && ['oferta','acceptata'].includes(p.order.status)).length, nb = $('needN');
+  nb.textContent = need; nb.hidden = !need;
+  b.setAttribute('aria-label', need ? `Proiectele mele, ${need} de plătit` : 'Proiectele mele');
 }
 const refreshProjN = () => DB.listProjects().then(updProjBtn).catch(() => {});
 function distDialog(){
@@ -1206,6 +1193,7 @@ async function renderProiecte(){
   const st = p => { const s = p.order ? STAT[p.order.status] : STAT.lucru; return `<span class="badge ${s[1]}">${s[0]}</span>`; };
   const act = p => p.order ? (['oferta','expirata'].includes(p.order.status) ? `<a class="cta" href="#oferta-${p.order.n}" style="justify-content:center">${p.order.status === 'expirata' ? 'Cumpără din nou' : 'Plătește'}</a>` : `<a class="btn r" href="#comanda-${p.order.n}" style="justify-content:center">Vezi comanda</a>`) : `<button type="button" class="btn r" data-open="${esc(p.id)}" style="justify-content:center">Editează</button>`;
   $('prBody').innerHTML = `<div class="fbar">${[['toate','Toate'],['lucru','În lucru'],['oferte','De plătit'],['comenzi','Comenzi']].map(([k,n]) => `<button type="button" class="f" data-pf="${k}" aria-pressed="${PF===k}">${n} <i>${cnt[k]}</i></button>`).join('')}<span class="sp"></span><input class="in" id="pq" type="search" aria-label="Caută în proiectele tale" placeholder="Caută în proiectele tale" value="${esc(PQ)}" style="max-width:300px;border-radius:999px"><select class="sel" id="psort" aria-label="Ordinea proiectelor" style="max-width:190px;border-radius:999px"><option value="recent" ${PSORT==='recent'?'selected':''}>Cele mai recente</option><option value="nume" ${PSORT==='nume'?'selected':''}>După nume</option></select></div>
+  ${!(DIST || USER) ? `<div class="card cb prnote"><p><b>Proiectele se păstrează în cont.</b> Fără cont vezi aici comenzile plasate din acest browser.</p><button type="button" class="btn blue sm" data-dist="1">${svgI('user', 18)}Intră în cont</button></div>` : ''}
   ${vis.length ? `<div class="jgrid">${vis.map(p => { const P = CFG.products[p.prod] || {}; return `<div class="jc"><div class="art"><img class="b" src="${p.thumb || ''}" alt=""><button type="button" class="menu" data-pmenu="${esc(p.id)}" aria-label="Mai multe">⋯</button></div><div class="bd"><div class="t"><h3>${esc(p.name)}</h3><span class="code">${esc(p.id)}</span></div><div class="m"><span>${esc(p.label || '')} · ${ni(p.qty)} ${P.unit === 'kg' ? 'kg' : 'buc.'}</span></div><div class="m">${st(p)}<span>${when(p.updated)}</span></div><div class="acts"><button type="button" class="obtn" data-dup="${esc(p.id)}" style="justify-content:center">Duplică</button>${act(p)}</div></div></div>`; }).join('')}</div>` : `<div class="card cb">Nu ai încă proiecte aici. <a class="lnk" href="#alege">Creează unul</a>.</div>`}
   <div class="card act"><div class="ch"><h3>Activitate recentă</h3></div><div class="cb">${list.slice().sort((a,b) => b.updated - a.updated).slice(0,3).map(p => `<div class="it"><span class="i" style="background:${(CFG.products[p.prod]||{}).bg}">${svgI(p.order ? 'bag' : 'doc', 18)}</span><div><b>${esc(p.name)}</b><div class="muted">${p.order ? STAT[p.order.status][0] : 'Design salvat'}</div></div></div>`).join('') || '<span class="muted">Nimic încă.</span>'}</div></div>
   ${DB.remote ? `<div class="card cb" style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Lucrezi și pe alt dispozitiv?</b><span class="muted">Îți trimitem pe e-mail linkul către proiectele tale.</span><input class="in" id="mlMail" type="email" placeholder="adresa ta de e-mail" style="max-width:280px"><button type="button" class="btn k" id="mlSend">Trimite linkul</button></div>` : ''}`;
