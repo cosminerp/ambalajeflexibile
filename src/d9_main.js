@@ -27,7 +27,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('#shipRetry')){ readCerere(); ensureShip(true); }
 });
 /* ===================== RUTARE ===================== */
-const VIEWS = ['alege','editor','preview','cerere','oferta','plata','comanda','proiecte','clienti','aprobare'];
+const VIEWS = ['alege','editor','preview','cerere','oferta','plata','comanda','proiecte','clienti','aprobare','cos','grup'];
 let VIEW_NOW = '';
 async function route(){
   const h = location.hash.replace('#','') || 'alege';
@@ -39,7 +39,7 @@ async function route(){
   if(view === 'cerere' && VIEW_NOW !== 'cerere') SHIP = {key:'', r:null};
   VIEW_NOW = view; ROOT.dataset.view = view;
   document.querySelectorAll('.eh2 a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#alege' && ['alege','editor','preview','cerere'].includes(view)));
-  $('crumbT').textContent = {proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat'}[view] || '';
+  $('crumbT').textContent = {proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat', cos:'Coșul', grup:'Comanda'}[view] || '';
   clChip();
   $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
   if(!ROOT.dataset.embed) window.scrollTo(0, 0);
@@ -50,7 +50,10 @@ async function route(){
   if(view === 'proiecte') renderProiecte();
   if(view === 'clienti') renderClienti();
   if(view === 'aprobare') renderAprobare(n);
-  if(['oferta','plata','comanda','alege'].includes(view)) refreshProjN();             // „Comenzile mele” apare după prima comandă
+  if(view === 'cos') renderCos();
+  if(view === 'grup') renderGrup(n);
+  if(view !== 'cerere' && view !== 'cos' && view !== 'grup' && view !== 'editor') CR.cart = false;
+  if(['oferta','plata','comanda','alege','grup'].includes(view)) refreshProjN();             // „Comenzile mele” apare după prima comandă
   if(view === 'oferta' || view === 'plata' || view === 'comanda'){
     let o = null; try{ o = await DB.getOrder(n); }catch(e){}
     if(!o){ $('v-'+view).querySelector('.body,.wrap.body').innerHTML = '<div class="card cb">Nu am găsit această comandă.</div>'; return; }
@@ -230,20 +233,35 @@ $('crSum').addEventListener('click', async e => {
     if(!c.gdpr) return mark([['cGdpr', 'Bifează acordul pentru folosirea datelor.']], 'Bifează acordul pentru folosirea datelor.');
     const btn = e.target.closest('#crSend'), label = btn.innerHTML; btn.disabled = true; btn.textContent = 'Pregătim comanda…';
     try{
-      const pl = plateList(), thumb = await mockPNG('f', 420);
-      btn.textContent = 'Pregătim fișierele de tipar…'; const outlined = await outlineTexts(); await prodPhotoSeps();
-      const files = {front:C.f.getObjects().length ? compositeFile('f') : null, back:S.sides === 2 && C.b.getObjects().length ? compositeFile('b') : null,
-        plates:pl.map(p => ({side:p.side, ink:p.ink, name:inkById(p.ink)?.n, ref:inkById(p.ink)?.ref, hex:inkHex(p.ink), raster:p.raster, ang:p.ang, w:p.w, h:p.h, svg:plateSvg(p)})), outlined};
-      clearOutlines(); clearProdSeps();
-      const js = jobSpec(), spec = {prod:S.prod, label:geo().label, mat:S.mat, thick:S.thick, film:S.film, filmHex:js.filmHex, filmIn:js.filmIn, filmInHex:js.filmInHex, var:S.var || '', qty:S.qty, btd:!!S.btd, sides:S.sides === 2 ? 2 : 1, grams:+gramsNow().toFixed(2), inks:[...new Set(pl.map(p => inkHex(p.ink)))],
-        imp:(() => { const f = pl.filter(p => p.side==='f').length, b = pl.filter(p => p.side==='b').length; return f && b ? `Față și verso · ${f}+${b} culori` : `${f ? 'Față' : 'Verso'} · ${f||b} ${(f||b)===1?'culoare':'culori'}`; })()};
-      btn.textContent = 'Pregătim bunul de tipar…';
-      if(!BATBASE) BATBASE = await batBase();
-      const bat = b64(await batPdf(batWithSig(BATBASE, batWho())));
-      await saveNow();
-      const o = await DB.createOrder({bat, batBy:batWho(), projectId:CUR.id, name:S.name, client:Object.assign({tip:CR.tip}, c), delivery:CR.delivery, job:jobSpec(), spec, thumb, files, design:designState(), customInks:S.custom || [], checkout:true, consent:{bat:true, terms:true}, payMethod:CR.pay, code:(PRICE && PRICE.code && PRICE.code.ok) ? PRICE.code.code : '',
-        proofId:PROOF.id, sig:$('sigPad').toDataURL('image/png'), signer:{nume:c.nume, firma:CR.tip === 'pj' ? c.firma : ''}, expect:{total:CRTOT ? CRTOT.total : null}});
-      CUR.orderN = o.n; await saveNow(true).catch(() => {});      // comanda e deja înregistrată; serverul a legat-o de proiect
+      /* o comandă din starea curentă a editorului (pentru coș: câte una pe produs, în același grup) */
+      const placeOne = async (ex = {}) => {
+        const pl = plateList(), thumb = await mockPNG('f', 420);
+        btn.textContent = 'Pregătim fișierele de tipar…'; const outlined = await outlineTexts(); await prodPhotoSeps();
+        const files = {front:C.f.getObjects().length ? compositeFile('f') : null, back:S.sides === 2 && C.b.getObjects().length ? compositeFile('b') : null,
+          plates:pl.map(p => ({side:p.side, ink:p.ink, name:inkById(p.ink)?.n, ref:inkById(p.ink)?.ref, hex:inkHex(p.ink), raster:p.raster, ang:p.ang, w:p.w, h:p.h, svg:plateSvg(p)})), outlined};
+        clearOutlines(); clearProdSeps();
+        const js = jobSpec(), spec = {prod:S.prod, label:geo().label, mat:S.mat, thick:S.thick, film:S.film, filmHex:js.filmHex, filmIn:js.filmIn, filmInHex:js.filmInHex, var:S.var || '', qty:S.qty, btd:!!S.btd, sides:S.sides === 2 ? 2 : 1, grams:+gramsNow().toFixed(2), inks:[...new Set(pl.map(p => inkHex(p.ink)))],
+          imp:(() => { const f = pl.filter(p => p.side==='f').length, b = pl.filter(p => p.side==='b').length; return f && b ? `Față și verso · ${f}+${b} culori` : `${f ? 'Față' : 'Verso'} · ${f||b} ${(f||b)===1?'culoare':'culori'}`; })()};
+        btn.textContent = 'Pregătim bunul de tipar…';
+        if(!BATBASE) BATBASE = await batBase();
+        const bat = b64(await batPdf(batWithSig(BATBASE, batWho())));
+        await saveNow();
+        const o = await DB.createOrder({bat, batBy:batWho(), projectId:CUR.id, name:S.name, client:Object.assign({tip:CR.tip}, c), delivery:CR.delivery, job:jobSpec(), spec, thumb, files, design:designState(), customInks:S.custom || [], checkout:true, consent:{bat:true, terms:true}, payMethod:CR.pay, code:(PRICE && PRICE.code && PRICE.code.ok) ? PRICE.code.code : '',
+          proofId:PROOF.id, sig:$('sigPad').toDataURL('image/png'), signer:{nume:c.nume, firma:CR.tip === 'pj' ? c.firma : ''}, expect:ex.group ? null : {total:CRTOT ? CRTOT.total : null}, group:ex.group || ''});
+        CUR.orderN = o.n; await saveNow(true).catch(() => {});      // comanda e deja înregistrată; serverul a legat-o de proiect
+        return o;
+      };
+      if(cartMode()){
+        const {gid, g} = await submitCart(c, placeOne, btn);
+        Object.assign(PROOF, {key:'', id:0, rev:'', ver:0}); resetApproval();
+        if(CRTOT && Math.abs(g.total - CRTOT.total) > 0.005){ location.hash = '#grup-' + gid; toast(`Totalul comenzii s-a actualizat la ${nf(g.total)} lei. Verifică-l înainte de plată.`); return; }
+        if(CR.pay !== 'card'){ location.hash = '#grup-' + gid; return; }
+        btn.textContent = 'Te ducem la plată…';
+        const gr = await DB.groupPay(gid);
+        if(gr.redirect){ (window.top || window).location.href = gr.redirect; return; }
+        location.hash = '#grup-' + gid; return;
+      }
+      const o = await placeOne();
       Object.assign(PROOF, {key:'', id:0, rev:'', ver:0}); resetApproval();          // proba semnată s-a consumat: următoarea comandă cere o probă nouă
       if(CR.pay !== 'card'){ location.hash = '#comanda-' + o.n; return; }
       btn.textContent = 'Te ducem la plată…';
@@ -283,7 +301,7 @@ $('plLeft').addEventListener('click', async e => { if(e.target.id === 'plDemo'){
 /* ===================== EVENIMENTE: EDITOR ===================== */
 $('pName').addEventListener('input', e => { S.name = e.target.value || 'Proiect fără nume'; S.nameAuto = false; saveCur(); });
 $('btnPrev').onclick = () => { cv().discardActiveObject(); cv().requestRenderAll(); location.hash = '#preview'; };
-$('btnOrder').onclick = () => goBuy();
+$('btnOrder').onclick = () => CART.length ? goCartCheckout() : goBuy();            // cu produse în coș: finalizarea coșului
 $('ckline').addEventListener('click', e => { if(e.target.closest('#ckBtn')) showChecks(); });
 $('dlgB').addEventListener('click', e => { const a = e.target.closest('[data-ckact]'); if(!a) return;
   if(a.dataset.ckact === 'logo'){ closeDlg(); if(VIEW_NOW !== 'editor') location.hash = '#editor'; setSide('f'); openTool('logo'); setTimeout(() => $('fileIn').click(), 0); }
@@ -720,6 +738,7 @@ $('dlgB').addEventListener('click', e => { if(!e.target.closest('#aOpen')) retur
 async function start(hot){
   $('logoImg').src = IMG['logo-h'] || IMG.logo; $('logoImg2').src = IMG.logo;
   { const y = $('efYear'); if(y) y.textContent = new Date().getFullYear(); }
+  updCartBtn();
   try{ const c = await DB.config(); if(c && c.cfg){ CFG = Object.assign(CFG, c.cfg); PAY = c.pay; SELLER = c.seller; DIST = c.dist; } }catch(e){ console.warn('config', e); }
   if(!API) await DB.me();
   renderDist();

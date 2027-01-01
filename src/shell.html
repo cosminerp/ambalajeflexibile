@@ -27,6 +27,7 @@ __STYLE__
 </nav>
 <div class="eh-r">
 <a class="hb" href="#proiecte" id="projBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="hbl">Proiectele mele</span><i id="projN">0</i><b id="needN" hidden>0</b></a>
+<a class="hb" href="#cos" id="cartBtn" hidden aria-label="Coșul"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg><span class="hbl">Coș</span><i id="cartN">0</i></a>
 <a class="hb" href="#clienti" id="cliBtn" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg><span class="hbl">Clienți</span></a>
 <button class="avatar" type="button" id="distBtn" data-dist="1"><span id="distL">Intră</span></button>
 <button class="hb ic burger" id="burger" type="button" aria-label="Meniul site-ului Electric" aria-expanded="false" aria-controls="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -64,7 +65,7 @@ __STYLE__
 <ol class="how">
 <li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg></span><b>Alegi ambalajul</b><span>Plic de curierat, sacoșă, sac sau sac menajer, în mărimile standard.</span></li>
 <li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg></span><b>Pui sigla ta</b><span>Încarci logo-ul sau îl compui din text și iconițe. Vezi ambalajul exact cum iese.</span></li>
-<li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m15 17 2 2 4-4"/></svg></span><b>Alegi materialul și cantitatea</b><span>Prețul se recalculează pe loc, cu clișeele și pregătirea graficii incluse.</span></li>
+<li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m15 17 2 2 4-4"/></svg></span><b>Alegi mărimile și cantitatea</b><span>Poți pune același design pe mai multe mărimi și produse, în același coș. Prețul se recalculează pe loc, cu clișeele incluse.</span></li>
 <li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15l2 2 4-4"/></svg></span><b>Aprobi și plătești</b><span>Verifici bunul de tipar, semnezi online și plătești cu cardul sau prin transfer bancar.</span></li>
 </ol>
 </div>
@@ -129,7 +130,7 @@ __STYLE__
 </div>
 </section>
 <aside class="panel ppanel" id="pLeft" aria-label="Produsul și prețul"></aside>
-<div class="pbar" id="pbar"><div class="pbtop"><span class="pbq" id="pbQty"></span><span class="ckline" id="ckline"></span></div><div class="pbmain"><div class="buyi" id="buyInfo"></div><button class="cta buy" type="button" id="btnOrder"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Comandă</span></button></div></div>
+<div class="pbar" id="pbar"><div class="pbtop"><span class="pbq" id="pbQty"></span><span class="ckline" id="ckline"></span></div><div class="pbmain"><div class="buyi" id="buyInfo"></div><button class="btn cartb" type="button" id="btnCart" aria-label="Adaugă în coș"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg><span>Adaugă în coș</span></button><button class="cta buy" type="button" id="btnOrder"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Comandă</span></button></div></div>
 <div class="msum" id="msum"><button type="button" class="msp" data-mt="produs" id="msumP"><span id="pbSum"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="btn blue" id="msumLogo" data-rt="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg><span>Pune sigla ta</span></button></div>
 <nav class="mtools" id="mtabs" aria-label="Unelte"></nav>
 <div class="sheethd" id="sheethd"><h2 id="sheetT">Unelte</h2><button type="button" class="tb" id="sheetDone" aria-label="Închide și înapoi la ambalaj"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -178,6 +179,16 @@ __STYLE__
   <div class="wrap body" id="apBody"></div>
 </section>
 
+<!-- COȘUL -->
+<section class="view" id="v-cos" hidden>
+  <div class="phead"><div class="wrap"><div><h1>Coșul tău</h1><p>Același design pe mai multe mărimi și produse, într-o singură comandă, cu o singură livrare și o singură plată.</p></div><span class="sp"></span><a class="btn" href="#editor">Înapoi la design</a></div></div>
+  <div class="wrap body" id="cosBody"></div>
+</section>
+<!-- COMANDA GRUPATĂ (coșul trimis) -->
+<section class="view" id="v-grup" hidden>
+  <div class="phead"><div class="wrap"><div><h1>Comanda ta</h1><p id="grSub">Toate produsele din coș, într-o singură comandă.</p></div></div></div>
+  <div class="wrap body" id="grBody"></div>
+</section>
 <!-- PROIECTELE MELE -->
 <section class="view" id="v-proiecte" hidden>
   <div class="phead"><div class="wrap"><div><h1>Proiectele mele</h1><p>Redeschide un design, creează o copie sau verifică stadiul unei comenzi.</p></div><span class="sp"></span><button class="btn r" type="button" data-new="1">+ Proiect nou</button></div></div>

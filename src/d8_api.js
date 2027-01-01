@@ -24,7 +24,17 @@ function codeLocal(code, net){
   return {ok:true, code:c, type:d.type, value:d.value, disc:+disc.toFixed(2), label:d.label, msg:''};
 }
 const platesFor = job => (job.plates || []).map(p => { const pw = p.w + 2*CFG.plateMargin, ph = p.h + 2*CFG.plateMargin, cm2 = pw*ph/100; return Object.assign({}, p, {pw, ph, cm2, cost:Math.max(CFG.plateMin, cm2*CFG.plateCm2)}); });
+/* prețul unei lucrări oarecare (coșul are rânduri cu alt produs sau altă mărime decât editorul): S ia temporar datele lucrării */
+const JOBK = ['prod','size','var','mat','thick','film','filmHex','filmIn','filmInHex','btd'];
 function calcLocal(job){
+  if(job && job.prod && JOBK.some(k => job[k] !== undefined && job[k] !== S[k])){
+    const keep = {}; for(const k of JOBK) keep[k] = S[k];
+    for(const k of JOBK) if(job[k] !== undefined) S[k] = job[k];
+    try{ return calcLocal0(job); } finally { Object.assign(S, keep); }
+  }
+  return calcLocal0(job);
+}
+function calcLocal0(job){
   const pl = platesFor(job), r = calc(job.qty, pl), P = CFG.products[S.prod];
   const qs = P.tiers.concat(P.tiers.includes(job.qty) ? [] : [job.qty]).sort((a,b) => a-b);
   r.tiers = qs.map(q => ({q, unit:calc(q, pl).unit}));
@@ -61,7 +71,36 @@ const DB = {
   },
   async config(){ return API ? call('/config') : null; },
   async quote(job, code){ if(API) return call('/quote', Object.assign({}, job, code ? {code} : {})); const r = calcLocal(job); if(code) r.code = codeLocal(code, r.net); return r; },
-  async ship(job, delivery, client){ if(API) return call('/ship', {job, delivery, client}); const r = calcLocal(job); return shipLocal(r.kg*1.04, delivery); },
+  async ship(job, delivery, client, more){ if(API) return call('/ship', Object.assign({job, delivery, client}, more && more.length ? {more} : {})); const kg = calcLocal(job).kg + (more || []).reduce((t, j) => t + calcLocal(j).kg, 0); return shipLocal(kg*1.04, delivery); },
+  /* coșul: comenzi grupate (aceleași reguli ca serverul: o livrare pentru toată greutatea, pe prima comandă; o singură plată) */
+  async groupStart(){ if(API) return (await call('/groups', {})).group.id; const n = (store.get('eld_gseq') || 100) + 1; store.set('eld_gseq', n); const G = store.get('eld_groups') || {}, id = 'G-' + n; G[id] = {id, status:'deschis', orders:[], created:Date.now()}; store.set('eld_groups', G); return id; },
+  async groupClose(id){
+    if(API) return (await call('/groups/' + id + '/close', {})).group;
+    const G = store.get('eld_groups') || {}, g = G[id], all = store.get('eld_orders') || {}; if(!g) throw new Error('Comanda nu a fost găsită.');
+    if(g.status === 'deschis'){
+      const os = g.orders.map(n => all[n]).filter(Boolean), first = os[0], kg = os.reduce((t, o) => t + (o.kg || 0), 0), sh = shipLocal(kg, first.delivery.method);
+      if(!sh.ok) throw new Error(sh.label + '. Alege alt mod de livrare.');
+      let tot = 0;
+      os.forEach((o, i) => { const ship = i === 0 ? (sh.cost || 0) : 0, p = o.price; p.ship = ship; p.vat = r2((p.netAfter + ship)*CFG.vat/100); p.total = r2(p.netAfter + ship + p.vat);
+        o.delivery = i === 0 ? {method:first.delivery.method, label:sh.label, cost:ship, grp:id} : {method:first.delivery.method, label:'în aceeași livrare cu ' + first.id, cost:0, grp:id}; tot += p.total; });
+      store.set('eld_orders', all); Object.assign(g, {status:'inchis', total:r2(tot), ship:{label:sh.label, cost:sh.cost || 0}}); store.set('eld_groups', G);
+    }
+    return DB.getGroup(id);
+  },
+  async getGroup(id){
+    if(API) return (await call('/groups/' + id)).group;
+    const g = (store.get('eld_groups') || {})[id], all = store.get('eld_orders') || {}; if(!g) return null;
+    const os = g.orders.map(n => all[n]).filter(Boolean);
+    return {id, status:g.status, total:g.total ?? r2(os.reduce((t, o) => t + o.price.total, 0)), ship:g.ship || null, paid:!!g.paid,
+      orders:os.map(o => ({n:o.n, id:o.id, offer:o.offer, name:o.name, status:o.status, label:o.spec.label, qty:o.spec.qty, total:o.price.total, net:o.price.net, ship:o.price.ship, payMethod:o.payMethod, thumb:o.thumb}))};
+  },
+  async groupPay(id){
+    if(API) return call('/groups/' + id + '/pay', {});
+    const g = await DB.getGroup(id); if(!g) throw new Error('Comanda nu a fost găsită.');
+    for(const o of g.orders) if(['oferta','acceptata'].includes(o.status)) await DB.pay(o.n);
+    return {status:null};
+  },
+  async demoPaidGroup(id){ const g = await DB.getGroup(id); for(const o of g.orders) if(['oferta','acceptata'].includes(o.status)) await DB.demoPaid(o.n); const G = store.get('eld_groups') || {}; if(G[id]){ G[id].paid = {provider:'demo', at:Date.now()}; store.set('eld_groups', G); } return DB.getGroup(id); },
   async login(email, pass){
     if(API){ const r = await call('/dist/login', {email, pass}); store.set('eld_dist', r.token); DIST = r.dist; PAY = r.dist ? r.dist.pay : null; USER = r.user || null; return DIST || USER; }
     if(String(email).trim().toLowerCase() === DEMO.dist.email && pass === DEMO.dist.pass){ store.set('eld_dist', 'demo'); DIST = DEMO.dist.d; PAY = DIST.pay; USER = DEMO.user; return DIST; }
@@ -138,6 +177,7 @@ const DB = {
     if(pr.rev !== demoRev(payload.job, payload.design, payload.customInks)) throw new Error('Proiectul s-a schimbat după generarea bunului de tipar. Verifică noua versiune și semnează din nou.');
     if(!/^data:image\/png;base64,/.test(payload.sig || '')) throw new Error('Lipsește semnătura. Semnează bunul de tipar și încearcă din nou.');
     const r = calcLocal(payload.job), kg = r.kg*1.04, sh = shipLocal(kg, payload.delivery);
+    const G = payload.group ? (store.get('eld_groups') || {}) : null; if(G && (!G[payload.group] || G[payload.group].status !== 'deschis')) throw new Error('Coșul nu mai este valabil. Reîncarcă pagina și încearcă din nou.');
     if(!sh.ok) throw new Error(sh.label + '. Alege alt mod de livrare.');
     const cd = payload.code ? codeLocal(payload.code, r.net) : null; if(cd && !cd.ok) throw new Error(cd.msg);
     const pm = payload.payMethod, allowed = PAY || ['card', 'op']; if(!allowed.includes(pm)) throw new Error('Alege o metodă de plată.');
@@ -149,6 +189,7 @@ const DB = {
       dist:DIST ? {id:0, firma:DIST.firma, disc:DIST.disc} : null, pay:pm === 'termen' ? {provider:'termen', due:Date.now() + DIST.termDays*864e5, days:DIST.termDays} : null,
       consent:payload.consent || null, bat:payload.bat ? {by:payload.batBy || '', t:Date.now()} : null, events:[{t:Date.now(), s:'oferta'}],
       proof:{id:pr.id, ver:pr.ver, rev:pr.rev, signedAt:Date.now(), by:[payload.signer && payload.signer.nume, payload.signer && payload.signer.firma].filter(Boolean).join(', ')}};
+    o.kg = kg; if(G){ o.grp = payload.group; G[payload.group].orders.push(n); store.set('eld_groups', G); }
     pr.status = 'semnata'; pr.order = n; store.set('eld_proofs', proofs);
     const all = store.get('eld_orders') || {}; all[n] = o; store.set('eld_orders', all);
     return o;

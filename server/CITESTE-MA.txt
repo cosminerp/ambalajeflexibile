@@ -21,6 +21,10 @@ Ce e nou în v3.1
 - Fișa tehnică a produsului (desen cotat + date), în previzualizare și pe cardurile din catalog, descărcabilă în PDF.
 - Sigla Bags to Door oficială în chenar.
 - Designul mutat pe alt produs sau pe altă mărime se scalează proporțional cu zona de tipar.
+- Coșul: mai multe mărimi și produse cu același design într-o singură comandă. Pe server devin comenzi obișnuite legate
+  într-un grup (vezi „Coș G-…” în administrare): transportul o singură dată, pe prima comandă; o singură plată.
+  Plata cu cardul pentru un coș: Stripe = o sesiune cu toate comenzile; BT iPay = o plată cu totalul. De verificat
+  cu un cont de test al procesatorului înainte de lansare (nu a putut fi încercată aici, fără conturi reale).
 
 Ce e nou în v3.0
 ----------------

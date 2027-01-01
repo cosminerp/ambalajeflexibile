@@ -29,6 +29,13 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 - Sigla Bags to Door din chenar: cea oficială, de pe bagstodoor.ro.
 - Mutarea designului pe alt produs sau altă mărime îl scalează proporțional cu zona de tipar (aceleași margini în
   procente); înapoi pe primul ambalaj revine exact cum era.
+- Coșul (d7b_cart.js): în panoul produsului se bifează mărimi în plus; „Adaugă în coș” pune fiecare mărime cu designul
+  scalat proporțional; „Pune același design și pe…” trece editorul pe alt produs. Pagina Coș are cantitatea și prețul pe
+  fiecare rând. Finalizarea: datele și livrarea o dată, câte un bun de tipar pe produs (aprobat cu aceeași semnătură),
+  o singură plată. Pe server, comenzile din coș formează un grup (`/groups`, `/groups/{id}/close`, `/groups/{id}/pay`):
+  transportul se calculează o dată, pentru toată greutatea, pe prima comandă; e-mailurile pleacă la închidere; plata cu
+  cardul e una singură (Stripe: o sesiune cu câte un rând pe comandă; BT iPay: o plată cu totalul), iar la confirmare
+  fiecare comandă se marchează plătită. Codurile de reducere se folosesc doar la comenzile cu un singur produs.
 
 ## Structura
 
@@ -77,6 +84,8 @@ separate ale pachetului, cu baze de date noi și e-mail simulat; nu trimit nimic
 | `t21` | intrarea din campanie (produs, tiraj, mărime) și cererea de ofertă sub minim |
 | `t22` | bunul de tipar în PDF comparat cu editorul și cu clișeele, pe fiecare familie, pe față și pe ambele fețe |
 | `t23` | formularul de comandă: textul rămâne, cursorul la primul câmp greșit, mesaj la fiecare câmp marcat |
+| `t24` | coșul în pagină: mărimi în plus scalate proporțional, același design pe alt produs, pagina Coș, o finalizare, o plată |
+| `t25` | coșul pe server: grupul, transportul o dată pe toată greutatea, e-mailurile la închidere, plata prin OP |
 | `diagnostic.py` | suita de reproducere a defectelor din auditul de interfață |
 | `matrix.py`, `axe.py` | capturi și măsurători la 13 dimensiuni de ecran; verificarea automată de accesibilitate (WCAG 2.2 A/AA) |
 

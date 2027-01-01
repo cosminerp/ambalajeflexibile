@@ -213,7 +213,7 @@ const QST = {key:'', busy:false, err:''};
 const quoteKey = () => JSON.stringify([jobSpec(), S.code || '', DIST ? DIST.email : '', CFG.v || 0]);
 const priceOk = () => !!(PRICE && PRICE._key === QST.key && QST.key === quoteKey() && !QST.err && !QST.busy);
 function invalidatePrice(){ const k = quoteKey(); if(k === QST.key && (PRICE || QST.busy)) return; QST.key = k; QST.err = ''; PRICE = null; gateOrder(); }
-function gateOrder(){ const b = $('btnOrder'); if(!b) return; const e = lastChecks.some(c => c.l === 'e'); b.disabled = e || !priceOk(); b.title = e ? 'Rezolvă întâi verificările marcate cu roșu' : !priceOk() ? 'Așteptăm prețul confirmat' : ''; const bi = $('buyInfo'); if(bi) bi.innerHTML = buyBarHtml(); }
+function gateOrder(){ const b = $('btnOrder'); if(!b) return; { const l = b.querySelector('span'); if(l) l.textContent = CART.length ? `Finalizează coșul (${CART.length})` : 'Comandă'; const c = $('btnCart'); if(c){ c.disabled = lastChecks.some(x => x.l === 'e') || !priceOk(); const cl = c.querySelector('span'), ct = CARTX.size ? `Adaugă ${CARTX.size + 1} mărimi în coș` : 'Adaugă în coș'; if(cl) cl.textContent = ct; c.setAttribute('aria-label', ct); } } const e = lastChecks.some(c => c.l === 'e'); b.disabled = !CART.length && (e || !priceOk()); b.title = e ? 'Rezolvă întâi verificările marcate cu roșu' : !priceOk() ? 'Așteptăm prețul confirmat' : ''; const bi = $('buyInfo'); if(bi) bi.innerHTML = buyBarHtml(); }
 const PSHORT = {plic:'Plic curier', maieu:'Maieu', banana:'Banană', sac:'Sac', menajer:'Sac menajer', snur:'Sac cu șnur', folie:'Folie'};
 const PNAME2 = {plic:'Plic de curierat', maieu:'Sacoșă maieu', banana:'Sacoșă banană', sac:'Sac plat', menajer:'Sac menajer simplu', snur:'Sac menajer cu șnur', folie:'Folie la rolă'};
 const PNOUN = {plic:'plic', maieu:'sacoșă', banana:'sacoșă', sac:'sac', menajer:'sac', snur:'sac', folie:'folie'};
@@ -261,6 +261,7 @@ function renderLeft(){
   $('pLeft').innerHTML = `<div class="ptiles" role="radiogroup" aria-label="Produsul">${Object.entries(CFG.products).filter(([k,p]) => prodOn(p)).map(([k,p]) => `<button type="button" class="ptile" data-prod="${k}" role="radio" aria-checked="${k===S.prod}"><img data-tile="${k}" alt="">${esc(PSHORT[k] || p.n)}</button>`).join('')}</div>
   <div class="phd"><h2>${esc(PNAME2[S.prod] || P.n)}</h2><small>${esc(P.sub)}</small></div>
   <label class="fld"><span class="fl2">Dimensiune${fo ? '' : ', lățime × lungime'}</span><select id="selSize">${P.sizes.map((z,i) => `<option value="${i}" ${i===S.size?'selected':''}>${esc(sizeLabel(P, z))}</option>`).join('')}</select></label>
+  ${cartSizesHtml()}
   ${P.vars && P.vars.length > 1 ? `<div class="seg2" role="radiogroup" aria-label="Varianta">${P.vars.map(v => `<button type="button" data-var="${v.id}" role="radio" aria-checked="${v.id===S.var}">${esc(v.n)}<small>${esc(v.sub || '')}</small></button>`).join('')}</div>` : ''}
   <div class="fgrid2">
     <label class="fld"><span class="fl2">Material</span><select id="selMat">${mats.map(m => `<option value="${m}" ${m===S.mat?'selected':''}>${esc(matShort(m))}</option>`).join('')}</select></label>
@@ -671,12 +672,12 @@ const PAYI = {card:['Card bancar', () => `Pe pagina securizată a ${CFG.payProvi
   op:['Ordin de plată, cu factură proformă', () => `Primești proforma pe e-mail și o descarci imediat. Producem după ce intră banii (proforma e valabilă ${(SELLER && SELLER.opDays) || 5} zile lucrătoare).`],
   termen:['Ordin de plată la termen', () => { const d = new Date(Date.now() + ((DIST && DIST.termDays) || 30)*864e5); return `Comanda intră direct în producție; plătești până la ${d.toLocaleDateString('ro-RO')} (${(DIST && DIST.termDays) || 30} zile).${DIST && DIST.limit > 0 ? ` Plafon: ${nf(DIST.limit)} lei, din care ai de plătit ${nf(DIST.open)} lei.` : ''}`; }]};
 function payList(){ return (PAY && PAY.length ? PAY : ['card', 'op']).filter(m => m !== 'termen' || DIST); }
-function shipKey(){ const c = CR.c || {}; return [CR.delivery, c.jud, c.oras, S.prod, S.size, S.mat, S.thick, S.qty, S.var].join('|'); }
+function shipKey(){ const c = CR.c || {}; return [CR.delivery, c.jud, c.oras, S.prod, S.size, S.mat, S.thick, S.qty, S.var, cartExtra().map(x => x.id + ':' + x.qty).join(',')].join('|'); }
 async function ensureShip(force){
   const k = shipKey(); if(SHIP.key === k && !force && !(SHIP.r && SHIP.r.err)) return; SHIP = {key:k, r:null};
   if(VIEW_NOW === 'cerere') renderCrSum();
   const lim = new Promise((_, no) => setTimeout(() => no(new Error('serverul nu a răspuns la timp')), 12000));
-  try{ const r = await Promise.race([DB.ship(jobSpec(), CR.delivery, CR.c || {}), lim]); if(SHIP.key === k){ SHIP.r = r; renderCrSum(); } }
+  try{ const r = await Promise.race([DB.ship(jobSpec(), CR.delivery, CR.c || {}, cartExtra().map(x => Object.assign({}, x.job, {qty:x.qty}))), lim]); if(SHIP.key === k){ SHIP.r = r; renderCrSum(); } }
   catch(e){ if(SHIP.key === k){ SHIP.r = {ok:false, err:true, label:e.message}; renderCrSum(); } }
 }
 /* Finalizarea, pe o singură pagină cu secțiuni separate: 1 date și livrare, 2 bun de tipar (ecranul de verificare și semnare),
@@ -689,7 +690,7 @@ const DMI = {fan:['truck','FAN Courier'], pallex:['truck','Palet'], ridicare:['p
 async function renderCerere(){
   const proofReady = ensureProof();
   if(PROOF.key !== revKey()) resetApproval();
-  const P = CFG.products[S.prod], r = PRICE, kg = (r ? r.kg : 0)*1.04, fanOk = kg <= CFG.ship.fanMaxKg, c = CR.c || {};
+  const P = CFG.products[S.prod], r = PRICE, kg = ((r ? r.kg : 0) + cartExtra().reduce((t, x) => t + (x.kg || 0), 0))*1.04, fanOk = kg <= CFG.ship.fanMaxKg, c = CR.c || {};
   if(CR.delivery === 'fan' && !fanOk) CR.delivery = 'pallex';
   const pays = payList(); if(!pays.includes(CR.pay)) CR.pay = pays[0];
   if(DIST && !CR.distFill){ CR.distFill = 1; CR.tip = 'pj'; CR.c = c; Object.assign(c, {firma:c.firma || DIST.firma, cui:c.cui || DIST.cui, nume:c.nume || DIST.nume, tel:c.tel || DIST.tel, mail:c.mail || DIST.email}); }
@@ -733,15 +734,16 @@ async function renderCrSum(fresh){
   if(!r || !priceOk()){ $('crSum').innerHTML = QST.err ? `<div class="cb"><p class="err" role="alert">Nu am primit prețul (${esc(QST.err)}).</p><button type="button" class="btn" id="qRetry">Reîncearcă</button> <a class="lnk" href="#editor">Înapoi la proiect</a></div>` : '<div class="cb" role="status">Recalculăm prețul…</div>'; return; }
   const two = P.kind !== 'folie', thk = JSON.stringify([S.prod, S.size, S.film, S.mat, S.sides, sideObjs('f').length, sideObjs('b').length, S.name]);
   if(fresh || CRTH.key !== thk){ const [tf, tb] = await Promise.all([mockPNG('f', 300), two ? mockPNG('b', 300) : null]); CRTH = {key:thk, f:tf, b:tb}; }
-  const sh = SHIP.key === shipKey() ? SHIP.r : null, ship = sh && sh.ok ? sh.cost : null, t = totalsOf(r, ship || 0), cd = r.code && r.code.ok ? r.code : null;
+  const sh = SHIP.key === shipKey() ? SHIP.r : null, ship = sh && sh.ok ? sh.cost : null, xs = cartExtra(), t = xs.length ? cartTotals(r, ship || 0) : totalsOf(r, ship || 0), cd = !xs.length && r.code && r.code.ok ? r.code : null;
   const ready = sh && sh.ok, card = CR.pay === 'card', shErr = sh && !sh.ok;
   if(ready) CRTOT = t;
   const label = !sh ? 'Calculăm transportul…' : shErr ? 'Alege o livrare disponibilă' : card ? svgI('lock',18) + 'Plătește ' + nf(t.total) + ' lei' : CR.pay === 'op' ? 'Trimite comanda și primește proforma' : 'Trimite comanda';
-  $('crSum').innerHTML = `<div class="ch"><h3>Comanda ta</h3><a class="lnk" href="#editor">${svgI('edit',16)} Modifică</a></div><div class="cb">
+  $('crSum').innerHTML = `<div class="ch"><h3>Comanda ta</h3><a class="lnk" href="${xs.length ? '#cos' : '#editor'}">${svgI('edit',16)} ${xs.length ? 'Modifică coșul' : 'Modifică'}</a></div><div class="cb">
     <div class="thumbs2"><figure><img src="${CRTH.f}" alt="Fața ambalajului"><figcaption>Față<small>${culTxt(pl.filter(p => p.side === 'f').length).replace(' de tipar', '')}</small></figcaption></figure>${CRTH.b ? `<figure><img src="${CRTH.b}" alt="Verso-ul ambalajului"><figcaption>Verso<small>${S.sides === 2 ? culTxt(pl.filter(p => p.side === 'b').length).replace(' de tipar', '') : 'fără tipar'}</small></figcaption></figure>` : ''}</div>
     <h3 style="font-size:17px;margin:0 0 2px">${esc(S.name)}</h3>
     <p class="muted" style="margin:0 0 8px">${esc(P.n)}, ${esc(geo().label)}, ${esc(matShort(S.mat))} ${S.thick} µm, folie ${esc(filmLabel(curFilm(), S.prod).toLowerCase())}, ${pl.length} ${pl.length===1?'culoare':'culori'}${S.sides === 2 ? ' pe față și verso' : ' pe față'}</p>
     <div class="coline"><span>${ni(S.qty)} ${u} × ${nf(r.unit, P.unit === 'kg' ? 2 : 4)} lei</span><b>${nf(r.net)} lei</b></div>
+    ${xs.map(x => `<div class="coline cxl"><span><img src="${x.thumb}" alt="">${esc(PNAME2[x.prod] || CFG.products[x.prod].n)}, ${esc(niceLabel(x.label))}<small>${ni(x.qty)} ${unitOf(CFG.products[x.prod]).U} × ${nf(x.unit, 4)} lei · bun de tipar separat, aprobat cu aceeași semnătură</small></span><b>${nf(x.net)} lei</b></div>`).join('')}
     <div class="coline sub"><span>Clișee de tipar și pregătirea graficii</span><b class="g">incluse</b></div>
     ${r.disc ? `<div class="coline sub"><span>Reducere Bags to Door</span><b class="g">−${Math.round(r.disc*100)}%, inclusă</b></div>` : ''}
     ${r.dist && r.dist.disc ? `<div class="coline sub"><span>Preț de distribuitor</span><b class="g">−${nf(r.dist.disc, 0)}%, inclus</b></div>` : ''}
@@ -750,7 +752,7 @@ async function renderCrSum(fresh){
     ${shErr ? `<div class="note y" role="alert"><span>${sh.err ? `Nu am primit tariful de transport (${esc(sh.label)}). Adresa ta rămâne completată.` : esc(sh.label) + '.'} <button type="button" class="lnk" id="shipRetry">Reîncearcă</button>${CR.delivery !== 'ridicare' ? ' sau <button type="button" class="lnk" data-dm="ridicare">ridică din fabrică, gratuit</button>' : ''}</span></div>` : ''}
     <div class="coline sub"><span>TVA ${CFG.vat}%</span><b>${ready ? nf(t.vat) + ' lei' : '…'}</b></div>
     <div class="coline tot"><span>Total de plată</span><b>${ready ? nf(t.total) + ' lei' : '…'}</b></div>
-    ${codeFieldHtml(r.code)}
+    ${xs.length ? `<p class="small" style="margin:6px 0 0">${xs.length + 1} produse într-o singură comandă, cu o singură livrare${card ? ' și o singură plată' : ''}. Codurile de reducere se folosesc la comenzile cu un singur produs.</p>` : codeFieldHtml(r.code)}
     <button type="button" class="cta payb" id="crSend" ${ready ? '' : 'disabled'}>${label}</button>
     <p class="muted" style="font-size:13px;margin:8px 0 0">Termen de execuție: ${esc(CFG.lead)}. ${card ? 'Plata se face integral, acum.' : CR.pay === 'op' ? 'Plătești pe baza proformei; producem după ce intră banii.' : 'Comanda intră direct în producție.'}</p>
     <p class="small" style="margin-top:8px">Ai nevoie de ajutor? <a class="lnk" href="tel:+40237221082">+40 237 22 10 82</a></p></div>`;

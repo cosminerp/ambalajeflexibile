@@ -47,7 +47,8 @@ try{
   if($r === '/ship' && $m === 'POST'){
     $b = body(); $job = cleanJob((array)($b['job'] ?? [])); $c = (array)($b['client'] ?? []);
     $method = in_array($b['delivery'] ?? '', ['fan', 'pallex', 'ridicare'], true) ? $b['delivery'] : 'pallex';
-    try{ $sh = shipping($method, calcJob($job)['kg']*1.04, ['jud' => str($c['jud'] ?? '', 40), 'oras' => str($c['oras'] ?? '', 80), 'adr' => str($c['adr'] ?? '', 200)]); out($sh + ['ok' => true]); }
+    $kg = calcJob($job)['kg']; foreach(array_slice((array)($b['more'] ?? []), 0, 20) as $mj) $kg += calcJob(cleanJob((array)$mj))['kg'];     // coșul: o singură livrare
+    try{ $sh = shipping($method, $kg*1.04, ['jud' => str($c['jud'] ?? '', 40), 'oras' => str($c['oras'] ?? '', 80), 'adr' => str($c['adr'] ?? '', 200)]); out($sh + ['ok' => true]); }
     catch(EldError $e){ out(['ok' => false, 'label' => $e->getMessage()]); }
   }
   /* ---------- contul de distribuitor ---------- */
@@ -171,6 +172,9 @@ try{
     if($method !== 'ridicare' && (!$cl['oras'] || !$cl['adr'])) fail('Completează adresa de livrare.');
     $pid = str($b['projectId'] ?? '', 32); if(!preg_match('/^FP-\d{1,9}$/', $pid)) fail('Proiect invalid.');
     $checkout = !empty($b['checkout']);
+    // coșul: comenzile aceluiași client, create una după alta, într-un grup deschis al acestui browser
+    $gid = str($b['group'] ?? '', 20); $grp = null;
+    if($gid !== ''){ $grp = grpLoad($gid); if(!$grp || !hash_equals((string)$grp['tok'], $tok) || $grp['status'] !== 'deschis') fail('Coșul nu mai este valabil. Reîncarcă pagina și încearcă din nou.'); if(count($grp['orders']) >= 20) fail('Prea multe produse într-o singură comandă.'); }
     if($checkout && (empty($b['consent']['bat']) || empty($b['consent']['terms']))) fail('Bifează aprobarea bunului de tipar și termenii.');
     // bunul de tipar semnat online (PDF generat în pagină): obligatoriu la cumpărarea directă
     $batPdf = ''; $batRaw = (string)($b['bat'] ?? '');
@@ -238,11 +242,13 @@ try{
     if($checkout && $pm === 'op'){ setStatus($o, 'acceptata', 'plată prin OP, factura proformă PF-' . $n); }
     if($checkout && $pm === 'termen'){ $o['pay'] = ['provider' => 'termen', 'due' => now() + (int)$D['termDays']*86400000, 'days' => (int)$D['termDays']]; setStatus($o, 'verificare', 'plată la termen, ' . (int)$D['termDays'] . ' zile'); }
     if($proof) proofClaim((int)$proof['id'], $n, $signer);
+    if($grp){ $o['grp'] = $gid; $grp['orders'][] = $n; grpSave($grp); }
     saveOrder($o);
     if(!empty($cd['ok'])) $pdo->prepare('INSERT INTO eld_code_uses (order_n, code, email, net, disc, t, firm) VALUES (?,?,?,?,?,?,0)')->execute([$n, $cd['code'], mb_strtolower($cl['mail']), (float)$tot['net'], (float)$tot['codeDisc'], now()]);
     if($locked) $pdo->commit();
     }catch(Throwable $e){ if($locked && $pdo->inTransaction()) $pdo->rollBack(); if(!empty($proof) && isset($n)) proofRelease((int)$proof['id'], $n); throw $e; }
     $px = projFind($pid); if($px && projAccess($px, $tok)) db()->prepare('UPDATE eld_projects SET order_n = ? WHERE id = ?')->execute([$n, $pid]);
+    if($grp) out(['order' => publicOrder($o)]);          // grupul trimite mesajele și pornește plata o singură dată, la închidere
     if($checkout && $pm !== 'card'){
       codeUse($o); mailClient($o, $pm === 'op' ? 'acceptata' : 'termen');
       notifyOffice(($pm === 'op' ? 'Comandă nouă, plată prin OP' : 'Comandă nouă de la distribuitor, plată la termen') . " · {$o['id']} · " . ($cl['firma'] ?: $cl['nume']), officeSummary($o) . ($pm === 'op' ? '<p>Clientul a primit factura proformă PF-' . $n . '. După ce intră banii, marchează comanda ca plătită în administrare.</p>' : '<p>Comanda a intrat direct în lucru; scadența plății: ' . date('d.m.Y', (int)($o['pay']['due']/1000)) . '.</p>'), $pm === 'termen' ? orderFiles($n) : []);
@@ -252,6 +258,11 @@ try{
     else { mailClient($o, 'oferta'); notifyOffice("Ofertă nouă · {$o['offer']} · " . ($cl['firma'] ?: $cl['nume']), officeSummary($o) . '<p>Clientul a primit oferta automat. Dacă o acceptă și plătește, comanda intră în lucru singură.</p>'); }
     out(['order' => publicOrder($o)]);
   }
+  /* ---------- coșul: comenzi grupate, o livrare, o plată ---------- */
+  if($r === '/groups' && $m === 'POST'){ needTok($tok); out(['group' => grpPublic(grpCreate($tok))]); }
+  if(preg_match('#^/groups/(G-\d{1,9})$#', $r, $mm)){ needTok($tok); $g = grpLoad($mm[1]); if(!$g || !hash_equals((string)$g['tok'], $tok)) fail('Comanda nu a fost găsită.', 404); out(['group' => grpPublic($g)]); }
+  if(preg_match('#^/groups/(G-\d{1,9})/close$#', $r, $mm) && $m === 'POST'){ needTok($tok); out(['group' => grpPublic(grpClose($mm[1], $tok))]); }
+  if(preg_match('#^/groups/(G-\d{1,9})/pay$#', $r, $mm) && $m === 'POST'){ needTok($tok); out(grpPay($mm[1], $tok)); }
   if(preg_match('#^/orders/(\d{1,9})$#', $r, $mm)){
     needTok($tok); $o = loadOrder((int)$mm[1]);
     if(!$o || !orderMine($o, $tok)) fail('Comanda nu a fost găsită în acest cont.', 404);
@@ -283,6 +294,12 @@ try{
   }
 
   /* ---------- întoarcerea de la plată ---------- */
+  if($r === '/pay/stripe' && !empty($_GET['g'])){
+    $gid = str((string)$_GET['g'], 20); $sid = (string)($_GET['sid'] ?? ''); $ok = false;
+    try{ $ss = stripeSession($sid); if(($ss['payment_status'] ?? '') === 'paid' && (string)($ss['metadata']['group'] ?? '') === $gid && strtolower((string)$ss['currency']) === 'ron') $ok = grpPaid($gid, 'stripe', (string)($ss['payment_intent'] ?? $sid), ($ss['amount_total'] ?? 0)/100); }
+    catch(Throwable $e){ logLine('Stripe return (grup): ' . $e->getMessage()); }
+    back(siteUrl() . '?plata=' . ($ok ? 'ok' : 'neconfirmata') . '#grup-' . $gid);
+  }
   if($r === '/pay/stripe'){
     $n = (int)($_GET['n'] ?? 0); $sid = (string)($_GET['sid'] ?? '');
     try{ $ss = stripeSession($sid); if(($ss['payment_status'] ?? '') === 'paid' && (string)($ss['metadata']['order'] ?? '') === (string)$n && strtolower((string)$ss['currency']) === 'ron') markPaid($n, 'stripe', (string)($ss['payment_intent'] ?? $sid), ($ss['amount_total'] ?? 0)/100); }
@@ -292,8 +309,15 @@ try{
   if($r === '/pay/stripe-webhook' && $m === 'POST'){
     $ev = stripeVerify((string)file_get_contents('php://input'), (string)($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? ''));
     if(!$ev) out(['error' => 'semnătură invalidă'], 400);
+    if(($ev['type'] ?? '') === 'checkout.session.completed' && !empty($ev['data']['object']['metadata']['group'])){ $ss = $ev['data']['object']; if(($ss['payment_status'] ?? '') === 'paid') grpPaid((string)$ss['metadata']['group'], 'stripe', (string)($ss['payment_intent'] ?? $ss['id']), ($ss['amount_total'] ?? 0)/100); out(['ok' => true]); }
     if(($ev['type'] ?? '') === 'checkout.session.completed'){ $ss = $ev['data']['object']; if(($ss['payment_status'] ?? '') === 'paid') markPaid((int)($ss['metadata']['order'] ?? 0), 'stripe', (string)($ss['payment_intent'] ?? $ss['id']), ($ss['amount_total'] ?? 0)/100); }
     out(['ok' => true]);
+  }
+  if($r === '/pay/bt' && !empty($_GET['g'])){
+    $gid = str((string)$_GET['g'], 20); $oid = (string)($_GET['orderId'] ?? ''); $ok = false;
+    try{ if($oid){ $st = btStatus($oid); if(in_array((int)($st['orderStatus'] ?? -1), [1, 2], true) && str_starts_with((string)($st['orderNumber'] ?? ''), 'GR-' . substr($gid, 2) . '-')) $ok = grpPaid($gid, 'btpay', $oid, ($st['amount'] ?? 0)/100); } }
+    catch(Throwable $e){ logLine('BT iPay (grup): ' . $e->getMessage()); }
+    back(siteUrl() . '?plata=' . ($ok ? 'ok' : 'neconfirmata') . '#grup-' . $gid);
   }
   if($r === '/pay/bt'){
     $n = (int)($_GET['n'] ?? 0); $oid = (string)($_GET['orderId'] ?? '');

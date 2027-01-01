@@ -200,3 +200,89 @@ function orderTotals(array $price, array $cd, float $ship): array {
   return ['unit' => $price['unit'], 'net' => $price['net'], 'code' => !empty($cd['ok']) ? $cd['code'] : '', 'codeLabel' => !empty($cd['ok']) ? $cd['label'] : '', 'codeDisc' => $codeDisc, 'netAfter' => $netAfter,
     'ship' => $ship, 'vatPct' => $C['vat'], 'vat' => $vat, 'disc' => (int)round($price['disc']*100), 'distDisc' => (float)($price['distDisc'] ?? 0), 'total' => round($netAfter + $ship + $vat, 2)];
 }
+
+/* ===================== COȘUL: COMENZI GRUPATE (v3.1) =====================
+   Produsele din coș devin comenzi obișnuite (fiecare cu bunul ei de tipar, semnat o dată de client), create una după alta
+   într-un grup al acestui browser. La închidere, transportul se calculează o singură dată, pe toată greutatea, și trece pe
+   prima comandă; mesajele pleacă o dată, iar plata e una singură, pentru tot coșul. */
+function grpLoad(string $id): ?array { if(!preg_match('/^G-\d{1,9}$/', $id)) return null; $v = kv('grp_' . $id); $g = $v ? json_decode((string)$v, true) : null; return is_array($g) ? $g : null; }
+function grpSave(array $g): void { kvSet('grp_' . $g['id'], json_encode($g, JSON_UNESCAPED_UNICODE)); }
+function grpCreate(string $tok): array { $g = ['id' => 'G-' . nextSeq('seq_group', 100), 'tok' => $tok, 'status' => 'deschis', 'orders' => [], 'created' => now()]; grpSave($g); return $g; }
+function grpOrders(array $g): array { $out = []; foreach($g['orders'] as $n){ $o = loadOrder((int)$n); if($o && ($o['grp'] ?? '') === $g['id']) $out[] = $o; } return $out; }
+function grpPublic(array $g): array {
+  $os = grpOrders($g);
+  return ['id' => $g['id'], 'status' => $g['status'], 'total' => (float)($g['total'] ?? array_sum(array_map(fn($o) => (float)$o['price']['total'], $os))), 'ship' => $g['ship'] ?? null, 'paid' => !empty($g['paid']),
+    'orders' => array_map(fn($o) => ['n' => $o['n'], 'id' => $o['id'], 'offer' => $o['offer'], 'name' => $o['name'], 'status' => $o['status'], 'label' => $o['spec']['label'] ?? '', 'qty' => $o['spec']['qty'] ?? 0,
+      'total' => (float)$o['price']['total'], 'net' => (float)$o['price']['net'], 'ship' => (float)$o['price']['ship'], 'payMethod' => $o['payMethod'] ?? '', 'thumb' => publicOrder($o)['thumb']], $os)];
+}
+function grpClose(string $gid, string $tok): array {
+  $g = grpLoad($gid); if(!$g || !hash_equals((string)$g['tok'], $tok)) fail('Comanda nu a fost găsită.', 404);
+  if($g['status'] !== 'deschis') return $g;
+  $os = grpOrders($g); if(!$os || count($os) !== count($g['orders'])) fail('Coșul nu are toate comenzile. Reîncarcă pagina și încearcă din nou.');
+  $first = $os[0]; $method = (string)($first['delivery']['method'] ?? 'pallex');
+  $kg = 0.0; foreach($os as $o) $kg += (float)($o['delivery']['kg'] ?? 0);
+  $sh = shipping($method, $kg, $first['client']);                         // o singură livrare, pentru toată greutatea
+  $tot = 0.0;
+  foreach($os as $i => $o){
+    $ship = $i === 0 ? (float)$sh['cost'] : 0.0;
+    $o['delivery'] = $i === 0 ? $sh + ['grp' => $gid] : ['method' => $method, 'cost' => 0.0, 'kg' => (float)($o['delivery']['kg'] ?? 0), 'label' => 'în aceeași livrare cu ' . $first['id'], 'grp' => $gid];
+    $p = $o['price']; $p['ship'] = $ship; $p['vat'] = round(($p['netAfter'] + $ship)*$p['vatPct']/100, 2); $p['total'] = round($p['netAfter'] + $ship + $p['vat'], 2); $o['price'] = $p;
+    $o['events'][] = ['t' => now(), 's' => 'grup', 'm' => 'comandă grupată ' . $gid . ' (' . count($os) . ' produse, o livrare)'];
+    saveOrder($o); $os[$i] = $o; $tot += $p['total'];
+  }
+  $g['status'] = 'inchis'; $g['total'] = round($tot, 2); $g['ship'] = $sh; $g['closed'] = now(); grpSave($g);
+  $pm = (string)($first['payMethod'] ?? 'card'); $cl = $first['client'];
+  if($pm !== 'card') foreach($os as $o){ codeUse($o); mailClient($o, $pm === 'op' ? 'acceptata' : 'termen'); }
+  notifyOffice('Comandă grupată ' . $gid . ' · ' . count($os) . ' produse · ' . nf($g['total']) . ' lei · ' . ($cl['firma'] ?: $cl['nume']) . ($pm === 'card' ? ' · în curs de plată cu cardul' : ''),
+    '<p>O singură livrare (' . h($sh['label']) . ', ' . nf((float)$sh['cost']) . ' lei), pe comanda ' . h($first['id']) . '.</p>' . implode('<hr>', array_map('officeSummary', $os)));
+  if($pm === 'termen' && settings()['platesAuto'] === 'plata') foreach($os as $o){ plateEnqueue($o, 'semnare autorizată, plată la termen, comandă grupată ' . $gid); try{ plateRun((int)$o['n']); }catch(Throwable $e){ logLine('Clișee ' . $o['n'] . ': ' . $e->getMessage()); } }
+  return $g;
+}
+function grpPay(string $gid, string $tok): array {
+  $g = grpLoad($gid); if(!$g || !hash_equals((string)$g['tok'], $tok)) fail('Comanda nu a fost găsită.', 404);
+  if($g['status'] === 'deschis') $g = grpClose($gid, $tok);
+  $open = array_values(array_filter(grpOrders($g), fn($o) => in_array($o['status'], ['oferta', 'acceptata', 'expirata'], true)));
+  if(!$open) return ['status' => 'platita'];
+  foreach($open as $o){
+    if($o['status'] === 'expirata') fail('Oferta a expirat. Cere o ofertă nouă din proiect; prețul se recalculează pe loc.');
+    proofOkForPay($o);
+    if(!empty($o['job'])){ $D0 = !empty($o['dist']['id']) ? distGet((int)$o['dist']['id']) : null; $prev = ctx(); ctx(['dist' => $D0]);
+      try{ $fresh = calcJob($o['job']); } finally { ctx($prev); }
+      if(abs((float)$fresh['net'] - (float)$o['price']['net']) > 0.005) fail('Tariful s-a schimbat de la ofertă pentru ' . $o['id'] . '. Refă comanda; prețul se recalculează pe loc.'); }
+  }
+  $p = settings()['pay']; $pm = (string)($open[0]['payMethod'] ?? (cardOn() ? 'card' : 'op'));
+  if($pm === 'card' && $p === 'stripe') return ['redirect' => stripeCheckoutGroup($g, $open)];
+  if($pm === 'card' && $p === 'btpay') return ['redirect' => btRegisterGroup($g, $open)];
+  foreach($open as $o) if($o['status'] !== 'acceptata'){ setStatus($o, 'acceptata', 'comandă grupată ' . $gid); saveOrder($o); mailClient($o, 'acceptata'); }
+  return ['status' => 'acceptata'];
+}
+/* plata comună: suma încasată trebuie să fie totalul comenzilor din grup; fiecare comandă se marchează plătită cu totalul ei */
+function grpPaid(string $gid, string $provider, string $ref, float $amount): bool {
+  $g = grpLoad($gid); if(!$g) return false;
+  $os = grpOrders($g); $sum = round(array_sum(array_map(fn($o) => (float)$o['price']['total'], $os)), 2);
+  if(!$os || abs($amount - $sum) > 0.01){ logLine("Plată $provider cu sumă diferită pentru grupul $gid: $amount ≠ $sum"); notifyOffice("Plată cu sumă diferită · comanda grupată $gid", '<p>Plata ' . h($provider) . ' (' . h($ref) . '): ' . nf($amount) . ' lei, totalul grupului este ' . nf($sum) . ' lei. Verifică manual.</p>'); return false; }
+  foreach($os as $o) markPaid((int)$o['n'], $provider, $ref, (float)$o['price']['total']);
+  $g['paid'] = ['provider' => $provider, 'ref' => $ref, 'amount' => $amount, 'at' => now()]; grpSave($g);
+  return true;
+}
+function stripeCheckoutGroup(array $g, array $os): string {
+  $s = settings(); if(!$s['stripeSecret']) fail('Plata cu cardul nu este configurată încă.');
+  $items = array_map(fn($o) => ['quantity' => 1, 'price_data' => ['currency' => 'ron', 'unit_amount' => (int)round($o['price']['total']*100), 'product_data' => ['name' => "{$o['name']} · {$o['offer']}", 'description' => ($o['spec']['label'] ?? '') . ', ' . ni($o['spec']['qty'] ?? 0) . ' buc., TVA și transport incluse']]], $os);
+  $q = ['mode' => 'payment', 'locale' => 'ro', 'client_reference_id' => $g['id'], 'customer_email' => $os[0]['client']['mail'], 'metadata' => ['group' => $g['id']],
+    'payment_intent_data' => ['metadata' => ['group' => $g['id']], 'description' => "Comanda grupată {$g['id']} Electric SRL"], 'line_items' => $items,
+    'success_url' => apiUrl('/pay/stripe') . '&g=' . $g['id'] . '&sid={CHECKOUT_SESSION_ID}', 'cancel_url' => siteUrl() . '?plata=anulata#grup-' . $g['id']];
+  [$c, $r] = http('POST', 'https://api.stripe.com/v1/checkout/sessions', http_build_query($q), [], $s['stripeSecret'] . ':');
+  $j = json_decode($r, true);
+  if($c >= 300 || empty($j['url'])){ logLine('Stripe (grup): ' . $r); fail('Nu am putut deschide pagina de plată. Încearcă din nou peste câteva minute.'); }
+  return $j['url'];
+}
+function btRegisterGroup(array $g, array $os): string {
+  $s = settings(); if(!$s['btUser'] || !$s['btPass']) fail('Plata cu cardul nu este configurată încă.');
+  $c = $os[0]['client']; $amount = (int)round(array_sum(array_map(fn($o) => (float)$o['price']['total'], $os))*100);
+  $q = ['userName' => $s['btUser'], 'password' => $s['btPass'], 'orderNumber' => 'GR-' . substr($g['id'], 2) . '-' . substr((string)time(), -6), 'amount' => $amount, 'currency' => '946',
+    'returnUrl' => apiUrl('/pay/bt') . '&g=' . $g['id'], 'description' => "Comanda grupată {$g['id']} Electric SRL", 'language' => 'ro', 'email' => $c['mail']];
+  [$code, $r] = http('POST', btBase() . 'register.do', http_build_query($q), ['Content-Type: application/x-www-form-urlencoded']);
+  $j = json_decode($r, true);
+  if(empty($j['formUrl'])){ logLine('BT iPay (grup): ' . $r); fail('Nu am putut deschide pagina de plată a băncii. Încearcă din nou peste câteva minute.'); }
+  return $j['formUrl'];
+}

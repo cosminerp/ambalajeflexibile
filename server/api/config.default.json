@@ -640,10 +640,10 @@
    "wt": {}
   },
   "menajer": {
-   "n": "Sac menajer",
-   "sub": "Simplu sau cu șnur",
+   "n": "Sac menajer simplu",
+   "sub": "Se leagă prin nod",
    "kind": "menajer",
-   "hem": 40,
+   "inline": 1,
    "bg": "#eef3d2",
    "ac": "#6c8a12",
    "sizes": [
@@ -689,12 +689,6 @@
      "n": "Simplu",
      "sub": "se leagă prin nod",
      "add": 0
-    },
-    {
-     "id": "snur",
-     "n": "Cu șnur",
-     "sub": "șnur trecut prin tivul gurii",
-     "add": 8
     }
    ],
    "thickList": [
@@ -746,7 +740,115 @@
     100000,
     200000
    ],
-   "maxInks": 3,
+   "maxInks": 1,
+   "legal": 0,
+   "btd": 1,
+   "unit": "buc",
+   "wt": {}
+  },
+  "snur": {
+   "n": "Sac menajer cu șnur",
+   "sub": "Șnur trecut prin tivul gurii",
+   "kind": "menajer",
+   "inline": 1,
+   "hem": 40,
+   "bg": "#eef3d2",
+   "ac": "#6c8a12",
+   "sizes": [
+    [
+     450,
+     500,
+     "20L"
+    ],
+    [
+     500,
+     600,
+     "35L"
+    ],
+    [
+     600,
+     700,
+     "60L"
+    ],
+    [
+     600,
+     800,
+     "60L"
+    ],
+    [
+     700,
+     1100,
+     "120L"
+    ],
+    [
+     900,
+     1100,
+     "160L"
+    ],
+    [
+     1100,
+     1270,
+     "240L"
+    ]
+   ],
+   "vars": [
+    {
+     "id": "snur",
+     "n": "Cu șnur",
+     "sub": "șnur trecut prin tivul gurii",
+     "add": 8
+    }
+   ],
+   "thickList": [
+    10,
+    12,
+    15,
+    18,
+    20,
+    22,
+    25,
+    27,
+    30,
+    35,
+    40
+   ],
+   "mats": [
+    "ldpe",
+    "rldpe",
+    "hdpe",
+    "rhdpe"
+   ],
+   "tMin": 10,
+   "tMax": 40,
+   "films": [
+    "negru",
+    "alb",
+    "albastru",
+    "galben",
+    "verde",
+    "rosu",
+    "mov",
+    "transparent",
+    "custom"
+   ],
+   "d": {
+    "size": 2,
+    "mat": "rldpe",
+    "thick": 25,
+    "film": "negru",
+    "var": "snur"
+   },
+   "conv": 24,
+   "moq": 10000,
+   "step": 1000,
+   "tiers": [
+    10000,
+    25000,
+    50000,
+    100000,
+    200000
+   ],
+   "maxInks": 1,
    "legal": 0,
    "btd": 1,
    "unit": "buc",
@@ -830,6 +932,12 @@
   "setupInk": 90,
   "fix": 100,
   "per1000": 4
+ },
+ "inline": {
+  "on": 1,
+  "maxInks": 1,
+  "per1000": 8,
+  "setup": 45
  },
  "customFilmFix": 0,
  "tapeM": 0.35,
