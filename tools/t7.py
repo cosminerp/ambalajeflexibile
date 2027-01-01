@@ -16,16 +16,15 @@ async def main():
     bad = 0; n = 0
     async with async_playwright() as pw:
         b,pg,errs = await run.page(pw)
-        for prod in ['plic','maieu','banana','sac','menajer']:
+        for prod in ['plic','maieu','banana','sac','menajer','snur']:
             await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(300)
             await pg.click(f'[data-start="{prod}"]'); await pg.wait_for_timeout(1500)
-            if prod == 'menajer':
-                await pg.click('[data-var="snur"]'); await pg.wait_for_timeout(500)
+            if prod == 'snur':
                 await pg.evaluate("ELD.setCustomFilm('#e83e8c'); ELD.S.film='custom'; ELD.changed();"); await pg.wait_for_timeout(700)
             if prod == 'maieu':
                 await pg.evaluate("ELD.S.btd = true; ELD.changed();"); await pg.wait_for_timeout(500)
             mats = await pg.evaluate("ELD.CFG.products[ELD.S.prod].mats")
-            for th in ([25, 18, 35] if prod == 'menajer' else [50, 35, 80]):
+            for th in ([25, 18, 35] if prod in ('menajer', 'snur') else [50, 35, 80]):
                 for mat in mats[:3]:
                     await pg.evaluate(f"ELD.S.mat='{mat}'; ELD.S.thick={th}; ELD.changed();"); await pg.wait_for_timeout(250)
                     job = await pg.evaluate(JOB); loc = await pg.evaluate("ELD.calc(ELD.S.qty).unit"); sv = quote(job)

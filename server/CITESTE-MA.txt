@@ -1,5 +1,5 @@
-ELECTRIC · DESIGNER DE AMBALAJE · v3.0
-=======================================
+ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.1
+=================================================
 
 Ce este
 -------
@@ -7,6 +7,20 @@ Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
 iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
 proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
+
+Ce e nou în v3.1
+----------------
+- Site roșu Electric, sigla roșie în stânga, antet mic; numele configuratorului: Ambalab.
+- Prima pagină de producător: scena cu toate ambalajele, catalogul cu fișă tehnică pe fiecare produs, cum se comandă,
+  fabrica și restul gamei Electric.
+- Proiectele se creează abia la prima modificare reală; fără cont nu se salvează proiecte pe server, iar „Proiectele mele”
+  apare doar în cont (clientul fără cont vede „Comenzile mele” după prima comandă).
+- Plicul apare deschis, cu clapeta și banda adezivă; zona de tipar e o linie punctată; randări cu mai puține cute.
+- Sac menajer cu șnur = produs separat. Tipar continuu (în linie) până la o culoare, cu preț separat:
+  Administrare → Prețuri → „Tipar continuu (în linie)”. Valorile livrate sunt DE TEST: completați tarifele reale.
+- Fișa tehnică a produsului (desen cotat + date), în previzualizare și pe cardurile din catalog, descărcabilă în PDF.
+- Sigla Bags to Door oficială în chenar.
+- Designul mutat pe alt produs sau pe altă mărime se scalează proporțional cu zona de tipar.
 
 Ce e nou în v3.0
 ----------------

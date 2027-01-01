@@ -95,7 +95,7 @@ function sizeCanvases(){
    (sus: anulare, fețe, cote; jos: zoom; dreapta jos: miniatura și tiparul pe verso) și se caută cea mai mare scară la care
    ambalajul, cu cotele lui, nu e acoperit. Dacă nu e loc pentru cote, ele cedează locul graficii. Scara e mereu pozitivă. */
 function fitView(zf){
-  const r = paneRect(), g = geo();
+  const r = paneRect(), g = geo(), ext = flapExt(g), GH = g.H + ext;
   if(r.width < 40 || r.height < 40){ drawBag(); return; }
   const sr = stage.getBoundingClientRect(), prs = shownSides().map(k => $(k === 'b' ? 'paneB' : 'paneF').getBoundingClientRect());
   const sm = r.width < 420 || r.height < 360, nodim = stage.classList.contains('nodim'), tags = tagsOn();
@@ -114,14 +114,13 @@ function fitView(zf){
   if(r.height - top - bot < minH){ top = Math.max(r.height - bot - minH, 6); }
   if(r.width - left - right < minW){ left = right = Math.max((r.width - minW)/2, 4); }
   const aw = Math.max(r.width - left - right, 20), ah = Math.max(r.height - top - bot, 20);
-  const fit0 = Math.max(Math.min(aw / g.W, ah / g.H), 1e-3);
+  const fit0 = Math.max(Math.min(aw / g.W, ah / GH), 1e-3);
   // cea mai mare scară la care ambalajul nu intră sub butoanele de jos; încercăm și o mutare spre stânga sau spre dreapta
   const hits = (x, y, w, h) => obst.some(o => x < o.r && x + w > o.l && y < o.b && y + h > o.t);
   let best = null;
   for(let f = fit0, i = 0; i < 40; i++, f *= 0.97){
-    const w = g.W*f, h = g.H*f, oys = [top + (ah - h)/2, top];
-    const cands = [(r.width - w)/2 + (left - right)/2];
-    for(const o of obst){ cands.push(o.l - w - 2, o.r + 2); }
+    const w = g.W*f, h = GH*f, oys = [top + (ah - h)/2, top];
+    const cands = [(r.width - w)/2 + (left - right)/2];   // mereu centrat (v3.1): toate ambalajele stau la fel pe masă; dacă butoanele încurcă, se micșorează
     for(const oy of oys){
       for(const ox of cands){
         if(ox < Math.min(left, 4) - 0.5 || ox + w > r.width - Math.min(right, 4) + 0.5) continue;
@@ -132,10 +131,10 @@ function fitView(zf){
     if(best) break;
     if(f < fit0*0.5) break;
   }
-  if(!best){ const f = fit0*0.5; best = {f, ox:(r.width - g.W*f)/2, oy:top + (ah - g.H*f)/2}; }
+  if(!best){ const f = fit0*0.5; best = {f, ox:(r.width - g.W*f)/2, oy:top + (ah - GH*f)/2}; }
   const zk = clamp(+zf || 1, 0.5, 8), z = best.f*zk;
-  const cx = best.ox + g.W*best.f/2, cy = best.oy + g.H*best.f/2;
-  VIEW = {sm, z, fit:best.f, dimT, ox:Math.abs(zk - 1) < 0.01 ? best.ox : cx - g.W*z/2, oy:Math.abs(zk - 1) < 0.01 ? best.oy : cy - g.H*z/2};
+  const cx = best.ox + g.W*best.f/2, cy = best.oy + GH*best.f/2;
+  VIEW = {sm, z, fit:best.f, dimT, ox:Math.abs(zk - 1) < 0.01 ? best.ox : cx - g.W*z/2, oy:(Math.abs(zk - 1) < 0.01 ? best.oy : cy - GH*z/2) + ext*z};
   applyView();
 }
 /* săgețile: mută vederea cu o cincime din panou; ambalajul nu poate ieși complet din vedere */
@@ -188,8 +187,41 @@ function tpath(d, z, ox, oy){
   return out;
 }
 const DIMC = '#3c6f96';
+const flapExt = g => g.kind === 'plic' ? (g.flap || 0) : 0;
+/* conturul zonei de tipar: forma ambalajului trasă spre interior cu marginea netipăribilă (poligon simplificat, decalat);
+   la dreptunghiuri e exact, la maieu și banană urmează decupajele */
+function rdp(pts, eps){
+  if(pts.length < 3) return pts;
+  let dmax = 0, idx = 0; const [a, b] = [pts[0], pts[pts.length - 1]], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-9;
+  for(let i = 1; i < pts.length - 1; i++){ const d = Math.abs(dy*pts[i][0] - dx*pts[i][1] + b[0]*a[1] - b[1]*a[0])/L; if(d > dmax){ dmax = d; idx = i; } }
+  return dmax > eps ? rdp(pts.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(pts.slice(idx), eps)) : [a, b];
+}
+const polyArea = P => P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + p[0]*q[1] - q[0]*p[1]; }, 0)/2;
+function offsetPoly(P, d){
+  const E = [];
+  for(let i = 0; i < P.length; i++){ const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if(l < 1e-6) continue; E.push([a[0] - dy/l*d, a[1] + dx/l*d, dx/l, dy/l]); }
+  return E.map((q, i) => { const p = E[(i - 1 + E.length) % E.length], den = p[2]*q[3] - p[3]*q[2];
+    if(Math.abs(den) < 1e-6) return [q[0], q[1]];
+    const t = ((q[0] - p[0])*q[3] - (q[1] - p[1])*q[2])/den, x = p[0] + p[2]*t, y = p[1] + p[3]*t;
+    return Math.hypot(x - q[0], y - q[1]) > Math.abs(d)*4 ? [q[0], q[1]] : [x, y]; });
+}
+function insetPoly(P, d, grow){ const a = offsetPoly(P, d), b = offsetPoly(P, -d), sa = Math.abs(polyArea(a)), sb = Math.abs(polyArea(b)); return grow ? (sa > sb ? a : b) : (sa < sb ? a : b); }
+const SAFEP = {};
+function safePath(g){
+  const key = [g.kind, g.W, g.H, g.G || 0, g.snur ? 1 : 0, g.hem || 0, g.safe].join('|'); if(SAFEP[key]) return SAFEP[key];
+  const d = g.safe, R = RGEO[RKEY[g.kind]], pp = P => 'M' + P.map(p => `${f2(p[0])} ${f2(p[1])}`).join('L') + 'Z';
+  let out;
+  if((g.kind === 'maieu' || g.kind === 'banana' || (g.kind === 'sac' && R && R.poly)) && R && R.poly && R.poly.length){
+    const sc = P => rdp(P.map(([x, y]) => [x*g.W, y*g.H]), 1.2);
+    out = pp(insetPoly(sc(R.poly[0]), d)) + (g.kind === 'banana' && R.poly[1] ? ' ' + pp(insetPoly(sc(R.poly[1]), d, true)) : '');
+  } else {
+    const top = g.kind === 'menajer' && g.snur ? (g.hem || 0) + d : d;
+    out = `M${d} ${f2(top)}H${f2(g.W - d)}V${f2(g.H - d)}H${d}Z`;
+  }
+  return SAFEP[key] = out;
+}
 function dimSvg(g, sw, fs, x0 = 0){
-  const W = g.W, H = g.H, y = -16*sw, x = -16*sw + x0, a = 5*sw;
+  const W = g.W, H = g.H, y = -16*sw - flapExt(g), x = -16*sw + x0, a = 5*sw;
   const arr = (x1,y1,x2,y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${DIMC}" stroke-width="${1.6*sw}"/>`;
   return `<g class="dims">${arr(0,y,W,y)}<path d="M0 ${y}l${a} ${-a*0.6}v${a*1.2}z M${W} ${y}l${-a} ${-a*0.6}v${a*1.2}z" fill="${DIMC}"/><line x1="0" y1="${y-a}" x2="0" y2="${y+a}" stroke="${DIMC}" stroke-width="${1.6*sw}"/><line x1="${W}" y1="${y-a}" x2="${W}" y2="${y+a}" stroke="${DIMC}" stroke-width="${1.6*sw}"/>
     <text x="${W/2}" y="${y-5*sw}" font-size="${fs*1.15}" text-anchor="middle" fill="${DIMC}" font-family="DM Sans,Inter" font-weight="600">${VIEW.sm ? `${W} × ${H} mm` : `${W} mm`}</text>${VIEW.sm ? '</g>' : `
@@ -208,15 +240,15 @@ const LEGI = {
   sudura:'<rect x="1" y="1" width="24" height="8" rx="1" fill="#e3e6ea"/><path d="M4 1v8M7 1v8M10 1v8M13 1v8M16 1v8M19 1v8M22 1v8" stroke="#9aa1ab" stroke-width=".7"/>',
   clapeta:'<rect x="1" y="1" width="24" height="8" rx="1" fill="#dfe3e8"/><rect x="1" y="7" width="24" height="2" fill="#b8bfc8"/>',
   decupaj:'<path d="M1 2h8a4 4 0 0 0 8 0h8" fill="none" stroke="#586070" stroke-width="1.3"/>',
-  margine:'<rect x="1" y="1" width="24" height="8" rx="1" fill="#e3262b" fill-opacity=".14"/><path d="M1 9 9 1M7 9l8-8M13 9l8-8M19 9l6-6" stroke="#e3262b" stroke-opacity=".5" stroke-width="1"/>'
+  margine:'<path d="M1 5h24" stroke="#1e2127" stroke-width="1.3" stroke-dasharray="3 2.2"/>'
 };
 function renderLegend(){
   const el = $('legend'); if(!el) return;
   const g = geo(), items = [], seen = new Set();
   for(const w of FILM.weldsOf(g)) if(!seen.has(w.t)){ seen.add(w.t); items.push({k:'sudura', t:w.t + (w.dir === 'v' ? ` ${w.w} mm` : '') + ', nu se tipărește'}); }
-  if(g.kind === 'plic' && (S.side === 'b' || BOTH())) items.push({k:'clapeta', t:`Clapeta închisă pe verso, ${g.flap} mm, cu banda adezivă dedesubt`});
+  if(g.kind === 'plic') items.push({k:'clapeta', t:`Clapeta deschisă, ${g.flap} mm, cu banda adezivă (nu se tipărește)`});
   if(g.kind === 'menajer' && g.snur) items.push({k:'decupaj', t:'Decupaj pentru șnur'});
-  if(!g.folie) items.push({k:'margine', t:`Margine netipăribilă, ${g.safe} mm (apare când muți un element)`});
+  if(!g.folie) items.push({k:'margine', t:`Linia punctată: până aici se tipărește (${g.safe} mm de la margine)`});
   el.innerHTML = items.map(n => `<span><svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true">${LEGI[n.k] || ''}</svg>${esc(n.t)}</span>`).join('');
 }
 function bagOutline(g){ return g.path; }
@@ -266,28 +298,31 @@ function drawSide(k){
   const tr = `matrix(${VIEW.z} 0 0 ${VIEW.z} ${VIEW.ox} ${VIEW.oy})`;
   const sw = 1/VIEW.z, fs = 11/VIEW.z, film = filmRender(F), dark = lab(hexRgb(F.hex))[0] < 50;
   const full = bagOutline(g) + ' ' + g.holes.join(' '), real = S.real !== false, bl = clamp(g.W*0.024, 4, 12);
+  const ext = flapExt(g), flapD = ext ? `M0 ${-ext}H${g.W}V0H0Z` : '';     // plicul: clapeta deschisă, deasupra corpului
   // dedesubt: umbra pe masă și folia
   L.under.innerHTML = `<defs><filter id="${id}u1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f2(bl)}"/></filter><filter id="${id}u2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f2(bl*0.3)}"/></filter></defs><g transform="${tr}">
-    <path d="${full}" fill-rule="evenodd" fill="#10141f" opacity=".2" filter="url(#${id}u1)" transform="translate(${f2(g.W*0.01)} ${f2(g.W*0.024)})"/>
-    <path d="${full}" fill-rule="evenodd" fill="#10141f" opacity=".24" filter="url(#${id}u2)" transform="translate(${f2(g.W*0.002)} ${f2(g.W*0.005)})"/>
+    <path d="${full} ${flapD}" fill-rule="evenodd" fill="#10141f" opacity=".2" filter="url(#${id}u1)" transform="translate(${f2(g.W*0.01)} ${f2(g.W*0.024)})"/>
+    <path d="${full} ${flapD}" fill-rule="evenodd" fill="#10141f" opacity=".24" filter="url(#${id}u2)" transform="translate(${f2(g.W*0.002)} ${f2(g.W*0.005)})"/>
     ${F.tr ? `<path d="${full}" fill-rule="evenodd" fill="#fff" opacity=".55"/>` : ''}
-    <path d="${full}" fill-rule="evenodd" fill="${film}" ${F.tr ? 'fill-opacity=".45"' : ''}/></g>`;
+    <path d="${full}" fill-rule="evenodd" fill="${film}" ${F.tr ? 'fill-opacity=".45"' : ''}/>${ext ? flapSvg(g, F, k === 'f' ? 'b' : 'f', id + 'fl') + `<rect x="0" y="0" width="${g.W}" height="${f2(Math.min(5, g.H*0.02))}" fill="url(#${id}fs)"/><linearGradient id="${id}fs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>` : ''}</g>`;
   // peste grafică: relieful foliei (umbre și reflexii), ca imprimarea să pară pe folie
   const E = real && !g.folie ? editorLayers(k, g) : null;
   L.tex.innerHTML = E && E.mul ? `<g transform="${tr}"><image href="${E.mul}" x="0" y="0" width="${g.W}" height="${g.H}" preserveAspectRatio="none"/></g>` : '';
   L.hil.innerHTML = E && E.scr ? `<g transform="${tr}"><image href="${E.scr}" x="0" y="0" width="${g.W}" height="${g.H}" preserveAspectRatio="none" opacity="${dark ? 1 : 0.85}"/></g>` : '';
   // grila, cotele și marginea netipăribilă (doar cât timp lucrezi cu un element)
-  let o = `<g transform="${tr}"><path d="${full}" fill="none" fill-rule="evenodd" stroke="${dark ? '#ffffff30' : '#00000022'}" stroke-width="${f2(sw)}"/>`;
+  let o = `<g transform="${tr}"><path d="${full} ${flapD}" fill="none" fill-rule="evenodd" stroke="${dark ? '#ffffff30' : '#00000022'}" stroke-width="${f2(sw)}"/>`;
   const gs = gridSvg(g, sw, fs, dark);
   o += `<clipPath id="${id}gc"><path d="${full}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${id}gc)">${gs.lines}</g>${gs.ticks}`;
   if(g.folie){
     o += `<rect x="-20" y="0" width="${g.W + 40}" height="${g.H}" fill="none" stroke="#3c6f96" stroke-width="${f2(sw)}"/>`;
     o += `<text x="${f2(g.W+8*sw)}" y="${g.H/2}" font-size="${f2(fs)}" fill="#3c6f96" font-family="DM Sans,Inter" transform="rotate(90 ${f2(g.W+8*sw)} ${g.H/2})" text-anchor="middle">raport ${g.H} mm, modelul se repetă pe toată rola</text>`;
   } else {
-    o += `<pattern id="${id}mh" width="${f2(4*sw)}" height="${f2(4*sw)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${f2(1.4*sw)}" height="${f2(4*sw)}" fill="#e3262b" fill-opacity=".5"/></pattern>
-      <g class="guide" clip-path="url(#${id}gc)"><path d="${full}" fill="none" stroke="#e3262b" stroke-opacity=".12" stroke-width="${f2(2*g.safe)}"/><path d="${full}" fill="none" stroke="url(#${id}mh)" stroke-width="${f2(2*g.safe)}"/></g>`;
+    /* zona de tipar: o linie punctată fină la marginea netipăribilă (fără benzi roșii); mai vizibilă cât muți un element */
+    const sd = safePath(g), sc = dark ? '#ffffff' : '#1e2127';
+    o += `<g class="safel"><path d="${sd}" fill="none" stroke="${dark ? '#000' : '#fff'}" stroke-opacity=".55" stroke-width="${f2(2.4*sw)}"/><path d="${sd}" fill="none" stroke="${sc}" stroke-opacity=".62" stroke-width="${f2(1.1*sw)}" stroke-dasharray="${f2(5*sw)} ${f2(3.5*sw)}"/></g>`;
   }
   o += dimSvg(g, sw, fs);
+  if(ext && !VIEW.sm) o += flapDim(g, sw, fs);
   if(g.kind === 'menajer' && g.snur){ const top = bagFx(Object.assign({}, g, {outline:g.path}), film, k, id + 'p').top; if(top) o += top; }
   L.over.innerHTML = o + `</g>`;
   L.snap.innerHTML = '';
@@ -386,9 +421,9 @@ function refreshMini(){
     try{ const u = await mockPNG(k, 150, {objs:{f:sideObjs('f'), b:twoSides() ? sideObjs('b') : []}}); if(seq === miniSeq) $('miniImg').src = u; }catch(e){}
   }, 450);
 }
-function setSide(k){
-  if(S.side === k) return;
-  C[S.side].discardActiveObject(); C[S.side].renderAll();
+function setSide(k, force){
+  if(S.side === k && !force) return;
+  for(const x of ['f','b']){ C[x].discardActiveObject(); C[x].renderAll(); }
   S.side = k;
   $('paneF').classList.toggle('on', k === 'f'); $('paneB').classList.toggle('on', k === 'b');
   sideState(); stage.dataset.side = k;

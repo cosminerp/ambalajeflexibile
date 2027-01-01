@@ -1,9 +1,34 @@
-# Designer de ambalaje · Electric SRL (v3.0)
+# Ambalab · designerul de ambalaje Electric SRL (v3.1)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
-sac, sac menajer): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
+sac, sac menajer simplu, sac menajer cu șnur): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
 și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
 vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
+
+## Ce e nou în v3.1
+
+- Identitatea Electric: sigla roșie în stânga, roșul pentru acțiuni, antet de 52 px (50 px pe telefon), spații mai mici.
+  Numele configuratorului: **Ambalab** (căutare pe web fără rezultate în România; înainte de folosire comercială
+  verificați marca la OSIM/EUIPO și domeniul).
+- Prima pagină refăcută ca site de producător: scenă cu toată familia de ambalaje (randări reale, mărci inventate care se
+  schimbă încet; fără mișcare la „reduce motion”), tipurile de ambalaje, cum se comandă, fabrica, restul gamei Electric
+  (cu legături spre electricsrl.ro și doze.electricsrl.ro) și un îndemn final. Din editor se revine din siglă sau din „Acasă”.
+- Proiectele: nu se mai creează la simpla deschidere a unui ambalaj, ci la prima modificare reală, iar numărul se cere
+  la nevoie. Fără cont nu există „Proiectele mele” (lucrul rămâne în browser până la comandă); după o comandă apare
+  „Comenzile mele”.
+- Plicul se arată mereu deschis, ca în desenele tehnice Electric: deasupra feței, clapeta cu interiorul foliei și banda
+  adezivă albă. Toate ambalajele stau centrate pe masă.
+- Zona de tipar: o linie punctată fină în locul benzilor roșii. Randările au mult mai puține boțituri, iar pliurile
+  laterale ale maieului se văd natural (treaptă moale și muchie fină la pliu/2 de margine).
+- Sacul menajer cu șnur e un produs separat de sacul menajer simplu (proiectele vechi cu șnur trec automat).
+- Fișa tehnică (d6b_sheet.js): desenul cotat ca pe platforma de catalog Electric (cote roșii ISO 129, pliuri punctate,
+  secțiunea gurii în M, suduri ca linie dublă, clapeta cu banda adezivă, șnurul prin decupaj, grosimea), cu grafica reală.
+  Apare în previzualizare („Fișă tehnică”) și pe fiecare card din catalog; se descarcă în PDF.
+- Tipar continuu (în linie), până la o culoare: alt preț (CFG.inline, editabil în administrare → Prețuri); sacii menajeri
+  merg direct pe tipar continuu, într-o culoare. Valorile livrate sunt de test până la tarifele reale.
+- Sigla Bags to Door din chenar: cea oficială, de pe bagstodoor.ro.
+- Mutarea designului pe alt produs sau altă mărime îl scalează proporțional cu zona de tipar (aceleași margini în
+  procente); înapoi pe primul ambalaj revine exact cum era.
 
 ## Structura
 
@@ -29,7 +54,7 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 ```bash
 npm install                       # dependențele fixate în package.json (Fabric.js, jsPDF, svg2pdf.js, pdf.js, axe-core …)
 python3 tools/build.py            # out/index.html: varianta demonstrativă, fără server
-python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.0.zip, gata de urcat pe server
+python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.1.zip, gata de urcat pe server
 ```
 
 Instalarea pe server, actualizarea de la v2.0 (cu copia de siguranță și revenirea) și ce e nou sunt în `server/CITESTE-MA.txt`.

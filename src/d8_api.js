@@ -166,6 +166,13 @@ const DB = {
 
 /* ===================== PROIECTUL CURENT ===================== */
 let CUR = {id:'', created:0};
+/* v3.1: un proiect se creează abia la prima modificare reală (nu la simpla deschidere a unui ambalaj cu modelul de pornire),
+   iar numărul lui se cere la nevoie (salvare, bun de tipar, comandă). Fără cont nu se salvează proiecte pe server:
+   lucrul rămâne doar în acest browser, până la comandă. */
+let PRISTINE = '', PRISTINE_SET = false;
+const designKey = () => JSON.stringify(designState());
+async function ensureId(){ if(!CUR.id){ CUR.id = await DB.nextId(); CUR.created = CUR.created || Date.now(); } return CUR.id; }
+const hasAcct = () => !!(DIST || USER);
 function designState(){ return {S:JSON.parse(JSON.stringify(S)), f:C.f.toJSON(PROPS), b:C.b.toJSON(PROPS)}; }
 /* Salvarea: copia locală se scrie imediat (și la închiderea paginii), apoi proiectul se sincronizează cu serverul.
    Indicatorul din antet arată clar starea: „Se salvează”, „Salvat doar aici” (serverul n-a răspuns; reîncercăm singuri),
@@ -178,7 +185,7 @@ function saveMark(st, msg){
   const T = {busy:['clock', 'Se salvează'], local:['alert', 'Salvat doar aici'], ok:['check', 'Salvat'], err:['alert', 'Nesalvat']}, [ic, tx] = T[st] || T.ok;
   el.dataset.st = st; el.style.opacity = '';
   el.innerHTML = `${svgI(ic, 16)}<span>${tx}</span>${st === 'local' || st === 'err' ? '<button type="button" id="saveRetry">Reîncearcă</button>' : ''}`;
-  el.title = st === 'local' ? 'Proiectul e păstrat în acest browser, dar serverul nu a răspuns. Reîncercăm automat.' + (msg ? ' (' + msg + ')' : '')
+  el.title = st === 'ok' && !hasAcct() ? 'Lucrul tău e păstrat în acest browser. Intră în cont ca să-l ai și pe alte dispozitive.' : st === 'local' ? 'Proiectul e păstrat în acest browser, dar serverul nu a răspuns. Reîncercăm automat.' + (msg ? ' (' + msg + ')' : '')
     : st === 'err' ? 'Nu am putut salva proiectul nici în acest browser.' + (msg ? ' (' + msg + ')' : '') : st === 'busy' ? 'Se salvează…' : 'Toate modificările sunt salvate.';
 }
 function saveLocal(){
@@ -187,21 +194,26 @@ function saveLocal(){
   SAVE.localOk = !!ok; return SAVE.localOk;
 }
 function saveCur(){
+  if(PRISTINE_SET){ PRISTINE = designKey(); PRISTINE_SET = false; }
+  if(!CUR.id && PRISTINE && designKey() === PRISTINE){ clearTimeout(svT); SAVE.dirty = false; saveMark('ok'); return; }   // modelul neatins nu e încă un proiect
   SAVE.seq++; SAVE.dirty = true; SAVE.tries = 0;
   if(SAVE.st !== 'busy') saveMark('busy');
   clearTimeout(SAVE.lt); SAVE.lt = setTimeout(saveLocal, 120);
   clearTimeout(svT); svT = setTimeout(saveRemote, 900);
 }
 async function saveRemote(force){
-  clearTimeout(svT); if(!CUR.id) return;
+  clearTimeout(svT);
+  if(!hasAcct() && !CUR.orderN){ if(saveLocal()){ SAVE.dirty = false; saveMark('ok'); } else saveMark('err'); return; }   // fără cont: doar în acest browser
+  if(!CUR.id && PRISTINE && designKey() === PRISTINE) return;
   const seq = SAVE.seq, local = saveLocal();
+  try{ await ensureId(); }catch(e){ saveMark(local ? 'local' : 'err', e.message); return; }
   try{
     const thumb = await mockPNG('f', 300);
     const r = await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created, updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState(), base:CUR.rev || 0, force:!!force, clientId:CUR.clientId || 0});
     if(r && r.rev) CUR.rev = r.rev;
     SAVE.tries = 0; SAVE.warned = false;
     if(seq === SAVE.seq){ SAVE.dirty = false; saveLocal(); saveMark('ok'); } else saveMark('busy');
-    if(!saveCur.n){ saveCur.n = 1; DB.listProjects().then(l => { $('projN').textContent = l.length; $('needN').textContent = l.filter(p => !p.order || ['oferta','acceptata'].includes(p.order.status)).length; }).catch(() => {}).finally(() => { saveCur.n = 0; }); }
+    if(!saveCur.n){ saveCur.n = 1; DB.listProjects().then(updProjBtn).catch(() => {}).finally(() => { saveCur.n = 0; }); }
   }catch(e){
     if(e.status === 409 && e.data && e.data.conflict) return saveConflict(e.data.conflict);
     SAVE.tries++;

@@ -16,7 +16,7 @@ async def spec(pw, w, h, mob, prod):
     return js, q, errs
 async def main():
     async with async_playwright() as pw:
-        for prod in ['plic', 'maieu', 'banana', 'sac', 'menajer']:
+        for prod in ['plic', 'maieu', 'banana', 'sac', 'menajer', 'snur']:
             d, qd, e1 = await spec(pw, 1440, 900, False, prod)
             for (w, h) in [(390, 844), (768, 1024)]:
                 m, qm, e2 = await spec(pw, w, h, True, prod)

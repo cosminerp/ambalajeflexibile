@@ -49,7 +49,7 @@ async def one(pw, prod, both):
     check(f'{tag}: verso tipărit doar unde e cerut', (d['sides'] == 2) == both and (('fără tipar, rămâne alb' in txt1) != both), d['sides'])
 async def main():
     async with async_playwright() as pw:
-        for prod in ['plic', 'maieu', 'banana', 'sac', 'menajer']:
+        for prod in ['plic', 'maieu', 'banana', 'sac', 'menajer', 'snur']:
             for both in (False, True): await one(pw, prod, both)
 if __name__ == "__main__": asyncio.run(main())
 if __name__ == '__main__': print(f'\n{sum(R)}/{len(R)} verificări trecute'); sys.exit(0 if all(R) else 1)

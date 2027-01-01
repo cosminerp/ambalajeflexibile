@@ -37,12 +37,14 @@ function calc(qty, pl, o={}){
   const tape = P.kind === 'plic' ? (P.sizes[S.size] || P.sizes[0])[0]/1000 * (CFG.tapeM || 0) : 0;
   const plates = pl || plateList(), nInk = plates.length, half = plates.filter(p => p.raster).length;
   const nF = plates.filter(p => p.side !== 'b').length, nB = nInk - nF;
-  const print = (nF*CFG.printInk + nB*(V.printInk ?? CFG.printInk) + half*CFG.printInk*CFG.halftone/100)/1000 + (nB ? (V.per1000 || 0)/1000 : 0);
+  // tipar continuu (în linie): produsele marcate, o față, fără semitonuri, cel mult CFG.inline.maxInks culori
+  const IL = CFG.inline || {}, inl = !!(P.inline && IL.on && nB === 0 && !half && nF > 0 && nF <= (IL.maxInks || 1));
+  const print = inl ? (+IL.per1000 || 0)/1000 : (nF*CFG.printInk + nB*(V.printInk ?? CFG.printInk) + half*CFG.printInk*CFG.halftone/100)/1000 + (nB ? (V.per1000 || 0)/1000 : 0);
   const VV = (P.vars || []).find(v => v.id === S.var), varAdd = VV ? (+VV.add || 0)/1000 : 0;   // ex. șnurul la sacul menajer, lei/1000 buc
   const varU = mat + conv + print + tape + varAdd;
   const newInks = new Set(plates.map(p => p.ink).filter(id => inkById(id)?.custom)).size;
   const platesCost = plates.reduce((s,p) => s+p.cost, 0);
-  const setup = nF*CFG.setupInk + nB*(V.setupInk ?? CFG.setupInk), prep = nInk ? CFG.prepress : 0, inkCost = newInks*CFG.newInk, versoFix = nB ? (V.fix || 0) : 0, filmFix = F.custom ? (+CFG.customFilmFix || 0) : 0;
+  const setup = inl ? (+IL.setup || 0) : nF*CFG.setupInk + nB*(V.setupInk ?? CFG.setupInk), prep = nInk ? CFG.prepress : 0, inkCost = newInks*CFG.newInk, versoFix = nB ? (V.fix || 0) : 0, filmFix = F.custom ? (+CFG.customFilmFix || 0) : 0;
   const fixed = prep + setup + platesCost + inkCost + versoFix + filmFix;
   const disc = (S.btd && P.btd) ? CFG.btdPct/100 : 0;
   let pu = (varU*(1+CFG.margin/100) + (pieces > 0 ? fixed*(1+CFG.marginFix/100)/pieces : 0)) * (1-disc);
@@ -51,7 +53,7 @@ function calc(qty, pl, o={}){
   unit = Math.round(unit*10000)/10000;
   const net = unit*qty, vat = net*CFG.vat/100;
   const kg = kgUnit ? qty : grams*qty/1000;
-  return {grams, kg, pieces, kgPrice, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc'};
+  return {grams, kg, pieces, kgPrice, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc', inline:inl};
 }
 function qtyErr(q){
   const P = CFG.products[S.prod];

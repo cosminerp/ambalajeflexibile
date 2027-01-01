@@ -19,7 +19,15 @@ from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
 # Același ordin de concatenare ca în tools/build.py, fără căi fixe.
-ORDINE = "d1_config d1b_art cartus d2_stage d3_tools d4_mock d4f_film d5_upload d6_price d7_ui d8_api d9_main"
+ORDINE = "d1_config d1b_art cartus d2_stage d3_tools d4_mock d4f_film d5_upload d6_price d6b_sheet d7_ui d8_api d9_main"
+# (v3.1) ordinea se verifică față de tools/build.py, ca să nu mai rămână în urmă
+try:
+    import re as _re
+    _b = (Path(__file__).resolve().parent/"build.py").read_text(encoding="utf-8")
+    _m = _re.search(r"order=\[([^\]]+)\]", _b)
+    if _m: ORDINE = " ".join(x.strip().strip("'\"") for x in _m.group(1).split(","))
+except Exception:
+    pass
 JS = {
     "fabric.min.js": "fabric/dist/fabric.min.js",
     "imagetracer_v1.2.6.js": "imagetracerjs/imagetracer_v1.2.6.js",
@@ -340,7 +348,7 @@ async def salvare(p,note,shot):
         await p.fill("#pName",name)
         await p.wait_for_timeout(delay)
         await p.reload()
-        await p.wait_for_function("() => !!window.ELD && location.hash==='#editor' && ELD.CUR.id")
+        await p.wait_for_function("() => !!window.ELD && location.hash==='#editor' && ELD.S && ELD.S.prod")
         await p.wait_for_timeout(2300)
         current=await p.input_value("#pName")
         note(f"Reîncărcare după {delay} ms",current!=name,asteptat=name,gasit=current)
@@ -430,7 +438,7 @@ async def main(args):
                         await p.screenshot(path=args.capturi/(label+".png"))
                 try:
                     await p.goto(html.as_uri())
-                    await p.wait_for_function("() => !!window.ELD && ELD.CUR.id")
+                    await p.wait_for_function("() => !!window.ELD && ELD.S && ELD.S.prod")
                     if not await p.evaluate("()=>ELD.DB.remote===false"):
                         raise ValueError("Pagina nu e în mod demonstrativ.")
                     await p.wait_for_timeout(1100)

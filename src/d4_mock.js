@@ -39,13 +39,15 @@ function drawDims(x, g, x0, y0, s, opts = {}){
   x.restore();
 }
 function svgImage(markup){ const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup); return new Promise(r => { im.onload = () => r(im); im.onerror = () => r(null); }); }
-/* o față a ambalajului, realist: {prod, size, film, mat, view:'f'|'b'|'open', objs, px (înălțimea ambalajului în px), dims, pad}.
-   Plicul se vede închis, ca la destinatar (pe verso, cu clapeta lipită peste corp); „open” îl arată deschis, cu interiorul
-   clapetei și banda adezivă. Relieful și lumina vin din FILM (d4f_film.js). */
+/* o față a ambalajului, realist: {prod, size, film, mat, view:'f'|'b', objs, px (înălțimea corpului în px), dims, pad}.
+   Plicul se arată mereu deschis, așa cum îl primește clientul și ca în desenele tehnice Electric: deasupra feței tipărite
+   se vede clapeta ridicată, cu interiorul foliei (negru sau culoarea interiorului) și banda adezivă albă; pe verso se vede
+   exteriorul clapetei, în continuarea spatelui („open” = verso, pentru proiecte vechi).
+   Relieful și lumina vin din FILM (d4f_film.js). */
 async function renderBag(o){
   const P = CFG.products[o.prod], g = geoFor(o.prod, o.size, o.var), F = filmFor(o), film = filmRender(F), view = o.view || 'f';
   const s = o.s || (o.px / g.H), Wp = g.W*s, Hp = g.H*s, dims = !!o.dims, sR = Math.min(s, 6);
-  const open = view === 'open' && g.kind === 'plic', flapUp = open ? g.flap*s : 0, side = view === 'f' ? 'f' : 'b';
+  const side = view === 'f' ? 'f' : 'b', open = g.kind === 'plic', flapUp = open ? g.flap*s : 0;
   const padL = (dims ? 58 : 16) + (o.pad || 0), padT = (dims ? 52 : 16) + (o.pad || 0), padR = (dims && open ? 70 + Wp*0.06 : 34) + (o.pad || 0), padB = 34 + (o.pad || 0);
   const c = cnv(padL + Wp + padR, padT + flapUp + Hp + padB), x = c.getContext('2d');
   const x0 = padL, y0 = padT + flapUp, outline = new Path2D(g.path + ' ' + g.holes.join(' '));
@@ -59,9 +61,9 @@ async function renderBag(o){
   const art = await designImg(o.objs ? o.objs[side] : null, g.W, g.H, sR);
   x.imageSmoothingQuality = 'high';
   x.drawImage(FILM.compose(R, film, art, {tr:F.tr}), x0, y0, Wp, Hp);
-  // deschis: clapeta ridicată, cu interiorul foliei și banda adezivă cu folia ei de protecție
+  // deschis: clapeta ridicată; pe verso cu interiorul foliei și banda adezivă cu folia ei de protecție
   if(flapUp){
-    const im = await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wp)}" height="${Math.round(flapUp)}" viewBox="0 ${-g.flap} ${g.W} ${g.flap}" preserveAspectRatio="none">${flapSvg(g, F, 'b', 'q')}</svg>`);
+    const im = await svgImage(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(Wp)}" height="${Math.round(flapUp)}" viewBox="0 ${-g.flap} ${g.W} ${g.flap}" preserveAspectRatio="none">${flapSvg(g, F, side === 'f' ? 'b' : 'f', 'q')}</svg>`);
     if(im) x.drawImage(im, x0, y0 - flapUp, Wp, flapUp);
     const sh = x.createLinearGradient(0, y0, 0, y0 + 5*s); sh.addColorStop(0, 'rgba(0,0,0,.16)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = sh; x.fillRect(x0, y0, Wp, 5*s);
   }

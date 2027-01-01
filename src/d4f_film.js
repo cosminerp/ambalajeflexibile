@@ -17,12 +17,13 @@ const FILM = (() => {
   const mkc = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
   /* cum arată fiecare produs: câtă „pernă”, câte cute și boțituri, cât luciu (spread = cât de late sunt reflexiile) */
+  /* relieful: folia e netedă, cu câteva cute moi și puține boțituri (v3.1: mult mai puține, la cererea clientului) */
   const LOOK = {
-    plic:   {pillow:1.0,  folds:3, foldAmp:1.1, crease:0.6, creaseAmp:0.8, pucker:1.0, crinkle:0, gloss:0.7,  spread:0.9, ang:null},
-    maieu:  {pillow:0.7,  folds:5, foldAmp:1.6, crease:4.2, creaseAmp:0.85, pucker:0.9, crinkle:0,  gloss:0.42, spread:1.3, ang:Math.PI/2, handles:1},
-    banana: {pillow:0.9,  folds:4, foldAmp:1.5, crease:1.0, creaseAmp:0.9, pucker:0.9, crinkle:0, gloss:0.66, spread:0.95, ang:null},
-    sac:    {pillow:0.85, folds:6, foldAmp:1.8, crease:1.3, creaseAmp:0.95, pucker:0.9, crinkle:0, gloss:0.6,  spread:1.0, ang:null},
-    menajer:{pillow:0.6,  folds:6, foldAmp:1.8, crease:3.6, creaseAmp:0.9, pucker:1.0, crinkle:0,  gloss:0.55, spread:1.15, ang:Math.PI/2}
+    plic:   {pillow:0.9,  folds:2, foldAmp:0.7, crease:0.22, creaseAmp:0.5,  pucker:0.45, crinkle:0, gloss:0.7,  spread:0.9, ang:null},
+    maieu:  {pillow:0.6,  folds:3, foldAmp:0.9, crease:0.8,  creaseAmp:0.5,  pucker:0.45, crinkle:0, gloss:0.45, spread:1.25, ang:Math.PI/2, handles:1},
+    banana: {pillow:0.8,  folds:2, foldAmp:0.9, crease:0.3,  creaseAmp:0.55, pucker:0.45, crinkle:0, gloss:0.66, spread:0.95, ang:null},
+    sac:    {pillow:0.8,  folds:3, foldAmp:1.0, crease:0.35, creaseAmp:0.6,  pucker:0.5,  crinkle:0, gloss:0.6,  spread:1.0, ang:null},
+    menajer:{pillow:0.55, folds:3, foldAmp:1.0, crease:0.9,  creaseAmp:0.55, pucker:0.55, crinkle:0, gloss:0.55, spread:1.15, ang:Math.PI/2}
   };
   /* puncte pe contur (și pe decupaje), cu normala spre interior: de aici pornesc încrețirile marginilor */
   function edgePts(d, step, rand){
@@ -177,16 +178,20 @@ const FILM = (() => {
     }
     // maieu: pliurile laterale și cutele care pornesc din colțurile decupajului dintre mânere
     if(g.kind === 'maieu'){
-      if(g.G > 0) for(const x of [g.G, g.W - g.G]){ seg(hm, Wp, Hp, s, x, 2, x + (rand() - 0.5)*3, g.H - 9, 0.7, 0.32, 1, 0, 0); seg(hm, Wp, Hp, s, x + (x < g.W/2 ? 1.2 : -1.2), 4, x, g.H - 10, 2.4, -0.12, 0, 0, 0); }
+      /* pliurile laterale: burduful e pliat spre interior, linia de pliere e la pliu/2 de margine; până acolo folia e în
+         mai multe straturi, așa că se vede o treaptă moale și o muchie fină, ca la o sacoșă reală (fără linii desenate) */
+      if(g.G > 0){ const gx = g.G/2;
+        for(let py = 0, i = 0; py < Hp; py++) for(let px = 0; px < Wp; px++, i++){ if(mask[i] <= 0) continue; const mxm = (px + 0.5)*is, e = Math.min(mxm, g.W - mxm), k = sm((gx - e)/0.9 + 0.5); if(k > 0) hm[i] = hm[i]*(1 - 0.35*k) + 0.2*k; }
+        for(const x of [gx, g.W - gx]){ seg(hm, Wp, Hp, s, x, 2, x + (rand() - 0.5)*1.5, g.H - 9, 0.55, 0.22, 1, 0, 0); } }
       let yc = 0; for(let y = 0; y < g.H*0.6; y += 1) if(maskAt(R, g.W/2, y) > 0.5){ yc = y; break; }
       if(yc > 8){
         let xl = g.W/2, xr = g.W/2; const yr = yc*0.9;
         while(xl > 0 && maskAt(R, xl, yr) < 0.5) xl -= 1; while(xr < g.W && maskAt(R, xr, yr) < 0.5) xr += 1;
-        for(const [cx, dir] of [[xl + 2, -1], [xr - 2, 1]]) for(let n = 0; n < 7; n++){
+        for(const [cx, dir] of [[xl + 2, -1], [xr - 2, 1]]) for(let n = 0; n < 3; n++){
           const an = Math.PI/2 - dir*(0.05 + 0.85*rand()), len = g.H*(0.1 + 0.32*rand());
-          seg(hm, Wp, Hp, s, cx, yc*0.97, cx + Math.cos(an)*len, yc*0.97 + Math.sin(an)*len, 0.6 + 1.1*rand(), (0.14 + 0.3*rand())*(rand() < 0.8 ? 1 : -1), 1, (rand() - 0.5)*0.4, 1);
+          seg(hm, Wp, Hp, s, cx, yc*0.97, cx + Math.cos(an)*len, yc*0.97 + Math.sin(an)*len, 0.6 + 1.1*rand(), (0.08 + 0.16*rand())*(rand() < 0.8 ? 1 : -1), 1, (rand() - 0.5)*0.4, 1);
         }
-        for(const [a0, a1] of [[g.W*0.04, xl - 4], [xr + 4, g.W*0.96]]) for(let n = 0; n < 3; n++){
+        for(const [a0, a1] of [[g.W*0.04, xl - 4], [xr + 4, g.W*0.96]]) for(let n = 0; n < 1; n++){
           const x = a0 + (a1 - a0)*rand(); seg(hm, Wp, Hp, s, x, 2, x + (rand() - 0.5)*20, yc + g.H*0.08*rand(), 0.7 + rand(), 0.16 + 0.2*rand(), 1, (rand() - 0.5)*0.5, 0);
         }
       }
@@ -196,11 +201,6 @@ const FILM = (() => {
       let y0 = 0, y1 = 0; for(let y = 6; y < g.H*0.35; y += 0.5){ const v = maskAt(R, g.W/2, y); if(!y0 && v < 0.5) y0 = y; else if(y0 && v >= 0.5){ y1 = y; break; } }
       if(y0 && y1){ let xl = g.W/2, xr = g.W/2; const ym = (y0 + y1)/2; while(xl > 0 && maskAt(R, xl, ym) < 0.5) xl -= 0.5; while(xr < g.W && maskAt(R, xr, ym) < 0.5) xr += 0.5;
         for(const [cx, dir] of [[xl + 3, -1], [xr - 3, 1]]) for(let n = 0; n < 4; n++){ const an = Math.PI/2 - dir*(0.15 + 0.7*rand()), len = g.H*(0.06 + 0.16*rand()); seg(hm, Wp, Hp, s, cx, y1, cx + Math.cos(an)*len, y1 + Math.sin(an)*len, 0.6 + rand(), 0.15 + 0.22*rand(), 1, (rand() - 0.5)*0.4, 1); } }
-    }
-    // plic, pe verso: clapeta închisă stă peste corp (un strat în plus, cu margine reală, fără linie desenată)
-    if(g.kind === 'plic' && side === 'b' && g.flap){
-      const fy = g.flap;
-      for(let py = 0, i = 0; py < Hp; py++){ const my = (py + 0.5)*is, k = sm((fy - my)/0.45 + 0.5); if(k <= 0){ i += Wp; continue; } for(let px = 0; px < Wp; px++, i++) hm[i] = hm[i]*(1 - 0.45*k) + 0.32*k; }
     }
     // sacul menajer cu șnur: tivul (folie dublă) și șnurul care se vede în relief prin folie
     if(g.kind === 'menajer' && g.snur){

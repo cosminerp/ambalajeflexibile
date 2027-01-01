@@ -81,14 +81,20 @@ const DEF = {
       sizes:[[300,400,0],[400,500,0],[500,600,0],[600,800,0],[700,1000,0]],
       mats:['ldpe','rldpe','hdpe','rhdpe'],tMin:15,tMax:150,films:['alb','galben','rosu','albastru','verde','mov','negru','transparent','custom'],
       d:{size:1,mat:'ldpe',thick:50,film:'alb'},conv:16,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:4,legal:0,btd:1,unit:'buc',wt:{}},
-    /* sacul menajer: simplu sau cu șnur (variantele și costul lor se editează din administrare);
-       grosimile NU merg din 5 în 5 µm, ci dintr-o listă proprie, editabilă tot din administrare */
-    menajer:{n:'Sac menajer',sub:'Simplu sau cu șnur',kind:'menajer',hem:40,bg:'#eef3d2',ac:'#6c8a12',
+    /* sacii menajeri: două produse diferite (v3.1), simplu și cu șnur. Fiecare are o singură variantă, cu costul ei în plus
+       (lei / 1.000 buc), editabil din administrare. Grosimile NU merg din 5 în 5 µm, ci dintr-o listă proprie, editabilă */
+    menajer:{n:'Sac menajer simplu',sub:'Se leagă prin nod',kind:'menajer',inline:1,bg:'#eef3d2',ac:'#6c8a12',
       sizes:[[450,500,'20L'],[500,600,'35L'],[600,700,'60L'],[600,800,'60L'],[700,1100,'120L'],[900,1100,'160L'],[1100,1270,'240L']],
-      vars:[{id:'simplu',n:'Simplu',sub:'se leagă prin nod',add:0},{id:'snur',n:'Cu șnur',sub:'șnur trecut prin tivul gurii',add:8}],
+      vars:[{id:'simplu',n:'Simplu',sub:'se leagă prin nod',add:0}],
       thickList:[10,12,15,18,20,22,25,27,30,35,40],
       mats:['ldpe','rldpe','hdpe','rhdpe'],tMin:10,tMax:40,films:['alb','negru','albastru','galben','verde','rosu','mov','transparent','custom'],
-      d:{size:2,mat:'rldpe',thick:25,film:'alb',var:'simplu'},conv:24,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:3,legal:0,btd:1,unit:'buc',wt:{}},
+      d:{size:2,mat:'rldpe',thick:25,film:'alb',var:'simplu'},conv:24,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:1,legal:0,btd:1,unit:'buc',wt:{}},
+    snur:{n:'Sac menajer cu șnur',sub:'Șnur trecut prin tivul gurii',kind:'menajer',inline:1,hem:40,bg:'#eef3d2',ac:'#6c8a12',
+      sizes:[[450,500,'20L'],[500,600,'35L'],[600,700,'60L'],[600,800,'60L'],[700,1100,'120L'],[900,1100,'160L'],[1100,1270,'240L']],
+      vars:[{id:'snur',n:'Cu șnur',sub:'șnur trecut prin tivul gurii',add:8}],
+      thickList:[10,12,15,18,20,22,25,27,30,35,40],
+      mats:['ldpe','rldpe','hdpe','rhdpe'],tMin:10,tMax:40,films:['negru','alb','albastru','galben','verde','rosu','mov','transparent','custom'],
+      d:{size:2,mat:'rldpe',thick:25,film:'negru',var:'snur'},conv:24,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:1,legal:0,btd:1,unit:'buc',wt:{}},
     folie:{on:0,n:'Folie imprimată la rolă',sub:'Model care se repetă pe toată rola',kind:'folie',bg:'#ffe1d6',ac:'#d7263d',
       sizes:[[300,400,'lățime 300mm'],[500,500,'lățime 500mm'],[800,600,'lățime 800mm'],[1000,700,'lățime 1.000mm'],[1300,800,'lățime 1.300mm']],
       mats:['ldpe','rldpe'],tMin:20,tMax:200,films:['transparent','alb','rosu','galben','albastru','verde','negru'],
@@ -97,6 +103,9 @@ const DEF = {
   thickStep:5,
   /* tipar pe verso: formule separate (valori de test până primim formulele reale) */
   verso:{printInk:14, setupInk:90, fix:100, per1000:4},
+  /* tipar continuu (în linie, pe extruder), până la o culoare: alt preț decât tiparul flexo separat. Sacii menajeri merg direct
+     pe tipar continuu (produsele cu inline:1). Valori de TEST până primim tarifele reale: lei / 1.000 buc. și cost fix pe comandă */
+  inline:{on:1, maxInks:1, per1000:8, setup:45},
   customFilmFix:0,        // folie în altă culoare decât cele standard: cost fix pe comandă (lei), se setează din administrare
   tapeM:0.35,             // bandă adezivă la plic: lei pe metru liniar
   /* reguli de pregătire a graficii (din fabrică); grosimea trăsăturii literelor nu are încă profil aprobat: verificare asistată */
@@ -202,7 +211,7 @@ function geoFor(prod, size, v){
   const P = CFG.products[prod], sz = P.sizes[size] || P.sizes[0];
   const W = sz[0], H = sz[1], G = typeof sz[2] === 'number' ? sz[2] : 0, k = P.kind, rk = RKEY[k], R = RGEO[rk];
   const g = {W, H, G, kind:k, rk, top:0, holes:[], zones:{f:[],b:[]}, pr:{}, path:`M0 0H${W}V${H}H0Z`, label:'', safe:6};
-  if(k === 'menajer'){ g.snur = (v || (typeof S !== 'undefined' && S.prod === prod ? S.var : '') || (P.d || {}).var) === 'snur'; g.hem = g.snur ? (P.hem || 35) : 0; }
+  if(k === 'menajer'){ const one = (P.vars || []).length === 1 ? P.vars[0].id : ''; g.snur = (one || v || (typeof S !== 'undefined' && S.prod === prod ? S.var : '') || (P.d || {}).var) === 'snur'; g.hem = g.snur ? (P.hem || 35) : 0; }
   if(k !== 'folie'){ const sh = bagShape(k, W, H, G, g); g.path = sh.path; g.holes = sh.holes; }
   g.pr.f = g.pr.b = {x:0, y:0, w:W, h:H};
   if(k === 'plic'){ g.flap = P.flap; g.tape = P.tape; g.label = `${W}x${H}mm, clapetă ${P.flap}mm`; }

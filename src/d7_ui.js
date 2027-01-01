@@ -12,6 +12,9 @@ dlg.addEventListener('click', e => { if(e.target === dlg) closeDlg(); });
 $('dlgX').onclick = closeDlg;
 async function copyTxt(t){ try{ await navigator.clipboard.writeText(t); toast('Copiat.'); }catch(e){ toast('Browserul nu a permis copierea.'); } }
 const IC2 = {
+  down:'<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/>',
+  ruler:'<path d="M3 15 15 3l6 6L9 21z"/><path d="m7 11 2 2M10 8l2 2M13 5l2 2"/>',
+  ext:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   up:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
   check:'<path d="m5 12 5 5 9-10"/>',
   doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
@@ -103,22 +106,105 @@ function fromPrice(k){
     CARDP[k] = {unit:calc(P.moq, platesFor({plates:[{side:'f', ink:'negru', custom:false, w:g.pr.f.w*0.5, h:g.pr.f.h*0.3, raster:false}]})).unit, qty:P.moq}; }catch(e){}
   Object.assign(S, keep); return CARDP[k] || null;
 }
+/* ===================== PRIMA PAGINĂ ===================== */
+/* mărci inventate, doar ca exemple pe prima pagină (nu sunt clienți reali) */
+const HBR = [
+  {name:'livada', slogan:'Fructe proaspete în fiecare zi', font:'Shrikhand', i1:'verdei', i2:'rosu', icon:'apple'},
+  {name:'iris', slogan:'Flori și aranjamente', font:'Playfair Display', i1:'violet', i2:'verde', icon:'flower'},
+  {name:'cutiuța', slogan:'Cadouri livrate acasă', font:'Baloo 2', i1:'roz', i2:'bleumarin', icon:'gift'},
+  {name:'Brutăria Veche', slogan:'Pâine caldă în fiecare dimineață', font:'Lobster', i1:'maro', i2:'portocaliu', icon:'bread'},
+  {name:'codița', slogan:'Totul pentru animale', font:'Baloo 2', i1:'alb', i2:'alb', icon:'paw'},
+  {name:'boabe', slogan:'Cafea prăjită local', font:'Oswald', i1:'negru', i2:'maro', icon:'coffee'}
+];
+/* scena din antet: familia de ambalaje, cu adâncime (rândul din spate mai sus și mai mic). x, y = colțul din stânga jos
+   în % din scenă, w = lățimea imaginii în %; b = mărcile prin care trece (se schimbă câte una, încet) */
+const HSC = [
+  {k:'snur', film:'negru', tpl:'iconmare', b:[-1], x:0, y:30, w:29, r:-7, m:1},
+  {k:'plic', film:'alb', tpl:'mare', view:'b', b:[2], x:67, y:33, w:27, r:8, m:1},
+  {k:'sac', film:'alb', tpl:'mare', b:[3, 5], x:44, y:40, w:25, r:3, m:1},
+  {k:'maieu', film:'rosu', tpl:'mare', b:[4], x:15, y:13, w:28, r:-4},
+  {k:'maieu', film:'alb', tpl:'mare', b:[0, 3, 1], x:35, y:2, w:31, r:0},
+  {k:'banana', film:'alb', tpl:'vesel', b:[1, 5, 0], x:63, y:2, w:30, r:4},
+  {k:'plic', film:'alb', tpl:'mare', b:[2, 4, 0], x:2, y:1, w:30, r:-5}
+];
+function brandObjs(k, tplId, bi, film){
+  const P = CFG.products[k], t = TPLS.find(x => x.id === tplId); if(!t) return [];
+  const g = geoFor(k, P.d.size), pr = Object.assign({}, g.pr.f), m = g.safe + 4; pr.x += m; pr.w -= 2*m; pr.y += m; pr.h -= 2*m;
+  if(g.kind === 'maieu' || g.kind === 'banana'){ const top = g.kind === 'maieu' ? g.H*0.3 : g.H*0.14; pr.h -= top - pr.y; pr.y = top; }
+  if(g.kind === 'menajer'){ pr.h -= g.hem + 8 - pr.y; pr.y = g.hem + 8; }
+  const dark = lab(hexRgb(filmRender(filmFor({prod:k, film, mat:P.d.mat}))))[0] < 55;
+  const b = bi < 0 ? {name:'', slogan:'', font:'Montserrat', i1:dark ? 'alb' : 'verdei', i2:dark ? 'alb' : 'verdei', icon:'recycle'} : Object.assign({phone:'', web:''}, HBR[bi]);
+  try{ return t.f(pr, b).map(o => o.toObject(PROPS)); }catch(e){ return []; }
+}
+const HIMG = {};
+function heroImg(it, bi, px){
+  const key = [it.k, it.film, it.view || 'f', it.tpl, bi, px].join('|'); if(HIMG[key]) return HIMG[key];
+  HIMG[key] = (async () => { const P = CFG.products[it.k]; await fontsOk();
+    const view = it.view || 'f', objs = {f:view === 'f' ? brandObjs(it.k, it.tpl, bi, it.film) : [], b:view === 'b' ? [] : []};
+    const c = await renderMock({prod:it.k, size:P.d.size, var:P.d.var, film:it.film, mat:P.d.mat, filmIn:coexInner(it.k, it.film), view, objs, px});
+    return c.toDataURL('image/png'); })();
+  return HIMG[key];
+}
+let HXT = 0, HXN = 0;
+function renderHero(){
+  const sc = $('hxScene'); if(!sc) return;
+  const W = sc.clientWidth || 600, H = sc.clientHeight || 420, dpr = Math.min(2, devicePixelRatio || 1), small = W < 520;
+  // pe telefon: patru ambalaje, mai mari
+  const MOB = {3:{x:1, y:16, w:32, r:-6}, 4:{x:29, y:2, w:38, r:0}, 5:{x:63, y:4, w:36, r:5}, 6:{x:3, y:1, w:33, r:-4}};
+  const items = HSC.map((it, i) => small && MOB[i] ? Object.assign({}, it, MOB[i]) : it).filter(it => prodOn(CFG.products[it.k] || {on:0}) && !(small && it.m));
+  sc.querySelectorAll('.hi').forEach(e => e.remove());
+  clearInterval(HXT);
+  items.forEach((it, n) => {
+    const P = CFG.products[it.k], g = geoFor(it.k, P.d.size), wpx = W*it.w/100;
+    const px = Math.round(wpx*dpr*(g.H/(g.W + 50)));               // înălțimea corpului, din lățimea imaginii (cu umbra)
+    const im = document.createElement('img'); im.className = 'hi off'; im.alt = ''; im.style.cssText = `left:${it.x}%;bottom:${it.y}%;width:${it.w}%;--r:${it.r}deg;z-index:${n + 1}`;
+    sc.appendChild(im); it.el = im; it.i = 0; it.px = px;
+    setTimeout(() => heroImg(it, it.b[0], px).then(u => { im.src = u; im.onload = () => im.classList.remove('off'); }).catch(() => {}), 60*n);
+  });
+  // o marcă nouă la câteva secunde, pe câte un ambalaj (nu și cu „mișcare redusă”)
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cyc = items.filter(it => it.b.length > 1);
+  HXT = setInterval(async () => {
+    if(VIEW_NOW !== 'alege' || document.hidden || !cyc.length) return;
+    const it = cyc[HXN++ % cyc.length]; it.i = (it.i + 1) % it.b.length;
+    try{ const u = await heroImg(it, it.b[it.i], it.px); const old = it.el, nu = old.cloneNode(); nu.src = u; nu.classList.add('off'); old.after(nu); it.el = nu;
+      nu.onload = () => { requestAnimationFrame(() => { nu.classList.remove('off'); old.classList.add('off'); setTimeout(() => old.remove(), 1000); }); }; }catch(e){}
+  }, 3200);
+}
+/* restul gamei Electric (cu ofertă, nu din configurator): desene simple, cu linkuri spre site-ul principal */
+const GAMA = [
+  {n:'Sticle și borcane PET', t:'Sticle PET, borcane PET și flacoane PP, în modelele noastre sau după proiectul tău.', u:'https://electricsrl.ro/produse/ambalaje-rigide',
+    i:'<path d="M20 10h8v5l3 4v27a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3V19l3-4z"/><path d="M20 7h8v3h-8z" fill="#d42100" stroke="#d42100"/><path d="M17 27h14"/><path d="M38 24h12v3a4 4 0 0 1 2 3v16a3 3 0 0 1-3 3H39a3 3 0 0 1-3-3V30a4 4 0 0 1 2-3z"/><path d="M37 21h14v3H37z" fill="#d42100" stroke="#d42100"/>'},
+  {n:'Flacoane și canistre HDPE', t:'Pentru detergenți, produse de curățenie și lichide tehnice.', u:'https://electricsrl.ro/produse/ambalaje-rigide',
+    i:'<path d="M16 20h26a4 4 0 0 1 4 4v22a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3V24a4 4 0 0 1 4-4z"/><path d="M22 20v-6a4 4 0 0 1 4-4h10"/><path d="M36 14v6"/><path d="M38 8h6v6h-6z" fill="#d42100" stroke="#d42100"/><path d="M12 32h34"/>'},
+  {n:'Capace, mânere și dozatoare', t:'Capace și mânere din producție proprie, plus pompe, pulverizatoare și triggere din distribuție.', u:'https://electricsrl.ro/produse/inchideri-sisteme-de-dozare-si-pulverizare',
+    i:'<path d="M14 24h14l4 6v4H14z"/><path d="M14 16h12v8H14z"/><path d="M26 18h10l3 3"/><path d="M19 34v16h6V34"/><path d="M40 36h12v12a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z"/><path d="M40 32h12v4H40z" fill="#d42100" stroke="#d42100"/>'},
+  {n:'Doze PET', t:'Doze din PET cu capac din aluminiu, livrate și la export.', u:'https://doze.electricsrl.ro/',
+    i:'<path d="M20 12h24l2 4v32l-2 4H20l-2-4V16z"/><path d="M18 16h28M18 48h28"/><path d="M22 10h20v2H22z" fill="#d42100" stroke="#d42100"/><path d="M26 26h12v12H26z" stroke-dasharray="3 2"/>'},
+  {n:'Folii tehnice și de uz casnic', t:'Folii pentru solarii, gospodărie și construcții, folie contractibilă și folii la rolă.', u:'https://electricsrl.ro/produse/ambalaje-flexibile-si-folii',
+    i:'<ellipse cx="20" cy="30" rx="7" ry="16"/><ellipse cx="20" cy="30" rx="2.5" ry="6" fill="#d42100" stroke="#d42100"/><path d="M20 14h26l6 8v24H20"/><path d="M46 14v8h6"/>'},
+  {n:'De la idee la matriță', t:'Concept, design 3D, prototip pe imprimantele 3D proprii și matrițe pentru ambalajul tău.', u:'https://electricsrl.ro/procese',
+    i:'<path d="m32 10 16 9v18l-16 9-16-9V19z"/><path d="m16 19 16 9 16-9M32 28v18"/><path d="M42 44h10v6H42z" fill="#d42100" stroke="#d42100"/><path d="M47 38v6"/>'}
+];
 function renderAlege(){
   const on = Object.entries(CFG.products).filter(([k,P]) => prodOn(P));
+  updProjBtn();
   $('pgrid').innerHTML = on.map(([k,P]) => {
     const gs = [...new Set(P.mats.map(m => CFG.mats[m]?.g).filter(Boolean))].map(x => x.toLowerCase());
     const sz = P.sizes[0], sz2 = P.sizes[P.sizes.length-1], fp = fromPrice(k), {u, U} = unitOf(P);
-    return `<a class="pc" href="#editor" data-start="${k}"><div class="art"><img data-card="${k}" alt="${esc(P.n)}, randare"></div><div class="ft"><h3>${esc(PNAME2[k] || P.n)}</h3>
-      <ul class="spec"><li><b>${P.kind === 'folie' ? `${sz[0]}–${sz2[0]} mm` : `${sz[0]}×${sz[1]} – ${sz2[0]}×${sz2[1]} mm`}</b></li><li>minim <b>${ni(P.moq)} ${U}</b> · ${esc(gs.join(', '))}</li></ul>
-      ${fp ? `<div class="from"><b>${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}</b> + TVA la ${ni(fp.qty)} ${U}</div>` : ''}
-      <span class="pers">Personalizează</span></div></a>`;
+    return `<div class="pcw"><a class="pc" href="#editor" data-start="${k}"><div class="art"><img data-card="${k}" alt="${esc(PNAME2[k] || P.n)}, randare"></div><div class="ft"><h3>${esc(PNAME2[k] || P.n)}</h3><p>${esc(P.sub || '')}</p>
+      <ul class="spec"><li><b>${P.kind === 'folie' ? `${sz[0]}–${sz2[0]} mm` : `${sz[0]}×${sz[1]} – ${sz2[0]}×${sz2[1]} mm`}</b></li><li>${P.sizes.length} mărimi</li><li>minim <b>${ni(P.moq)} ${U}</b></li><li>${esc(gs.join(', '))}</li></ul>
+      ${fp ? `<div class="from">de la <b>${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}</b> + TVA</div>` : ''}
+      <span class="pers">Personalizează</span></div></a><button type="button" class="pcsheet" data-tsheet="${k}" aria-label="Fișa tehnică: ${esc(PNAME2[k] || P.n)}">${svgI('ruler', 16)}Fișă tehnică</button></div>`;
   }).join('');
+  $('hxCats').innerHTML = on.map(([k,P]) => { const fp = fromPrice(k), {U} = unitOf(P);
+    return `<a class="hx-cat" href="#editor" data-start="${k}"><img data-card="${k}" alt=""><span><b>${esc(PNAME2[k] || P.n)}</b><small>${fp ? `de la ${nf(fp.unit, P.unit === 'kg' ? 2 : 3)} lei/${U}` : `${P.sizes.length} mărimi`}</small></span></a>`; }).join('');
+  $('gamaGrid').innerHTML = GAMA.map(x => `<a class="gm" href="${x.u}" target="_blank" rel="noopener"><span class="gi"><svg width="64" height="64" viewBox="0 0 64 60" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${x.i}</svg></span><span><b>${esc(x.n)}</b><span>${esc(x.t)}</span><em>Cere ofertă ${svgI('ext', 14)}</em></span></a>`).join('');
   const mq = CFG.products.maieu, fm = mq && prodOn(mq) ? fromPrice('maieu') : null;
-  $('stMeta').innerHTML = fm ? `Sacoșă maieu, ${ni(fm.qty)} buc. · ${nf(fm.unit, 4)} lei/buc. + TVA<br>tipar într-o culoare, clișee incluse, fără transport` : '';
-  document.querySelectorAll('[data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, 460); }catch(e){} });
-  const hero = [['stA1', 'plic'], ['stA2', 'maieu']]; for(const [id, k] of hero) if(CFG.products[k] && prodOn(CFG.products[k])) cardImg(k, 720).then(u => { $(id).src = u; }).catch(() => {});
+  $('stMeta').innerHTML = fm ? `Exemplu: sacoșă maieu, ${ni(fm.qty)} buc. · ${nf(fm.unit, 4)} lei/buc. + TVA, tipar într-o culoare, clișee incluse, fără transport` : '';
+  document.querySelectorAll('[data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, im.closest('.hx-cat') ? 160 : 460); }catch(e){} });
+  requestAnimationFrame(renderHero);
 }
-
 /* ===================== EDITOR: PANOUL DIN STÂNGA ===================== */
 let PRICE = null, QTY_CUSTOM = false;
 /* prețul afișat e întotdeauna cel confirmat de server pentru configurația curentă: la orice schimbare se invalidează
@@ -128,9 +214,9 @@ const quoteKey = () => JSON.stringify([jobSpec(), S.code || '', DIST ? DIST.emai
 const priceOk = () => !!(PRICE && PRICE._key === QST.key && QST.key === quoteKey() && !QST.err && !QST.busy);
 function invalidatePrice(){ const k = quoteKey(); if(k === QST.key && (PRICE || QST.busy)) return; QST.key = k; QST.err = ''; PRICE = null; gateOrder(); }
 function gateOrder(){ const b = $('btnOrder'); if(!b) return; const e = lastChecks.some(c => c.l === 'e'); b.disabled = e || !priceOk(); b.title = e ? 'Rezolvă întâi verificările marcate cu roșu' : !priceOk() ? 'Așteptăm prețul confirmat' : ''; const bi = $('buyInfo'); if(bi) bi.innerHTML = buyBarHtml(); }
-const PSHORT = {plic:'Plic curier', maieu:'Maieu', banana:'Banană', sac:'Sac', menajer:'Sac menajer', folie:'Folie'};
-const PNAME2 = {plic:'Plic de curierat', maieu:'Sacoșă maieu', banana:'Sacoșă banană', sac:'Sac plat', menajer:'Sac menajer', folie:'Folie la rolă'};
-const PNOUN = {plic:'plic', maieu:'sacoșă', banana:'sacoșă', sac:'sac', menajer:'sac', folie:'folie'};
+const PSHORT = {plic:'Plic curier', maieu:'Maieu', banana:'Banană', sac:'Sac', menajer:'Sac menajer', snur:'Sac cu șnur', folie:'Folie'};
+const PNAME2 = {plic:'Plic de curierat', maieu:'Sacoșă maieu', banana:'Sacoșă banană', sac:'Sac plat', menajer:'Sac menajer simplu', snur:'Sac menajer cu șnur', folie:'Folie la rolă'};
+const PNOUN = {plic:'plic', maieu:'sacoșă', banana:'sacoșă', sac:'sac', menajer:'sac', snur:'sac', folie:'folie'};
 function sizeLabel(P, z){ return P.kind === 'plic' ? `${z[0]} × ${z[1]} mm + clapetă ${P.flap}` : P.kind === 'folie' ? `lățime ${z[0]} mm · raport ${z[1]}` : typeof z[2] === 'string' ? `${z[2]} · ${z[0]} × ${z[1]} mm` : `${z[0]} × ${z[1]} mm${z[2] ? ` · pliuri ${z[2]}` : ''}`; }
 /* plăcuțele de tipar cu costul lor (ca la server) */
 const platesCost = pl => pl.map(p => { const pw = p.w + 2*CFG.plateMargin, ph = p.h + 2*CFG.plateMargin, cm2 = pw*ph/100; return Object.assign({}, p, {pw, ph, cm2, cost:Math.max(CFG.plateMin, cm2*CFG.plateCm2)}); });
@@ -175,7 +261,7 @@ function renderLeft(){
   $('pLeft').innerHTML = `<div class="ptiles" role="radiogroup" aria-label="Produsul">${Object.entries(CFG.products).filter(([k,p]) => prodOn(p)).map(([k,p]) => `<button type="button" class="ptile" data-prod="${k}" role="radio" aria-checked="${k===S.prod}"><img data-tile="${k}" alt="">${esc(PSHORT[k] || p.n)}</button>`).join('')}</div>
   <div class="phd"><h2>${esc(PNAME2[S.prod] || P.n)}</h2><small>${esc(P.sub)}</small></div>
   <label class="fld"><span class="fl2">Dimensiune${fo ? '' : ', lățime × lungime'}</span><select id="selSize">${P.sizes.map((z,i) => `<option value="${i}" ${i===S.size?'selected':''}>${esc(sizeLabel(P, z))}</option>`).join('')}</select></label>
-  ${P.vars ? `<div class="seg2" role="radiogroup" aria-label="Varianta">${P.vars.map(v => `<button type="button" data-var="${v.id}" role="radio" aria-checked="${v.id===S.var}">${esc(v.n)}<small>${esc(v.sub || '')}</small></button>`).join('')}</div>` : ''}
+  ${P.vars && P.vars.length > 1 ? `<div class="seg2" role="radiogroup" aria-label="Varianta">${P.vars.map(v => `<button type="button" data-var="${v.id}" role="radio" aria-checked="${v.id===S.var}">${esc(v.n)}<small>${esc(v.sub || '')}</small></button>`).join('')}</div>` : ''}
   <div class="fgrid2">
     <label class="fld"><span class="fl2">Material</span><select id="selMat">${mats.map(m => `<option value="${m}" ${m===S.mat?'selected':''}>${esc(matShort(m))}</option>`).join('')}</select></label>
     <div class="fld"><span class="fl2">Grosime</span><div class="step"><button type="button" data-th="-" aria-label="Mai subțire">−</button><input id="thIn" inputmode="numeric" value="${S.thick}" aria-label="Grosime în microni"><span>µm</span><button type="button" data-th="+" aria-label="Mai gros">+</button></div></div>
@@ -489,7 +575,7 @@ function pairCanvas(a, b){
 }
 async function renderPreview(){
   const P = CFG.products[S.prod], g = geo(), pl = plateList(), r = PRICE || calcLocal(jobSpec()), seq = ++PVSEQ;
-  const views = P.kind === 'folie' ? [['f','Rola și folia desfăcută']] : [['fb','Față și verso'], ['f','Față'], ['b', g.kind === 'plic' ? 'Verso, clapeta închisă' : 'Verso']].concat(g.kind === 'plic' ? [['open','Clapeta deschisă']] : []);
+  const views = P.kind === 'folie' ? [['f','Rola și folia desfăcută']] : [['fb','Față și verso'], ['f','Față'], ['b', 'Verso'], ['sheet', 'Fișă tehnică']];
   if(!views.some(v => v[0] === PVVIEW)) PVVIEW = views[0][0];
   if(PVMODE === 'color') PVMODE = 'studio';
   const bg = PVMODE === 'white' ? '<div class="white"></div>' : '';
@@ -506,6 +592,10 @@ async function renderPreview(){
     <button type="button" class="cta" style="width:100%;justify-content:center" data-go="cerere" ${lastChecks.some(c => c.l === 'e') ? 'disabled' : ''}>Verifică și comandă</button>
     <p class="muted" style="margin:6px 0 0;text-align:center">Transportul și codul de reducere le vezi la pasul următor.</p></div>`;
   const box = $('pvImg'), two = PVVIEW === 'fb', hpx = Math.min(1100, Math.max(520, (box.clientHeight || 600) * (two ? 1.3 : 1.6)));
+  if(PVVIEW === 'sheet'){                                                          // desenul tehnic al produsului, cu grafica reală
+    const sh = sheetSvg(curSheet());
+    box.innerHTML = `<div class="sheetv">${sh.svg}<div class="sheetb"><button type="button" class="btn sm" id="sheetPdf">${svgI('down', 18)}Descarcă fișa tehnică (PDF)</button></div></div>`; return;
+  }
   const objs = {f:sideObjs('f'), b:S.sides === 2 ? sideObjs('b') : []};
   const mk = v => renderMock({prod:S.prod, size:S.size, ...curFilm(), view:v, objs, px:hpx, pw:1200, dims:PVDIMS});
   const c = two ? pairCanvas(...await Promise.all([mk('f'), mk('b')])) : await mk(PVVIEW);
@@ -513,13 +603,57 @@ async function renderPreview(){
   box.innerHTML = ''; c.className = 'bagcv'; box.appendChild(c);
 }
 
+function curSheet(){
+  const pl = plateList(), ids = [...new Set(pl.filter(p => p.side === 'f').map(p => p.ink))];
+  return {prod:S.prod, size:S.size, var:S.var, film:S.film, filmHex:S.film === 'custom' ? S.filmHex : '', mat:S.mat, thick:S.thick,
+    art:{svg:designSvg('f')}, inks:ids.map(id => { const k = inkById(id) || {n:id}; return {n:k.n, ref:k.ref || '', hex:inkHex(id)}; })};
+}
+/* fișa tehnică a unui produs din catalog (varianta implicită, fără grafică) */
+function prodSheet(k){
+  const P = CFG.products[k], sm = SAMPLES[k] || {};
+  return {prod:k, size:P.d.size, var:P.d.var || '', film:sm.film && P.films.includes(sm.film) ? sm.film : P.d.film, mat:P.d.mat, thick:P.d.thick};
+}
+function sheetDialog(k){
+  const P = CFG.products[k], o = prodSheet(k), sh = sheetSvg(o);
+  openDlg(`Fișă tehnică: ${PNAME2[k] || P.n}`, `<div class="sheetd"><div class="sheetv">${sh.svg}</div><div>${sheetSpec(o).map(([a, b]) => `<div class="row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}
+    <p class="muted" style="margin-top:8px;font-size:13px">Varianta standard. Mărimea, materialul, grosimea și culoarea se aleg în editor, iar fișa se actualizează.</p>
+    <div class="r2" style="margin-top:12px"><button type="button" class="btn" data-sheetpdf="${k}">${svgI('down', 18)}Descarcă PDF</button><a class="btn r" href="#editor" data-start="${k}" onclick="document.getElementById('dlg').close()">Personalizează</a></div></div></div>`);
+}
+/* fișa tehnică în PDF: desenul, datele produsului și datele firmei */
+async function sheetPdf(o, name){
+  await loadScript(JSPDF); const jsPDF = window.jspdf.jsPDF;
+  const ff = IMG.pdffonts || {}; const [fr, fb] = await Promise.all([pdfFont(ff['dm-sans-400']), pdfFont(ff['dm-sans-700'])]);
+  await loadScript(SVG2PDF);
+  const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4', compress:true});
+  doc.addFileToVFS('DMSans-Regular.ttf', fr); doc.addFont('DMSans-Regular.ttf', 'DMSans', 'normal'); doc.addFileToVFS('DMSans-Bold.ttf', fb); doc.addFont('DMSans-Bold.ttf', 'DMSans', 'bold');
+  const PW = 297, PH = 210, ink = [30, 33, 39], mut = [90, 96, 107], red = [212, 33, 0];
+  const T = (t, x, y, sz, b = false, col = ink, al = 'left') => { doc.setFont('DMSans', b ? 'bold' : 'normal'); doc.setFontSize(sz); doc.setTextColor(...col); doc.text(String(t), x, y, {align:al}); };
+  const P = CFG.products[o.prod], g = geoFor(o.prod, o.size, o.var);
+  try{ const lg = IMG['logo-h'] || IMG.logo; if(lg){ const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = lg; }); const c = cnv(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); doc.addImage(c.toDataURL('image/png'), 'PNG', 14, 9, 40, 40*im.naturalHeight/im.naturalWidth); } }catch(e){}
+  T('Fișă tehnică', PW - 14, 15, 18, true, ink, 'right'); T(`${PNAME2[o.prod] || P.n} · ${g.W} × ${g.H} mm`, PW - 14, 21.5, 10, false, mut, 'right');
+  doc.setDrawColor(...red); doc.setLineWidth(0.6); doc.line(14, 27, PW - 14, 27);
+  TD.pdf = true; let sh; try{ sh = sheetSvg(o); } finally { TD.pdf = false; }
+  const colW = 178, sc = Math.min(colW/sh.w, 160/sh.h), w = sh.w*sc, hh = sh.h*sc;
+  const el = new DOMParser().parseFromString(sh.svg, 'image/svg+xml').documentElement, host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-9999px;top:0;width:10px;height:10px;overflow:hidden'; host.appendChild(el); document.body.appendChild(host);
+  try{ const op = {x:14 + (colW - w)/2, y:32, width:w, height:hh}; if(typeof doc.svg === 'function') await doc.svg(el, op); else await window.svg2pdf.svg2pdf(el, doc, op); } finally { host.remove(); }
+  let y = 36; const x0 = 200;
+  T('Date tehnice', x0, y, 12, true); y += 7;
+  for(const [a, b] of sheetSpec(o)){ T(a, x0, y, 8.5, false, mut); doc.setFont('DMSans', 'bold'); doc.setFontSize(9); doc.setTextColor(...ink); const L = doc.splitTextToSize(String(b), PW - 14 - x0); doc.text(L, x0, y + 4.2); y += 5 + L.length*4.1; doc.setDrawColor(230, 231, 234); doc.setLineWidth(0.2); doc.line(x0, y - 1.6, PW - 14, y - 1.6); y += 1.5; }
+  T('Toleranțele de fabricație și abaterile admise se confirmă odată cu oferta fermă.', x0, Math.min(y + 4, PH - 20), 7.5, false, mut);
+  doc.setDrawColor(220, 222, 226); doc.setLineWidth(0.3); doc.line(14, PH - 12, PW - 14, PH - 12);
+  T('Electric SRL · B-dul București nr. 16A, Focșani, jud. Vrancea · CUI RO1447920 · +40 237 22 10 82 · office@electricsrl.ro · www.electricsrl.ro', 14, PH - 7, 7.5, false, mut);
+  T(`Generat la ${new Date().toLocaleString('ro-RO')}`, PW - 14, PH - 7, 7.5, false, mut, 'right');
+  const blob = doc.output('blob'), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Fisa tehnica ${name || (PNAME2[o.prod] || P.n)} ${g.W}x${g.H}.pdf`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
 function specRowsHtml(pl, spec){
   const P = CFG.products[S.prod], g = geo(), M = CFG.mats[S.mat];
   const fi = pl.filter(p => p.side === 'f'), bi = pl.filter(p => p.side === 'b');
   const imp = (fi.length && bi.length && S.sides === 2 ? `Față și verso · ${fi.length}+${bi.length} culori` : fi.length ? `Față · ${fi.length} ${fi.length===1?'culoare':'culori'}` : bi.length ? `Verso · ${bi.length} culori` : 'fără tipar');
+  const impT = (PRICE && PRICE.inline ? 'Tipar continuu, în linie · ' : '') + imp;
   const F = filmFor(S);
   return [['Produs', P.n], ['Dimensiune', g.label], ['Material', `${M.n}, ${S.thick} µm`], ['Gramaj', `${nf(gramsNow(), 2)} g/${P.unit === 'kg' ? 'raport' : 'buc'}`], ['Culoare', `<span class="dot" style="background:${F.coex ? `linear-gradient(135deg,${F.rhex} 0 50%,${F.inHex} 50%)` : F.hex};margin-right:6px"></span>${esc(filmLabel(curFilm(), S.prod))}`, 1],
-    ['Imprimare', `<span class="dots">${[...new Set(pl.map(p => p.ink))].map(id => `<span class="dot" style="background:${inkHex(id)}"></span>`).join('')}</span>${imp}`, 1],
+    ['Imprimare', `<span class="dots">${[...new Set(pl.map(p => p.ink))].map(id => `<span class="dot" style="background:${inkHex(id)}"></span>`).join('')}</span>${impT}`, 1],
     ['Cantitate', `${ni(S.qty)} ${P.unit === 'kg' ? 'kg' : 'bucăți'}`]].concat(S.btd && P.btd ? [['Sigla Bags to Door', `da, −${CFG.btdPct}%`]] : [])
     .map(([a,b,raw]) => `<div class="row"><span>${a}</span><b>${raw ? b : esc(b)}</b></div>`).join('');
 }
@@ -642,6 +776,7 @@ function proofPayload(){ const d = designState(); return {job:jobSpec(), design:
 function revKey(pl){ pl = pl || proofPayload(); return cyrb53(JSON.stringify([CUR.id, pl.job, pl.design.f.objects, pl.job.sides === 2 ? pl.design.b.objects : [], pl.customInks])); }
 function resetApproval(){ SIG.has = false; SIG.strokes = []; SIG.rev = ''; SIG.typed = ''; BATBASE = null; BATREAL = ''; const c = CR.c || {}; c.terms = false; c.gdpr = false; c.export = false; c.bat = false; }
 async function ensureProof(force){
+  try{ await ensureId(); }catch(e){ PROOF.err = e.message; return false; }
   const pl = proofPayload(), key = revKey(pl);
   if(!force && PROOF.key === key && PROOF.id && PROOF.exp > Date.now()) return true;
   if(PROOF.key !== key || PROOF.pid !== CUR.id) resetApproval();
@@ -985,7 +1120,21 @@ function renderDist(){
   db.innerHTML = on ? `<span class="av" aria-hidden="true">${esc(firmInitials(nm))}</span><span class="hbl">${esc(nm)}</span>` : `<span class="av" aria-hidden="true">${svgI('user',18)}</span><span class="hbl">Cont</span>`;
   db.setAttribute('aria-label', on ? `Contul tău: ${nm}` : 'Intră în cont (distribuitori și echipa Electric)');
   const cb = $('cliBtn'); if(cb) cb.hidden = !(DIST || USER);
+  updProjBtn();
 }
+/* „Proiectele mele” există doar cu cont (distribuitori și echipa Electric). Fără cont nu se adună proiecte: apare doar
+   „Comenzile mele”, după ce clientul a plasat o comandă din acest browser. */
+let PLIST = null;
+function updProjBtn(list){
+  if(list) PLIST = list;
+  const acct = !!(DIST || USER), L = PLIST || [], ord = L.filter(p => p.order), b = $('projBtn'); if(!b) return;
+  b.hidden = !acct && !ord.length;
+  const l = b.querySelector('.hbl'); if(l) l.textContent = acct ? 'Proiectele mele' : 'Comenzile mele';
+  $('projN').textContent = acct ? L.length : ord.length;
+  $('needN').textContent = L.filter(p => p.order ? ['oferta','acceptata'].includes(p.order.status) : acct).length;
+  const rs = $('stResume'); if(rs) rs.hidden = !acct;
+}
+const refreshProjN = () => DB.listProjects().then(updProjBtn).catch(() => {});
 function distDialog(){
   if(USER && !DIST) return openDlg('Contul tău', `<div style="max-width:520px"><p><b>${esc(USER.name || USER.email)}</b>, ${esc(USER.roleN || '')}</p><p class="muted" style="margin-top:4px">${esc(USER.org || '')} · ${esc(USER.email)}</p>
     <div class="r2" style="margin-top:14px"><a class="btn" href="#clienti" onclick="document.getElementById('dlg').close()">${svgI('users',18)}Clienții mei</a><button type="button" class="btn" id="distOut">Ieși din cont</button></div></div>`, 'narrow');
@@ -1079,6 +1228,8 @@ let PF = 'toate', PQ = '', PSORT = 'recent';
 async function renderProiecte(){
   let list = [];
   try{ list = await DB.listProjects(); }catch(e){ $('prBody').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  updProjBtn(list);
+  if(!(DIST || USER)) list = list.filter(p => p.order);                              // fără cont: doar comenzile
   const grp = p => p.order ? (['oferta','expirata'].includes(p.order.status) ? 'oferte' : 'comenzi') : 'lucru';
   const cnt = {toate:list.length, lucru:list.filter(p => grp(p) === 'lucru').length, oferte:list.filter(p => grp(p) === 'oferte').length, comenzi:list.filter(p => grp(p) === 'comenzi').length};
   let vis = list.filter(p => PF === 'toate' || grp(p) === PF).filter(p => !PQ || (p.name + ' ' + p.id).toLowerCase().includes(PQ.toLowerCase()));
@@ -1090,7 +1241,7 @@ async function renderProiecte(){
   ${vis.length ? `<div class="jgrid">${vis.map(p => { const P = CFG.products[p.prod] || {}; return `<div class="jc"><div class="art"><img class="b" src="${p.thumb || ''}" alt=""><button type="button" class="menu" data-pmenu="${esc(p.id)}" aria-label="Mai multe">⋯</button></div><div class="bd"><div class="t"><h3>${esc(p.name)}</h3><span class="code">${esc(p.id)}</span></div><div class="m"><span>${esc(p.label || '')} · ${ni(p.qty)} ${P.unit === 'kg' ? 'kg' : 'buc.'}</span></div><div class="m">${st(p)}<span>${when(p.updated)}</span></div><div class="acts"><button type="button" class="obtn" data-dup="${esc(p.id)}" style="justify-content:center">Duplică</button>${act(p)}</div></div></div>`; }).join('')}</div>` : `<div class="card cb">Nu ai încă proiecte aici. <a class="lnk" href="#alege">Creează unul</a>.</div>`}
   <div class="card act"><div class="ch"><h3>Activitate recentă</h3></div><div class="cb">${list.slice().sort((a,b) => b.updated - a.updated).slice(0,3).map(p => `<div class="it"><span class="i" style="background:${(CFG.products[p.prod]||{}).bg}">${svgI(p.order ? 'bag' : 'doc', 18)}</span><div><b>${esc(p.name)}</b><div class="muted">${p.order ? STAT[p.order.status][0] : 'Design salvat'}</div></div></div>`).join('') || '<span class="muted">Nimic încă.</span>'}</div></div>
   ${DB.remote ? `<div class="card cb" style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Lucrezi și pe alt dispozitiv?</b><span class="muted">Îți trimitem pe e-mail linkul către proiectele tale.</span><input class="in" id="mlMail" type="email" placeholder="adresa ta de e-mail" style="max-width:280px"><button type="button" class="btn k" id="mlSend">Trimite linkul</button></div>` : ''}`;
-  $('projN').textContent = list.length; $('needN').textContent = list.filter(p => !p.order || ['oferta','acceptata'].includes(p.order.status)).length;
+
 }
 
 

@@ -51,7 +51,7 @@ open(D+'/.user.ini','w').write("post_max_size = 64M\nupload_max_filesize = 64M\n
 open(D+'/'+dd+'/.htaccess','w').write("Require all denied\nDeny from all\n")
 open(D+'/'+dd+'/index.html','w').write('')
 shutil.copy(R+'/server/CITESTE-MA.txt', D+'/CITESTE-MA.txt')
-z = R+'/dist/designer-ambalaje-v3.0.zip'
+z = R+'/dist/designer-ambalaje-v3.1.zip'
 with zipfile.ZipFile(z,'w',zipfile.ZIP_DEFLATED) as zf:
   for root,_,files in os.walk(R+'/dist/htdocs-root'):
     pass

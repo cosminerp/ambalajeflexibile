@@ -255,12 +255,15 @@ function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   $tape = $P['kind'] === 'plic' ? (float)($P['sizes'][$job['size']][0])/1000 * (float)($C['tapeM'] ?? 0) : 0;
   $nInk = count($job['plates']); $half = count(array_filter($job['plates'], fn($p) => $p['raster']));
   $nB = count(array_filter($job['plates'], fn($p) => $p['side'] === 'b')); $nF = $nInk - $nB;
-  $print = ($nF*$C['printInk'] + $nB*($V['printInk'] ?? $C['printInk']) + $half*$C['printInk']*$C['halftone']/100)/1000 + ($nB ? ($V['per1000'] ?? 0)/1000 : 0);
+  // tipar continuu (în linie): aceeași regulă ca în pagină (d6_price.js)
+  $IL = (array)($C['inline'] ?? []); $inl = !empty($P['inline']) && !empty($IL['on']) && $nB === 0 && $half === 0 && $nF > 0 && $nF <= (int)($IL['maxInks'] ?? 1);
+  $print = $inl ? (float)($IL['per1000'] ?? 0)/1000 : ($nF*$C['printInk'] + $nB*($V['printInk'] ?? $C['printInk']) + $half*$C['printInk']*$C['halftone']/100)/1000 + ($nB ? ($V['per1000'] ?? 0)/1000 : 0);
+  $setupC = $inl ? (float)($IL['setup'] ?? 0) : $nF*$C['setupInk'] + $nB*($V['setupInk'] ?? $C['setupInk']);
   $varAdd = 0.0; foreach((array)($P['vars'] ?? []) as $vv) if(($vv['id'] ?? '') === ($job['var'] ?? '')) $varAdd = (float)($vv['add'] ?? 0)/1000;
   $varU = $matC + $conv + $print + $tape + $varAdd;
   $newInks = count(array_unique(array_map(fn($p) => $p['ink'], array_filter($job['plates'], fn($p) => $p['custom']))));
   $platesCost = 0.0; foreach($job['plates'] as $p) $platesCost += plateCost($C, $p['w'], $p['h']);
-  $fixed = ($nInk ? $C['prepress'] : 0) + $nF*$C['setupInk'] + $nB*($V['setupInk'] ?? $C['setupInk']) + $platesCost + $newInks*$C['newInk'] + ($nB ? ($V['fix'] ?? 0) : 0) + ($filmCustom ? (float)($C['customFilmFix'] ?? 0) : 0);
+  $fixed = ($nInk ? $C['prepress'] : 0) + $setupC + $platesCost + $newInks*$C['newInk'] + ($nB ? ($V['fix'] ?? 0) : 0) + ($filmCustom ? (float)($C['customFilmFix'] ?? 0) : 0);
   $disc = $job['btd'] ? $C['btdPct']/100 : 0; $D = ctx()['dist'];
   $mg = $D && $D['margin'] !== null ? (float)$D['margin'] : (float)$C['margin']; $mgf = $D && $D['marginFix'] !== null ? (float)$D['marginFix'] : (float)$C['marginFix'];
   $pu = ($varU*(1 + $mg/100) + ($pieces > 0 ? $fixed*(1 + $mgf/100)/$pieces : 0)) * (1 - $disc);
@@ -271,7 +274,7 @@ function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   return ['unit' => $unit, 'net' => round($net, 2), 'vat' => round($vat, 2), 'gross' => round($net + $vat, 2), 'disc' => $disc, 'distDisc' => $dd, 'kg' => $kgUnit ? $qty : $gr*$qty/1000, 'grams' => round($gr, 3), 'nB' => $nB,
     'unitName' => $kgUnit ? 'kg' : 'buc', '_fixed' => $fixed, '_plates' => $platesCost, '_grams' => $gr, '_label' => geo($P, $job['size'], $job['var'] ?? '')['label'],
     '_kgPrice' => $kgPrice, '_mat' => $matC, '_conv' => $conv, '_print' => $print, '_tape' => $tape, '_varAdd' => $varAdd, '_varU' => $varU, '_pieces' => $pieces, '_mg' => $mg, '_mgf' => $mgf, '_btd' => $disc,
-    '_prep' => $nInk ? (float)$C['prepress'] : 0.0, '_setup' => $nF*$C['setupInk'] + $nB*($V['setupInk'] ?? $C['setupInk']), '_inks' => $newInks*$C['newInk'], '_nInk' => $nInk];
+    '_prep' => $nInk ? (float)$C['prepress'] : 0.0, '_setup' => $setupC, '_inks' => $newInks*$C['newInk'], '_nInk' => $nInk, 'inline' => $inl];
 }
 function quote(array $job): array {
   $r = calcJob($job); $C = cfg(); $P = $C['products'][$job['prod']];

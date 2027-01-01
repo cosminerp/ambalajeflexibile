@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Designer de ambalaje · Electric SRL</title>
+<title>Ambalab · designerul de ambalaje Electric SRL</title>
 <meta name="claude:search" content="Designerul de ambalaje Electric SRL: clientul alege plic de curierat, sacoșă maieu, sacoșă banană, sac, sac menajer sau folie la rolă, își pune logo-ul, poze, texte și iconițe pe ambalaj, vede prețul pe loc și îl cumpără direct, cu prețul calculat automat. Editor colorat în tema electricsrl.ro, cu previzualizare, ofertă, plată cu cardul, starea comenzii și proiectele salvate.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,400;0,700;0,800;1,400;1,700&family=Poppins:wght@400;700&family=Roboto+Slab:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Oswald:wght@400;700&family=Bebas+Neue&family=Anton&family=Pacifico&family=Lobster&family=Dancing+Script:wght@400;700&family=Caveat:wght@400;700&family=Archivo+Black&family=Nunito:wght@400;700;800;900&family=Raleway:wght@400;700;800&family=Merriweather:wght@400;700&family=Baloo+2:wght@400;600;700;800&family=Shrikhand&display=swap">
@@ -15,10 +15,11 @@ __STYLE__
 <body>
 <div id="eld" class="eld" __DATA__>
 <header class="eh">
-<a class="eh-logo" href="https://electricsrl.ro/" aria-label="Electric SRL, site-ul principal"><img id="logoImg" alt="electric · Producătorul tău de ambalaje · Fabricat în România din 1990"></a>
+<a class="eh-logo" href="#alege" aria-label="Electric SRL, prima pagină a designerului de ambalaje"><img id="logoImg" alt="electric · Producătorul tău de ambalaje · Fabricat în România din 1990"></a>
+<a class="eh-name" href="#alege" aria-label="Ambalab, prima pagină">Ambalab<small>designerul de ambalaje Electric</small></a>
 <nav class="crumbs" aria-label="Unde ești">
-<a class="crumb0" href="#alege"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg><span>Ambalaje</span></a>
-<span class="crs" aria-hidden="true"></span>
+<a class="crumb0" href="#alege"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Acasă</span></a>
+<span class="hnav" id="hnav"><button type="button" data-scroll="produse">Produse</button><button type="button" data-scroll="cum">Cum comanzi</button><button type="button" data-scroll="fabrica">Fabrica</button><button type="button" data-scroll="gama">Toată gama</button></span><span class="crs" aria-hidden="true"></span>
 <span class="crumbT" id="crumbT"></span>
 <span class="pname"><input id="pName" aria-label="Numele proiectului" maxlength="60" autocomplete="off" spellcheck="false"></span>
 <a class="clchip" id="clChip" href="#clienti" hidden></a>
@@ -35,20 +36,73 @@ __STYLE__
 <main id="views">
 
 <section class="view" id="v-alege" hidden>
-<div class="st-hero"><div class="wrap"><div class="st-in">
-<div class="st-copy">
-<span class="st-kick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l6 4V10l6 4V6l6-3v18z"/></svg>Electric SRL · Focșani, din 1990</span>
-<h1>Ambalajul tău.<br><span style="color:var(--lemon)">Cu sigla ta.</span></h1>
-<p>Încarci sigla, vezi prețul pe loc și verifici tiparul înainte să plătești. Noi extrudăm folia, tipărim și confecționăm în fabrica din Focșani.</p>
-<div class="st-cta"><button type="button" class="btn lime" data-hero="maieu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>Pune sigla ta</button><a class="btn line" href="#produse" id="stPick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg>Alege ambalajul</a></div>
-<p class="st-meta" id="stMeta"></p>
+<div class="hx">
+<div class="wrap hx-in">
+<div class="hx-copy">
+<p class="hx-kick">Ambalab, de la Electric · producător de ambalaje din Focșani, din 1990</p>
+<h1>Ambalaje personalizate, direct de la fabrică</h1>
+<p class="hx-lead">Plicuri de curierat, sacoșe și saci tipăriți cu sigla ta. Vezi prețul pe loc, aprobi bunul de tipar, iar noi producem.</p>
+<div class="hx-cta"><button type="button" class="btn hx-b1" data-hero="maieu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>Încarcă sigla</button><button type="button" class="btn hx-b2" data-scroll="produse">Alege ambalajul</button></div>
+<ul class="hx-trust"><li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Extrudăm, tipărim și confecționăm în fabrica noastră</li><li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Prețul pe loc, pentru fiecare cantitate</li><li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Bun de tipar semnat înainte de producție</li></ul>
+<p class="hx-meta" id="stMeta"></p>
 </div>
-<div class="st-art" aria-hidden="true"><img class="a1" id="stA1" alt=""><img class="a2" id="stA2" alt=""><span class="tag"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>Tipar flexo, până la 8 culori</span></div>
-</div></div></div>
-<div class="wrap body" id="produse"><div class="st-head"><h2>Alege ambalajul</h2><a class="btn" href="#proiecte"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Reia un proiect</a></div>
+<div class="hx-scene" id="hxScene" aria-hidden="true"><div class="hx-floor"></div><span class="hx-tag"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M5 21h14"/></svg><span>Sigla ta, pe orice ambalaj</span></span></div>
+</div>
+<div class="wrap hx-catw"><nav class="hx-cats" id="hxCats" aria-label="Tipuri de ambalaje"></nav></div>
+</div>
+
+<section class="sx" id="produse">
+<div class="wrap">
+<div class="sx-h"><h2>Ambalaje pe care le personalizezi online</h2><p>Alegi produsul, pui sigla și vezi prețul final, cu clișeele incluse. Mărimile sunt cele standard din fabrică.</p><a class="btn" href="#proiecte" id="stResume" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Proiectele mele</a></div>
 <div class="pgrid" id="pgrid"></div>
-<div class="st-facts"><div><b>Fabricat în Focșani, din 1990</b>Extrudăm folia, tipărim și confecționăm în fabrica noastră.</div><div><b>Tipar flexo, până la 8 culori</b>Clișeele și pregătirea graficii sunt incluse în preț.</div><div><b>Prețul final, pe loc</b>Pentru fiecare cantitate și material; transportul îl vezi la comandă.</div><div><b>Ești distribuitor?</b><button class="lnk" type="button" data-dist="1">Intră în contul tău</button> ca să vezi prețurile și plata convenite.</div></div>
 </div>
+</section>
+
+<section class="sx sx-how" id="cum">
+<div class="wrap">
+<div class="sx-h"><h2>Cum comanzi</h2><p>Totul se face online, în câteva minute. Nu ai nevoie de cont.</p></div>
+<ol class="how">
+<li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="m3 7.5 9 4.5 9-4.5M12 12v9"/></svg></span><b>Alegi ambalajul</b><span>Plic de curierat, sacoșă, sac sau sac menajer, în mărimile standard.</span></li>
+<li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg></span><b>Pui sigla ta</b><span>Încarci logo-ul sau îl compui din text și iconițe. Vezi ambalajul exact cum iese.</span></li>
+<li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/><path d="m15 17 2 2 4-4"/></svg></span><b>Alegi materialul și cantitatea</b><span>Prețul se recalculează pe loc, cu clișeele și pregătirea graficii incluse.</span></li>
+<li><span class="how-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15l2 2 4-4"/></svg></span><b>Aprobi și plătești</b><span>Verifici bunul de tipar, semnezi online și plătești cu cardul sau prin transfer bancar.</span></li>
+</ol>
+</div>
+</section>
+
+<section class="sx sx-fab" id="fabrica">
+<div class="wrap fab">
+<div class="fab-copy">
+<h2>De la granulă la ambalajul tău, în fabrica noastră</h2>
+<p>Electric produce ambalaje în Focșani din 1990. Folia se extrudează, se tipărește flexo și se confecționează la noi, așa că prețul vine direct de la producător.</p>
+<ul class="fab-facts">
+<li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b>Certificări ISO</b>Fabrica are certificări ISO și alte certificări de calitate.</span></li>
+<li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20c0-6 2-10 10-13-1 7-4 11-10 13z"/><path d="M4 21c2-3 5-6 8-8"/></svg><span><b>Virgin, reciclat sau compostabil</b>Gama NU SUNT PLASTIC, compostabilă după EN 13432.</span></li>
+<li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h2a2 2 0 1 0 4 0h6a2 2 0 1 0 4 0h2v-5l-3-5h-5v10"/><path d="M3 17V7h11"/></svg><span><b>Livrare în toată țara</b>Cu transportul nostru sau cu paletul, prin curier.</span></li>
+</ul>
+</div>
+<ol class="fab-steps">
+<li><b>Extrudăm folia</b><span>Din granule, în culoarea și grosimea alese. La plic, folie coextrudată în două straturi.</span></li>
+<li><b>Tipărim flexo</b><span>Pe mașinile noastre, după bunul de tipar aprobat de tine.</span></li>
+<li><b>Sudăm și confecționăm</b><span>Plicuri cu bandă adezivă, sacoșe cu mânere, saci sudați la fund.</span></li>
+<li><b>Ambalăm și livrăm</b><span>Pe paleți, cu documentele comenzii.</span></li>
+</ol>
+</div>
+</section>
+
+<section class="sx" id="gama">
+<div class="wrap">
+<div class="sx-h"><h2>Tot ce producem pentru ambalare</h2><p>Pe lângă ambalajele flexibile de mai sus, Electric produce și ambalaje rigide, închideri și folii. Pentru acestea îți facem ofertă.</p></div>
+<div class="gama" id="gamaGrid"></div>
+</div>
+</section>
+
+<section class="sx sx-end">
+<div class="wrap"><div class="endb">
+<div><h2>Ai sigla la îndemână?</h2><p>Pune-o pe ambalaj și vezi prețul în două minute. Plătești doar după ce aprobi bunul de tipar.</p></div>
+<button type="button" class="btn hx-b1" data-hero="maieu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>Încarcă sigla</button>
+</div></div>
+</section>
 </section>
 <section class="view" id="v-editor" hidden>
 <div class="edgrid" id="edgrid" data-sheet="off" data-mtab="design">
@@ -138,7 +192,7 @@ __STYLE__
     <div><h4>Companie</h4><a href="https://electricsrl.ro/procese">Procese de fabricație</a><a href="https://electricsrl.ro/despre-noi">Povestea noastră</a><a href="https://electricsrl.ro/clientii-nostri">Clienții noștri</a><a href="https://electricsrl.ro/marca-proprie">Marcă proprie</a><a href="https://electricsrl.ro/sustenabilitate">Sustenabilitate</a></div>
     <div><h4>Contact</h4><a href="https://electricsrl.ro/contact">B-dul București nr. 16A, 620144 Focșani, jud. Vrancea</a><a href="tel:+40237221082">+40 237 22 10 82</a><a href="mailto:office@electricsrl.ro">office@electricsrl.ro</a><a href="https://electricsrl.ro/termeni-si-conditii">Termeni și condiții</a><a href="https://electricsrl.ro/politica-de-confidentialitate">Politica de confidențialitate</a><a href="https://anpc.ro/">ANPC</a></div>
   </div>
-  <div class="bot">© 2026 S.C. ELECTRIC S.R.L. · ROONRC.J1991000559395 · CUI RO1447920</div>
+  <div class="bot">© <span id="efYear">2027</span> S.C. ELECTRIC S.R.L. · ROONRC.J1991000559395 · CUI RO1447920</div>
 </footer>
 <dialog id="dlg"><div class="dh"><h2 id="dlgT"></h2><button type="button" id="dlgX" aria-label="Închide">×</button></div><div class="db" id="dlgB"></div></dialog>
 <input type="file" id="fileIn" accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf,.pdf,.ai,.svg" class="sr" aria-label="Încarcă logo-ul">

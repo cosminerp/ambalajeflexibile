@@ -1,17 +1,20 @@
 
 /* ===================== MODELE DE PORNIRE (ca în machetă) ===================== */
 const SAMPLES = {
-  plic:{film:'alb', name:'Plic Movo', brand:{name:'movo', slogan:'', font:'Archivo Black', i1:'violet', i2:'violet', icon:'truck-delivery', phone:'', web:'www.movo.ro'}, tpl:'mare'},
-  maieu:{film:'alb', name:'Sacoșă Piața', brand:{name:'piața', slogan:'Fructe și legume de sezon', font:'Baloo 2', i1:'verdei', i2:'rosu', icon:'cherry', phone:'', web:''}, tpl:'mare'},
-  banana:{film:'alb', name:'Sacoșă Livada', brand:{name:'livada', slogan:'Fructe proaspete în fiecare zi', font:'Shrikhand', i1:'bleumarin', i2:'portocaliu', icon:'apple', phone:'0722 000 000', web:'www.livada.ro'}, tpl:'vesel'},
-  sac:{film:'alb', name:'Sac Nord', brand:{name:'Nord', slogan:'', font:'Archivo Black', i1:'bleumarin', i2:'albastru', icon:'star', phone:'', web:''}, tpl:'mare'},
-  menajer:{film:'alb', name:'Sac menajer Eco', brand:{name:'', slogan:'', font:'Montserrat', i1:'verdei', i2:'verdei', icon:'recycle', phone:'', web:''}, tpl:'iconmare'},
+  plic:{film:'alb', name:'Plic Cutiuța', brand:{name:'cutiuța', slogan:'Cadouri livrate acasă', font:'Baloo 2', i1:'roz', i2:'bleumarin', icon:'gift', phone:'', web:''}, tpl:'mare'},
+  maieu:{film:'alb', name:'Sacoșă Livada', brand:{name:'livada', slogan:'Fructe proaspete în fiecare zi', font:'Shrikhand', i1:'verdei', i2:'rosu', icon:'apple', phone:'', web:''}, tpl:'mare'},
+  banana:{film:'alb', name:'Sacoșă Iris', brand:{name:'iris', slogan:'Flori și aranjamente', font:'Playfair Display', i1:'violet', i2:'verde', icon:'flower', phone:'', web:''}, tpl:'vesel'},
+  sac:{film:'alb', name:'Sac Brutăria Veche', brand:{name:'Brutăria Veche', slogan:'Pâine caldă în fiecare dimineață', font:'Lobster', i1:'maro', i2:'portocaliu', icon:'bread', phone:'', web:''}, tpl:'mare'},
+  menajer:{film:'alb', name:'Sac menajer', brand:{name:'', slogan:'', font:'Montserrat', i1:'verdei', i2:'verdei', icon:'recycle', phone:'', web:''}, tpl:'iconmare'},
+  snur:{film:'negru', name:'Sac menajer cu șnur', brand:{name:'', slogan:'', font:'Montserrat', i1:'alb', i2:'alb', icon:'recycle', phone:'', web:''}, tpl:'iconmare'},
   folie:{film:'rosu', name:'Folie pentru cadouri', brand:{name:'', slogan:'', font:'Montserrat', i1:'bordo', i2:'bordo', icon:'heart', phone:'', web:''}, tpl:'model'}
 };
 TPLS.push(
   {id:'mare', n:'Nume mare și iconiță', f:(pr,b) => {
     const out = [];
-    const t = mkText(b.name || 'Firma ta', {size:Math.min(pr.w/3.6, pr.h/4.5), ink:b.i1, font:b.font, weight:['Baloo 2','Montserrat','Poppins','Nunito','Inter','Raleway'].includes(b.font) ? 800 : 400}); t.set({left:pr.x+pr.w/2, top:pr.y+pr.h*0.24}); out.push(t);
+    const t = mkText(b.name || 'Firma ta', {size:Math.min(pr.w/3.6, pr.h/4.5), ink:b.i1, font:b.font, weight:['Baloo 2','Montserrat','Poppins','Nunito','Inter','Raleway'].includes(b.font) ? 800 : 400}); t.set({left:pr.x+pr.w/2, top:pr.y+pr.h*0.24});
+    if(t.width*t.scaleX > pr.w*0.9) t.scale(pr.w*0.9/t.width);                   // numele lungi se micșorează până încap
+    out.push(t);
     const ic = iconObj(b.icon, b.i2); ic.scaleToHeight(pr.h*0.42); ic.set({left:pr.x+pr.w/2, top:pr.y+pr.h*0.66}); out.push(ic);
     if(b.slogan){ const s = mkText(b.slogan, {size:Math.min(7, pr.w/28), ink:b.i1, font:'Montserrat', weight:700}); s.set({left:pr.x+pr.w/2, top:pr.y+pr.h*0.94}); out.push(s); }
     return out;
@@ -43,10 +46,11 @@ async function route(){
   if(view === 'alege') renderAlege();
   if(view === 'editor'){ requestAnimationFrame(() => { layoutPanes(); cv().renderAll(); }); }
   if(view === 'preview') renderPreview();
-  if(view === 'cerere'){ if(!CUR.id){ location.hash = '#editor'; return; } renderCerere(); }       // semnătura și acordurile țin de revizie (ensureProof)
+  if(view === 'cerere'){ if(!S.prod){ location.hash = '#editor'; return; } renderCerere(); }       // semnătura și acordurile țin de revizie (ensureProof)
   if(view === 'proiecte') renderProiecte();
   if(view === 'clienti') renderClienti();
   if(view === 'aprobare') renderAprobare(n);
+  if(['oferta','plata','comanda','alege'].includes(view)) refreshProjN();             // „Comenzile mele” apare după prima comandă
   if(view === 'oferta' || view === 'plata' || view === 'comanda'){
     let o = null; try{ o = await DB.getOrder(n); }catch(e){}
     if(!o){ $('v-'+view).querySelector('.body,.wrap.body').innerHTML = '<div class="card cb">Nu am găsit această comandă.</div>'; return; }
@@ -59,7 +63,7 @@ addEventListener('hashchange', route);
 
 /* ===================== PROIECTE: nou, deschide, duplică ===================== */
 /* numele proiectului urmează produsul până când clientul îl schimbă */
-const NAMEP = {plic:'Plic', maieu:'Sacoșă', banana:'Sacoșă', sac:'Sac', menajer:'Sac menajer', folie:'Folie'};
+const NAMEP = {plic:'Plic', maieu:'Sacoșă', banana:'Sacoșă', sac:'Sac', menajer:'Sac menajer', snur:'Sac menajer cu șnur', folie:'Folie'};
 function autoName(){ const b = String(S.brand.name || '').trim(); return (NAMEP[S.prod] || CFG.products[S.prod].n) + (b ? ' ' + b.charAt(0).toUpperCase() + b.slice(1) : ''); }
 async function newProject(prod, opts={}){
   const P = CFG.products[prod], sm = SAMPLES[prod] || {};
@@ -69,8 +73,8 @@ async function newProject(prod, opts={}){
   if(sm.film && P.films.includes(sm.film)) S.film = sm.film;
   S.brand = Object.assign({}, S.brand, sm.brand || {});
   S.name = sm.name || P.n; S.nameAuto = true;
-  setSide('f');
-  CUR = {id:await DB.nextId(), created:Date.now(), rev:0, clientId:CLNEXT || 0}; CLNEXT = 0;
+  setSide('f', true);                                                              // forțat: S.side e deja „f”, dar panoul versoului putea fi afișat
+  CUR = {id:'', created:Date.now(), rev:0, clientId:CLNEXT || 0}; CLNEXT = 0; PRISTINE = ""; PRISTINE_SET = true;
   if(CUR.clientId && CLNM[CUR.clientId]){ S.name = `${PSHORT[prod] || P.n} pentru ${CLNM[CUR.clientId]}`.slice(0, 60); S.nameAuto = false; }
   clChip();
   layoutPanes();
@@ -93,8 +97,9 @@ async function openProject(id, copy){
 }
 function loadDesign(d){
   return new Promise(res => {
-    Object.assign(S, d.S); if(S.verso === undefined) S.verso = S.sides === 2; if(S.filmHex) setCustomFilm(S.filmHex); S.side = 'f'; setSide('f');
+    Object.assign(S, d.S); if(S.verso === undefined) S.verso = S.sides === 2; if(S.filmHex) setCustomFilm(S.filmHex); S.side = 'f'; setSide('f', true);
     if(S.film === 'albnegru'){ S.film = 'alb'; S.filmIn = 'negru'; }                          // proiecte salvate înainte de v1.5
+    if(S.prod === 'menajer' && S.var === 'snur' && CFG.products.snur) S.prod = 'snur';     // înainte de v3.1, sacul cu șnur era o variantă a sacului menajer
     if(d.S.nameAuto === undefined) S.nameAuto = false;
     // proiecte vechi: plicul se face acum doar coextrudat; schimbarea e vizibilă (comenzile deja plasate rămân neschimbate)
     { const P = CFG.products[S.prod]; if(P && !P.mats.includes(S.mat)){ const was = S.mat; S.mat = P.kind === 'plic' && /^r/.test(was) && P.mats.includes('rcoex') ? 'rcoex' : P.d.mat; setTimeout(() => toast(P.kind === 'plic' ? `Plicul se produce acum doar din folie coextrudată: am trecut proiectul de pe ${matShort(was)} pe ${matShort(S.mat)}. Verifică prețul înainte de comandă.` : `Materialul ales nu mai este disponibil: am trecut pe ${matShort(S.mat)}.`, 8000), 400); } }
@@ -111,6 +116,15 @@ function fontsOk(){
 }
 
 /* ===================== EVENIMENTE: NAVIGARE ȘI PAGINI ===================== */
+ROOT.addEventListener('click', e => {                                           // fișa tehnică: de pe card (nu pornește editorul) sau din previzualizare
+  const sb = e.target.closest('[data-tsheet]'); if(sb){ e.preventDefault(); e.stopPropagation(); sheetDialog(sb.dataset.tsheet); return; }
+  const sp = e.target.closest('[data-sheetpdf]'); if(sp){ e.preventDefault(); sp.disabled = true; sheetPdf(prodSheet(sp.dataset.sheetpdf)).catch(er => toast('Nu am putut genera PDF-ul: ' + er.message)).finally(() => { sp.disabled = false; }); return; }
+  if(e.target.closest('#sheetPdf')){ const b = e.target.closest('#sheetPdf'); b.disabled = true;
+    (async () => { await outlineTexts().catch(() => false); const o = curSheet(); clearOutlines(); await sheetPdf(o, S.name); })().catch(er => { clearOutlines(); toast('Nu am putut genera PDF-ul: ' + er.message); }).finally(() => { b.disabled = false; }); }
+}, true);
+ROOT.addEventListener('click', e => { const b = e.target.closest('[data-scroll]'); if(!b) return; e.preventDefault();
+  const go = () => { const t = $(b.dataset.scroll); if(t) t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'}); };
+  if(VIEW_NOW !== 'alege'){ location.hash = '#alege'; setTimeout(go, 120); } else go(); });
 /* butonul mare de pe prima pagină: sacoșă maieu, direct la încărcarea siglei */
 ROOT.addEventListener('click', async e => { const h = e.target.closest('[data-hero]'); if(!h) return; e.preventDefault();
   const pick = () => $('fileIn').click(); await newProject(h.dataset.hero); location.hash = '#editor'; openTool('logo'); setTimeout(pick, 60); });
@@ -152,7 +166,8 @@ $('dlgB').addEventListener('click', async e => { if(e.target.id === 'distOut'){ 
 async function afterDist(changedAcct){
   if(API){ try{ const c = await DB.config(); if(c){ if(c.cfg) CFG.fromPrice = c.cfg.fromPrice; PAY = c.pay; SELLER = c.seller; DIST = c.dist; } }catch(er){} }
   // proiectele nu se amestecă între conturi: proiectul deschis continuă ca proiect nou în contul nou, originalul rămâne unde era
-  if(changedAcct && CUR.id){ CUR = {id:await DB.nextId(), created:Date.now(), rev:0, clientId:0}; saveCur(); DB.listProjects().then(l => { $('projN').textContent = l.length; }).catch(() => {}); }
+  if(changedAcct && CUR.id){ CUR = {id:'', created:Date.now(), rev:0, clientId:0}; PRISTINE = ''; saveCur(); }
+  refreshProjN();
   for(const k in CARDP) delete CARDP[k];
   CR.distFill = 0; renderDist(); refreshPrice();
   if(VIEW_NOW === 'alege') renderAlege(); if(VIEW_NOW === 'cerere') renderCerere();
@@ -246,7 +261,7 @@ $('crSum').addEventListener('click', async e => {
 });
 /* salvarea imediată (înainte de bunul de tipar, de aprobare sau de comandă): cu aceeași regulă de conflict ca salvarea automată */
 async function saveNow(soft){
-  clearTimeout(svT); const thumb = await mockPNG('f', 300); let r;
+  clearTimeout(svT); await ensureId(); const thumb = await mockPNG('f', 300); let r;
   try{ r = await DB.saveProject({id:CUR.id, name:S.name, prod:S.prod, label:geo().label, qty:S.qty, created:CUR.created || Date.now(), updated:Date.now(), thumb, orderN:CUR.orderN || null, design:designState(), base:CUR.rev || 0, clientId:CUR.clientId || 0}); }
   catch(e){
     if(e.status === 409 && e.data && e.data.conflict){ if(soft) return; saveConflict(e.data.conflict); throw new Error('Proiectul a fost salvat între timp în altă filă sau pe alt dispozitiv. Alege mai întâi ce versiune păstrezi.'); }
@@ -297,23 +312,26 @@ function relayout(old){
       let d;
       if(D && L && L.s){
         const moved = !eq(ct.x, L.cx, .01) || !eq(ct.y, L.cy, .01), scaled = !eq(o.scaleX, L.sx, 1e-4) || !eq(o.scaleY, L.sy, 1e-4);
-        d = moved || scaled ? {sx:scaled ? o.scaleX/L.s : D.sx, sy:scaled ? o.scaleY/L.s : D.sy, dx:(ct.x - ax - L.hx)/L.s, dy:(ct.y - ay - L.hy)/L.s} : D;
-      } else d = {sx:o.scaleX, sy:o.scaleY, dx:ct.x - ax, dy:ct.y - ay};
+        d = moved || scaled ? {sx:scaled ? o.scaleX/L.s : D.sx, sy:scaled ? o.scaleY/L.s : D.sy, dx:(ct.x - ax - L.hx)/L.s, dy:(ct.y - ay - L.hy)/L.s, aw:D.aw, ah:D.ah} : D;
+      } else d = {sx:o.scaleX, sy:o.scaleY, dx:ct.x - ax, dy:ct.y - ay, aw:a.w, ah:a.h};
+      /* v3.1: proporțional cu zona de tipar în care a fost gândit designul (marginile rămân aceleași în procente):
+         pe un ambalaj mai mare sigla crește, pe unul mai mic scade; înapoi pe primul revine exact cum era */
+      const p = d.aw && d.ah ? Math.min(b.w/d.aw, b.h/d.ah) : 1;
       const r = o.getBoundingRect(true, true), f = d.sx/(o.scaleX || 1);
-      items.push({o, d, w:r.width*f, h:r.height*f});
+      items.push({o, d, p, w:r.width*f*p, h:r.height*f*p});
     }
     if(!items.length) continue;
     let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
-    for(const it of items){ x1 = Math.min(x1, it.d.dx - it.w/2); x2 = Math.max(x2, it.d.dx + it.w/2); y1 = Math.min(y1, it.d.dy - it.h/2); y2 = Math.max(y2, it.d.dy + it.h/2); }
-    const s = Math.min(1, b.w/Math.max(x2 - x1, 1e-6), b.h/Math.max(y2 - y1, 1e-6));
+    for(const it of items){ const cx = it.d.dx*it.p, cy = it.d.dy*it.p; x1 = Math.min(x1, cx - it.w/2); x2 = Math.max(x2, cx + it.w/2); y1 = Math.min(y1, cy - it.h/2); y2 = Math.max(y2, cy + it.h/2); }
+    const s = Math.min(1, b.w/Math.max(x2 - x1, 1e-6), b.h/Math.max(y2 - y1, 1e-6));   // și, la nevoie, cât să încapă toată compoziția
     const inside = (lo, hi, zlo, zhi) => lo < zlo ? zlo - lo : hi > zhi ? zhi - hi : 0;
     const hx = inside(bx + x1*s, bx + x2*s, b.x, b.x + b.w), hy = inside(by + y1*s, by + y2*s, b.y, b.y + b.h);
     H[k].busy++;
-    for(const {o, d} of items){
-      const nx = bx + d.dx*s + hx, ny = by + d.dy*s + hy;
-      o.set({scaleX:d.sx*s, scaleY:d.sy*s});
+    for(const {o, d, p} of items){
+      const t = p*s, nx = bx + d.dx*t + hx, ny = by + d.dy*t + hy;
+      o.set({scaleX:d.sx*t, scaleY:d.sy*t});
       o.setPositionByOrigin(new fabric.Point(nx, ny), 'center', 'center'); o.setCoords();
-      o.dsn = d; o.lay = {sx:o.scaleX, sy:o.scaleY, cx:nx, cy:ny, s, hx, hy};
+      o.dsn = d; o.lay = {sx:o.scaleX, sy:o.scaleY, cx:nx, cy:ny, s:t, hx, hy};
     }
     H[k].busy--; c.requestRenderAll();
   }
@@ -610,7 +628,7 @@ $('dlgB').addEventListener('submit', async e => {
   if(bad){ $(bad).setAttribute('aria-invalid', 'true'); $('lErr').textContent = bad === 'lNume' ? 'Scrie numele tău.' : 'Scrie o adresă de e-mail validă.'; $(bad).focus(); return; }
   const b = e.target.querySelector('button[type=submit]'); b.disabled = true; $('lErr').textContent = '';
   try{ const thumb = await mockPNG('f', 300).catch(() => '');
-    await DB.lead(Object.assign(f, {job:jobSpec(), projectId:CUR.id, name:S.name, label:geo().label, thumb, campaign:S.campaign || ''}));
+    await DB.lead(Object.assign(f, {job:jobSpec(), projectId:CUR.id || '', name:S.name, label:geo().label, thumb, campaign:S.campaign || ''}));
     $('dlgB').innerHTML = `<div class="vq"><div class="note g">${svgI('okc',18)}<span><b>Am primit cererea.</b> Îți răspundem pe e-mail, de obicei în aceeași zi lucrătoare. Proiectul rămâne salvat în „Proiectele mele”.</span></div><button type="button" class="btn" onclick="document.getElementById('dlg').close()">Închide</button></div>`;
   }catch(er){ $('lErr').textContent = er.message; b.disabled = false; }
 });
@@ -700,7 +718,8 @@ $('clChip').addEventListener('click', () => { if(CUR && CUR.clientId) CLSEL = CU
 $('dlgB').addEventListener('click', e => { if(!e.target.closest('#aOpen')) return; const v = $('aLink').value, i = v.indexOf('#aprobare-'); if(i < 0) return; closeDlg(); location.hash = v.slice(i); });
 /* ===================== PORNIRE ===================== */
 async function start(hot){
-  $('logoImg').src = IMG.logo; $('logoImg2').src = IMG.logo;
+  $('logoImg').src = IMG['logo-h'] || IMG.logo; $('logoImg2').src = IMG.logo;
+  { const y = $('efYear'); if(y) y.textContent = new Date().getFullYear(); }
   try{ const c = await DB.config(); if(c && c.cfg){ CFG = Object.assign(CFG, c.cfg); PAY = c.pay; SELLER = c.seller; DIST = c.dist; } }catch(e){ console.warn('config', e); }
   if(!API) await DB.me();
   renderDist();
@@ -718,16 +737,16 @@ async function start(hot){
     if(q && q < CP.moq){ S.qty = q; QTY_CUSTOM = false; }                           // tiraj promovat sub minim: rămâne vizibil, cu cererea de ofertă
     history.replaceState(null, '', location.pathname + '#editor');
   }
-  else if(st && st.d && st.d.S){ CUR = {id:st.id || await DB.nextId(), created:st.created || Date.now(), rev:st.rev || 0, orderN:st.orderN || null}; await loadDesign(st.d); $('pName').value = S.name; }
+  else if(st && st.d && st.d.S){ CUR = {id:st.id || '', created:st.created || Date.now(), rev:st.rev || 0, orderN:st.orderN || null}; await loadDesign(st.d); $('pName').value = S.name; if(!CUR.id) PRISTINE_SET = true; }
   else { await newProject('banana'); }
   renderRight(); renderLeft(); changed();
   if(!location.hash) location.hash = '#alege';
   route();
-  DB.listProjects().then(l => { $('projN').textContent = l.length; $('needN').textContent = l.filter(p => !p.order || ['oferta','acceptata'].includes(p.order.status)).length; }).catch(() => {});
+  refreshProjN();
   const pq = new URLSearchParams(location.search).get('plata');
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText};
+window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

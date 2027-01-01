@@ -56,8 +56,7 @@ function bagFx(g, filmHex, side, id){
     const ww = 5;                                                                                // sudurile laterale
     m += weldV(0, 0, ww, H) + weldV(W - ww, 0, ww, H); s += shine(ww + .8, 0, ww + .8, H) + shine(W - ww - .8, 0, W - ww - .8, H);
     m += ln(0, H - .6, W, H - .6, 1.2, .18);                                                       // fundul: pliu, nu sudură
-    notes.push({k:'pliu', t:`Pliul clapetei (${g.flap} mm)`}, {k:'banda', t:`Bandă adezivă ${g.tape.w} mm`}, {k:'inchis', t:'Marginea clapetei închise'}, {k:'sudura', t:`Suduri laterale ${ww} mm`});
-    if(side === 'b') m += `<rect x="0" y="0" width="${W}" height="${f2(g.flap)}" fill="#000" fill-opacity=".035"/>`;
+    notes.push({k:'pliu', t:`Pliul clapetei (${g.flap} mm)`}, {k:'banda', t:`Bandă adezivă ${g.tape.w} mm`}, {k:'sudura', t:`Suduri laterale ${ww} mm`});
   } else if(k === 'maieu'){
     const wy = H - 9; m += weldH(0, wy, W, 4); s += shine(0, wy - .8, W, wy - .8);
     notes.push({k:'sudura', t:'Sudură de fund'});
@@ -73,7 +72,6 @@ function flapSvg(g, F, side, id){
     <linearGradient id="${id}lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f6f3"/><stop offset=".5" stop-color="#e6e6e2"/><stop offset="1" stop-color="#d4d4cf"/></linearGradient>
     <pattern id="${id}fr" width="20" height="2" patternUnits="userSpaceOnUse"><rect width="20" height=".8" fill="#000" fill-opacity=".3"/></pattern></defs>`;
   h += `<rect x="0" y="${-f}" width="${W}" height="${f}" rx="1.5" fill="${col}"/><rect x="0" y="${-f}" width="${W}" height="${f}" fill="url(#${id}fg)"/>`;
-  h += `<rect x="0" y="${-f}" width="${ww}" height="${f}" fill="url(#${id}fr)"/><rect x="${W - ww}" y="${-f}" width="${ww}" height="${f}" fill="url(#${id}fr)"/>`;
   if(inner){
     const y = -f + tp.off;
     h += `<rect x="6" y="${f2(y)}" width="${f2(W - 12)}" height="${tp.w}" rx="1" fill="url(#${id}lg)"/><rect x="6" y="${f2(y)}" width="${f2(W - 12)}" height="${tp.w}" rx="1" fill="none" stroke="#000" stroke-opacity=".15" stroke-width=".5"/>`;
