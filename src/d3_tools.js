@@ -34,7 +34,7 @@ function prCenter(){ const pr = workPr(S.side); return {x:pr.x+pr.w/2, y:pr.y+pr
 /* marcajul modelului de exemplu (numele și grafica de pornire): dispare când elementul e înlocuit sau scris de client */
 function markSample(o){ o.meta = Object.assign({}, o.meta || {}, {sample:1}); return o; }
 function replaceSample(nw){
-  const k = S.side, old = C[k].getObjects().filter(o => o !== nw && o.meta && o.meta.sample); if(!old.length) return;
+  const k = S.side, old = C[k].getObjects().filter(o => o !== nw && o.meta && o.meta.sample && !o.meta.tpl); if(!old.length) return;   // numele din modelele galeriei rămân: le schimbă clientul
   H[k].busy++; old.forEach(o => C[k].remove(o)); H[k].busy--; S.brandSample = false;
   toast(`Am scos modelul de exemplu de pe ${k === 'f' ? 'față' : 'verso'}; sigla ta e în locul lui. Ctrl+Z îl aduce înapoi.`, 5000);
 }

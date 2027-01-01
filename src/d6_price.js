@@ -25,13 +25,16 @@ function plateListFor(sides){
   }
   return list;
 }
+/* suplimentul pentru folie subțire: sub grosimea standard a produsului (P.thin.ref), lei/kg la fiecare 5 µm */
+function thinKg(P, thick){ const T = P && P.thin; if(!T || !(+T.kg > 0) || !(+T.ref > 0) || thick >= +T.ref) return 0; return Math.ceil((+T.ref - thick)/5 - 1e-9) * +T.kg; }
 function calc(qty, pl, o={}){
   const P = CFG.products[S.prod], matId = o.mat || S.mat, M = CFG.mats[matId] || CFG.mats.ldpe, F = filmFor(Object.assign({prod:S.prod}, curFilm(), {mat:matId})), V = CFG.verso || {};
   const thick = o.thick || S.thick;
   const grams = gramsFor(P, S.size, matId, thick, S.var);            // g pe bucată (la folie: pe un raport)
   const kgUnit = P.unit === 'kg';
   const pieces = kgUnit ? Math.round(qty*1000/Math.max(grams, 0.01)) : qty;
-  const kgPrice = M.kg + (F.colShare || 0)*CFG.colorFilm;          // la plicul coextrudat, fiecare strat colorat e jumătate din folie
+  const thinAdd = thinKg(P, thick);                                 // folie sub grosimea standard: lei/kg în plus la fiecare 5 µm
+  const kgPrice = M.kg + (F.colShare || 0)*CFG.colorFilm + thinAdd;  // la plicul coextrudat, fiecare strat colorat e jumătate din folie
   const mat = grams/1000 * kgPrice * (1 + CFG.scrap/100);
   const conv = kgUnit ? P.conv*grams/1000 : P.conv/1000;
   const tape = P.kind === 'plic' ? (P.sizes[S.size] || P.sizes[0])[0]/1000 * (CFG.tapeM || 0) : 0;
@@ -56,7 +59,7 @@ function calc(qty, pl, o={}){
   unit = Math.round(unit*10000)/10000;
   const net = unit*qty, vat = net*CFG.vat/100;
   const kg = kgUnit ? qty : grams*qty/1000;
-  return {grams, kg, pieces, kgPrice, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, tierDisc:tierD, promo, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc', inline:inl};
+  return {grams, kg, pieces, kgPrice, thinAdd, mat, conv, tape, varAdd, filmFix, print, varU, fixed, prep, setup, versoFix, platesCost, inkCost, newInks, plates, nInk, nB, half, disc, tierDisc:tierD, promo, unit, net, vat, gross:net+vat, unitName:kgUnit ? 'kg' : 'buc', inline:inl};
 }
 /* reducerea treptei de cantitate: cea mai mare treaptă atinsă (tierDisc[i] e procentul pentru tiers[i]) */
 function tierDiscFor(P, qty){ const t = P.tiers || [], d = P.tierDisc || []; let v = 0; t.forEach((q, i) => { if(qty >= q) v = +d[i] || 0; }); return clamp(v, 0, 90); }
@@ -96,7 +99,7 @@ function checks(pl){
   for(const k of printSides()){
     const pr = g.pr[k], objs = C[k].getObjects().filter(o => o.visible !== false);
     if(objs.length) any = true;
-    let outside = 0;
+    let outside = 0, thinN = 0, smallT = [];
     for(const o of objs){
       const b = o.getBoundingRect(true, true), t = 0.6;
       if(b.left < pr.x-t || b.top < pr.y-t || b.left+b.width > pr.x+pr.w+t || b.top+b.height > pr.y+pr.h+t){ outside++; out.push({l:'e', t:`${nm(o)} iese din zona de tipar (${SIDE_N[k].toLowerCase()}). Trage-l înăuntru sau micșorează-l.`}); }
@@ -104,8 +107,8 @@ function checks(pl){
       if(o.kind !== 'legal') for(const l of leaves(o)){
         const {sx, sy} = leafScale(l);
         const mT = CFG.minTextH || 1.8, mL = CFG.minLine || 0.25;
-        if((l.type === 'i-text' || l.type === 'textbox' || l.type === 'text') && l.fontSize*sy*0.7 < mT) out.push({l:'w', t:`Text prea mic pe ${SIDE_N[k].toLowerCase()}: „${String(l.text).slice(0,16)}”. Literele mari trebuie să aibă cel puțin ${nf(mT, 1)} mm.`});
-        if(l.sink && l.strokeWidth*Math.min(sx,sy) < mL) out.push({l:'w', t:`O linie de pe ${SIDE_N[k].toLowerCase()} e mai subțire de ${nf(mL, 2)} mm și se poate rupe la tipar.`});
+        if((l.type === 'i-text' || l.type === 'textbox' || l.type === 'text') && l.fontSize*sy*0.7 < mT) smallT.push(String(l.text).slice(0,16));
+        if(l.sink && l.sink !== 'gol' && l.strokeWidth*Math.min(sx,sy) < mL) thinN++;
       }
       if(k === 'f' && lb && o !== legal){ const b2 = b; if(b2.left < lb.left+lb.width && b2.left+b2.width > lb.left && b2.top < lb.top+lb.height && b2.top+b2.height > lb.top) out.push({l:'w', t:`${nm(o)} se suprapune cu banda legală de jos. Mută-l puțin mai sus.`}); }
       if(o.kind === 'qr' && o.getScaledWidth() < 29.5) out.push({l:'w', t:`Codul QR are ${Math.round(o.getScaledWidth())} mm. Pe folie recomandăm minimum 30 mm ca să se scaneze sigur.`});
@@ -115,6 +118,10 @@ function checks(pl){
         if(!okDpi(q.dpi)) out.push({l:'e', o:l, t:`Fotografia de pe ${SIDE_N[k].toLowerCase()} are ${fmtDpi(q.dpi)} dpi la ${nf(l.getScaledWidth(), 1)} × ${nf(l.getScaledHeight(), 1)} mm. Pentru tipar e nevoie de cel puțin ${MIN_DPI} dpi: micșoreaz-o la cel mult ${nf(Math.floor(Math.min(q.maxW, q.maxH*l.getScaledWidth()/l.getScaledHeight())*10)/10, 1)} mm lățime sau încarcă o imagine mai mare ori logo-ul ca vector.`});
       }
     }
+    // liniile subțiri și textele mici: un singur mesaj pe față, cu numărul lor (modelele desenate pot avea zeci de linii)
+    { const mT = CFG.minTextH || 1.8, mL = CFG.minLine || 0.25, sn = SIDE_N[k].toLowerCase(), u = [...new Set(smallT)];
+      if(u.length) out.push({l:'w', t:u.length === 1 ? `Text prea mic pe ${sn}: „${u[0]}”. Literele mari trebuie să aibă cel puțin ${nf(mT, 1)} mm.` : `${u.length} texte prea mici pe ${sn} (${u.slice(0, 3).map(x => `„${x}”`).join(', ')}${u.length > 3 ? '…' : ''}). Literele mari trebuie să aibă cel puțin ${nf(mT, 1)} mm.`});
+      if(thinN) out.push({l:'w', t:thinN === 1 ? `O linie de pe ${sn} e mai subțire de ${nf(mL, 2)} mm și se poate rupe la tipar.` : `${thinN} linii de pe ${sn} sunt mai subțiri de ${nf(mL, 2)} mm și se pot rupe la tipar. Mărește grafica sau îngroașă liniile.`}); }
     const inks = sideInks(k);
     if(inks.length > P.maxInks) out.push({l:'e', t:`${SIDE_N[k]}: ${inks.length} culori. Pentru ${P.n.toLowerCase()} tipărim cel mult ${P.maxInks} pe o față.`});
     for(const id of inks){
@@ -156,6 +163,7 @@ function otLoad(fam, w, st, sub){
 const OT_W = {'Playfair Display':[400,500,600,700,800,900], 'Oswald':[200,300,400,500,600,700], 'Dancing Script':[400,500,600,700], 'Caveat':[400,500,600,700], 'Merriweather':[300,400,500,600,700,800,900], 'Baloo 2':[400,500,600,700,800], 'Nunito':[200,300,400,500,600,700,800,900], 'Bebas Neue':[400], 'Anton':[400], 'Pacifico':[400], 'Lobster':[400], 'Archivo Black':[400], 'Shrikhand':[400]};
 const OT_I = ['Montserrat','Poppins','Playfair Display','Raleway','Merriweather','Nunito'];
 async function otFonts(fam, w, st){
+  { const emb = typeof tplOtFont === 'function' ? tplOtFont(fam, w, st) : null; if(emb) return [emb]; }   // fonturile modelelor: incluse în motor
   if(st === 'italic' && !OT_I.includes(fam)) st = 'normal';
   const av = OT_W[fam] || [100,200,300,400,500,600,700,800,900];
   for(const ww of av.slice().sort((a, b) => Math.abs(a-w) - Math.abs(b-w) || b-a)){

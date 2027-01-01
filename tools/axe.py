@@ -19,6 +19,13 @@ async def main():
     async with async_playwright() as pw:
         b, pg, errs = await run.page(pw, 1366, 900)
         await axe(pg, 'start', res)
+        # v3.3: galeria de modele, previzualizarea, modelul în editor și generatorul de siglă
+        await pg.evaluate("location.hash='#modele-maieu'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele', res)
+        await pg.click('#tgGrid .tc'); await pg.wait_for_timeout(700); await axe(pg, 'modele-previzualizare', res, '#dlg')
+        await pg.click('[data-tedit]'); await pg.wait_for_timeout(2600)
+        await pg.click('#rail [data-rt="sabloane"]'); await pg.wait_for_timeout(600); await axe(pg, 'editor-modelul-ales', res)
+        await pg.click('[data-lgen]'); await pg.wait_for_timeout(900); await axe(pg, 'generator-sigla', res, '#dlg'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
         await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor', res)
         await pg.click('#rail [data-rt="text"]') if await pg.query_selector('#rail [data-rt="text"]') else None; await pg.wait_for_timeout(400); await axe(pg, 'editor-text', res)
         await pg.evaluate("location.hash='#cerere'"); await pg.wait_for_timeout(2600); await axe(pg, 'comanda', res)
@@ -39,6 +46,8 @@ async def main():
         await b.close()
         b, pg, errs = await run.page(pw, 390, 844, True)
         await axe(pg, 'start-telefon', res)
+        await pg.evaluate("location.hash='#modele-plic'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele-telefon', res)
+        await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
         await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor-telefon', res)
         await pg.click('#msumLogo'); await pg.wait_for_timeout(800); await axe(pg, 'editor-telefon-foaie-logo', res)
         await b.close()

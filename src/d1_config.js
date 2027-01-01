@@ -100,11 +100,11 @@ const DEF = {
        sus și în dreapta; ține shaorma, burgerul, wrapul. 10 mărimi uzuale 140–250 mm; Electric îl face din MDPE virgin 30 µm
        (190×190 alb și 200×200 negru pe bagstodoor.ro). Cantitățile și confecția sunt valori de TEST, de confirmat în administrare */
     coltar:{n:'Colțar fast-food',sub:'Pentru shaorma, burger și wrap; deschis pe două laturi',kind:'coltar',bg:'#fff1e6',ac:'#c2410c',
-      /* 10 mărimi uzuale (cercetare ian. 2027: 16×16 döner, 18×18 și 19×19 shaorma în România, 20×20 Electric negru, 11×24 colțar lung);
-         grosimea minimă pe mărime (tMinBy) = cel mai subțire colțar de pe piață (~15 µm HDPE, ~1 g la 19×19), mai mult la mărimile mari */
+      /* 10 mărimi uzuale (cercetare ian. 2027: 16×16 döner, 18×18 și 19×19 shaorma în România, 20×20 Electric negru, 11×24 colțar lung).
+         Grosimi (decizia Electric, ian. 2027): de la 20 µm la 90 µm, din 5 în 5; standard 30 µm (și 20 µm). Sub grosimea standard
+         prețul pe kg crește cu suplimentul pentru folie subțire (thin: lei/kg la fiecare 5 µm sub ref), setat din administrare */
       sizes:[[140,140],[160,160],[170,170],[180,180],[190,190],[200,200],[210,210],[220,220],[250,250],[110,240]],
-      tMinBy:[15,15,15,15,15,20,20,20,25,15],
-      mats:['mdpe','hdpe','ldpe'],tMin:15,tMax:50,films:['alb','negru','transparent','rosu','galben','albastru','verde','custom'],
+      mats:['mdpe','hdpe','ldpe'],tMin:20,tMax:90,thin:{ref:30,kg:0.6},films:['alb','negru','transparent','rosu','galben','albastru','verde','custom'],
       d:{size:4,mat:'mdpe',thick:30,film:'alb'},conv:9,moq:10000,step:1000,tiers:[10000,25000,50000,100000,200000],maxInks:6,legal:0,btd:0,unit:'buc',wt:{}},
     /* folia la rolă (al 7-lea produs, ian. 2027): se vinde doar la kg (minim 600 kg pe comandă), cu preț informativ pe metru liniar.
        Prețul depinde de numărul de culori și de treapta de cantitate (600 / 1.000 / 1.600 / 2.000 / 5.000 kg) */
@@ -126,7 +126,9 @@ const DEF = {
   /* politica de prețuri (ian. 2027): prețurile pleacă din materia primă și costuri și se leagă între ele; peste ele,
      reducerea generală (campanie) și reducerile pe trepte de cantitate ale fiecărui produs (tierDisc, aliniate cu tiers) */
   promo:{pct:0, label:''},
-  printKg:1.2,            // folia la rolă: tipar, lei pe kg pentru fiecare culoare (valoare de TEST până primim tariful real)
+  printKg:1.2,
+  /* galeria de modele: on = vizibilă; off = colecții ascunse pe produs („m:maieu”, „c:plic”); hide = coduri de model ascunse; own = modelele Electric încărcate din administrare */
+  tpl:{on:1, off:[], hide:[], own:[]},            // folia la rolă: tipar, lei pe kg pentru fiecare culoare (valoare de TEST până primim tariful real)
   tapeM:0.35,             // bandă adezivă la plic: lei pe metru liniar
   /* reguli de pregătire a graficii (din fabrică); grosimea trăsăturii literelor nu are încă profil aprobat: verificare asistată */
   minLine:0.25,           // grosimea minimă a unei linii, mm
@@ -150,7 +152,7 @@ const DEF = {
 const ANG = [7.5, 37.5, 67.5, 82.5, 22.5, 52.5];
 const ANGP = {cyan:67.5, magenta:37.5, yellow:82.5, negru:7.5};
 function angFor(id, ids){ const pc = ids.filter(x => ANGP[x] != null); if(ANGP[id] != null && pc.length > 1) return ANGP[id]; const taken = pc.length > 1 ? pc.map(x => ANGP[x]) : []; const free = ANG.filter(v => !taken.includes(v)); const others = ids.filter(x => !(ANGP[x] != null && pc.length > 1)); return free[Math.max(0, others.indexOf(id)) % free.length]; }
-const FONTS = ['Inter','Montserrat','Poppins','Roboto Slab','Playfair Display','Oswald','Bebas Neue','Anton','Pacifico','Lobster','Dancing Script','Caveat','Archivo Black','Nunito','Raleway','Merriweather','Baloo 2','Shrikhand'];
+const FONTS = ['Inter','Montserrat','Poppins','Roboto Slab','Playfair Display','Oswald','Bebas Neue','Anton','Pacifico','Lobster','Dancing Script','Caveat','Archivo Black','Nunito','Raleway','Merriweather','Baloo 2','Shrikhand','DM Sans','Fraunces','Lora','Space Grotesk'];   // ultimele patru: fonturile modelelor din galerie
 const MSGS = ['Mulțumim pentru comandă!','Vă mulțumim că ați cumpărat de la noi!','Fabricat în România','Manevrați cu grijă','FRAGIL','Reutilizează-mă. Reciclează-mă.','Comandă online pe','Te așteptăm din nou!','Livrare rapidă','Produs local','Deschide cu grijă','Cu drag, de la noi','Sărbători fericite!','La mulți ani!','Pentru o planetă mai curată','Nu arunca, refolosește'];
 const ICONS = JSON.parse(document.getElementById('eldIcons').textContent);
 const IMG = JSON.parse(document.getElementById('eldImg').textContent);

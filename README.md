@@ -1,9 +1,27 @@
-# Ambalab · designerul de ambalaje Electric SRL (v3.2)
+# Ambalab · designerul de ambalaje Electric SRL (v3.3)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
 sac, sac menajer simplu, sac menajer cu șnur, colțar fast-food, folie la rolă): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
 și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
 vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
+
+## Ce e nou în v3.3
+
+- **Galeria de modele** (`#modele`, secțiunea „Pornește de la un model” de pe prima pagină și unealta Modele din editor):
+  modelele ilustrate ale motorului Ambalab2 (`src/vendor/ambalab2.js`, 8 familii × 1.000; desenele identice, cu alt nume,
+  apar o singură dată) și cele 600 de sigle într-o culoare sau două (`assets/tpl/c0…c5.js`: gzip în base64, încărcate la cerere).
+  Pe produse, pe 10 grupe de domenii, pe numărul de culori și pe tip; numele și sloganul clientului apar pe toate
+  modelele ilustrate. Apar doar modelele care se pot tipări pe produs (culori pe față ≤ maximul din administrare).
+- **Modelul în editor**: se desface în elemente vectoriale (texte editabile, ilustrație, cadru), cu cernelurile
+  potrivite (culorile foliei devin „fără cerneală”); panoul „Modelul ales” regenerează numele, sloganul, textul mic,
+  fontul, compoziția, ilustrația și culorile în același loc; versoul modelului, sigla clientului în locul ilustrației.
+- **Generatorul de siglă**: nume + slogan + domeniu → 12 propuneri desenate, puse pe ambalaj ca elemente editabile.
+- **Colțare**: 20–90 µm din 5 în 5, standard 30 µm; sub grosimea standard prețul pe kg crește cu suplimentul pentru
+  folie subțire (Administrare → Produse, pe fiecare produs: grosime standard și lei/kg la fiecare 5 µm; valoare de test).
+- **Administrare → Modele**: galeria pornită/oprită, colecțiile pe produs, coduri ascunse și modelele Electric încărcate
+  ca SVG (curățat pe server: fără scripturi, imagini, stiluri sau legături externe).
+- Datele modelelor se refac din materialele primite cu `python3 tools/tpl_build.py <arhiva.zip> <colectii.html>`;
+  arhiva și fișierul HTML rămân în afara depozitului. Fonturile din motor sunt sub SIL OFL (`src/vendor/licente-fonturi.txt`).
 
 ## Ce e nou în v3.2
 
@@ -63,6 +81,7 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 | `src/d2_stage.js` | scena editorului (Fabric.js), încadrarea, zoom, rigle, gesturi |
 | `src/d3_tools.js`, `src/d5_upload.js` | unelte de design, modelul de pornire, încărcarea logo-ului (PNG, JPG, SVG, PDF, AI) și separarea pe culori |
 | `src/d4_mock.js`, `src/d4f_film.js` | randările: relieful foliei, lumina de studio, imprimarea care urmează relieful |
+| `src/d4t_tpl.js`, `src/d7t_gal.js`, `src/vendor/` | modelele: catalogul, desenul pe ambalaj, importul editabil și regenerarea; galeria, previzualizarea, generatorul de siglă |
 | `src/d6_price.js` | clișeele, verificările de tipar, calculul de preț (identic cu serverul) |
 | `src/d7_ui.js`, `src/d9_main.js` | panourile, bunul de tipar (ecran și PDF vectorial), comanda, clienții, aprobarea externă, evenimentele |
 | `src/d8_api.js` | legătura cu serverul (sau, fără server, varianta demonstrativă), salvarea cu stări și conflicte |
@@ -98,6 +117,7 @@ separate ale pachetului, cu baze de date noi și e-mail simulat; nu trimit nimic
 | `t18` | etapa 3 în pagină: cont, clienți, proiect pentru client, trimiterea la aprobare, pagina clientului final fără prețuri |
 | `t19` | același proiect dă aceleași clișee și același preț pe telefon, tabletă și desktop |
 | `t20` | verso: acordul cu diferența de preț, „Renunț” fără efect, ascunderea fără pierderea elementelor |
+| `t26` | galeria de modele, filtrele, numele clientului, deschiderea în editor, regenerarea, generatorul de siglă, colțarele 20–90 µm |
 | `t21` | intrarea din campanie (produs, tiraj, mărime) și cererea de ofertă sub minim |
 | `t22` | bunul de tipar în PDF comparat cu editorul și cu clișeele, pe fiecare familie, pe față și pe ambele fețe |
 | `t23` | formularul de comandă: textul rămâne, cursorul la primul câmp greșit, mesaj la fiecare câmp marcat |

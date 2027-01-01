@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
 # Același ordin de concatenare ca în tools/build.py, fără căi fixe.
-ORDINE = "d1_config d1b_art cartus d2_stage d3_tools d4_mock d4f_film d5_upload d6_price d6b_sheet d7_ui d8_api d9_main"
+ORDINE = "d1_config d1b_art cartus d2_stage d3_tools d4_mock d4f_film d4t_tpl d5_upload d6_price d6b_sheet d7_ui d7t_gal d8_api d9_main"
 # (v3.1) ordinea se verifică față de tools/build.py, ca să nu mai rămână în urmă
 try:
     import re as _re
@@ -48,7 +48,9 @@ def demo(repo, folder):
     assets = repo/"assets"
     imgs = {}
     for f in assets.rglob("*"):
-        if f.is_file() and f.suffix.lower() in {".webp", ".png"}:
+        if f.is_file() and f.suffix.lower() == ".js" and f.parent.name == "tpl":
+            t = f.read_text(encoding="utf-8"); imgs[f.relative_to(assets).with_suffix("").as_posix()] = "data:application/gzip;base64," + t[t.index('"')+1:t.rindex('"')]
+        elif f.is_file() and f.suffix.lower() in {".webp", ".png"}:
             key = f.relative_to(assets).with_suffix("").as_posix()
             imgs[key] = "data:image/" + f.suffix[1:] + ";base64," + base64.b64encode(f.read_bytes()).decode()
     html = read("src/shell.html")
@@ -57,6 +59,7 @@ def demo(repo, folder):
         "__ICONS__": read("src/icons.json").replace("</",r"<\/"),
         "__IMG__": json.dumps(imgs).replace("</",r"<\/"),
         "__GEO__": read("assets/r/geo.json"),
+        **({"__MOTOR__": read("src/vendor/ambalab2.js").replace("</script", r"<\/script")} if (repo/"src/vendor/ambalab2.js").is_file() else {}),
         "__APP__": "\n".join(read("src/"+name+".js") for name in ORDINE.split()),
     }.items():
         if marker not in html:

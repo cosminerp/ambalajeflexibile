@@ -25,7 +25,7 @@ function ensureFaces(o){
     }).catch(() => {});
   }
 }
-const PROPS = ['ink','sink','kind','inks','seps','under','meta','orig','dsn','lay','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','locked'];
+const PROPS = ['ink','sink','th','tsh','strokeOnly','kind','inks','seps','under','meta','orig','dsn','lay','lockMovementX','lockMovementY','lockScalingX','lockScalingY','lockRotation','locked'];
 const C = {
   f: new fabric.Canvas('cF', {preserveObjectStacking:true, selection:true, stopContextMenu:true, fireRightClick:false}),
   b: new fabric.Canvas('cB', {preserveObjectStacking:true, selection:true, stopContextMenu:true, fireRightClick:false})
@@ -359,7 +359,7 @@ for(const k of ['f','b']){
   c.on('object:added', e => { ensureFaces(e.target); pushHist(k); });
   c.on('object:modified', () => pushHist(k));
   c.on('object:removed', () => pushHist(k));
-  c.on('text:changed', e => { ensureFaces(e.target); if(unSample(e.target)) S.brandSample = false; changed(true); });
+  c.on('text:changed', e => { ensureFaces(e.target); if(unSample(e.target)) S.brandSample = false; tplTextEdited(e.target); changed(true); });
   const ed = () => stage.classList.toggle('editing', !!c.getActiveObject());
   c.on('selection:created', e => { ed(); renderSel(e); }); c.on('selection:updated', e => { ed(); renderSel(e); }); c.on('selection:cleared', e => { ed(); renderSel(e); });
   c.on('object:moving', snapMove);

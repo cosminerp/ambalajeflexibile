@@ -19,7 +19,7 @@ __STYLE__
 <a class="eh-name" href="#alege" aria-label="Ambalab, designerul de ambalaje Electric, prima pagină"><svg class="amk" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff2800"/><path d="M7.5 6.5h5v4.6c0 2.1 1.6 3.4 3.5 3.4s3.5-1.3 3.5-3.4V6.5h5v19a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="#fff"/><rect x="10.5" y="18.2" width="11" height="3.8" rx="1.3" fill="#ff2800"/></svg><span>ambalab</span></a>
 <nav class="crumbs" aria-label="Unde ești">
 <a class="crumb0" href="#alege"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Acasă</span></a>
-<span class="hnav" id="hnav"><button type="button" data-scroll="produse">Produse</button><button type="button" data-scroll="cum">Cum comanzi</button><button type="button" data-scroll="fabrica">Fabrica</button><button type="button" data-scroll="gama">Toată gama</button></span><span class="crs" aria-hidden="true"></span>
+<span class="hnav" id="hnav"><a class="hnl" href="#modele">Modele</a><button type="button" data-scroll="produse">Produse</button><button type="button" data-scroll="cum">Cum comanzi</button><button type="button" data-scroll="fabrica">Fabrica</button><button type="button" data-scroll="gama">Toată gama</button></span><span class="crs" aria-hidden="true"></span>
 <span class="crumbT" id="crumbT"></span>
 <span class="pname"><input id="pName" aria-label="Numele proiectului" maxlength="60" autocomplete="off" spellcheck="false"></span>
 <a class="clchip" id="clChip" href="#clienti" hidden></a>
@@ -42,8 +42,8 @@ __STYLE__
 <div class="hz-copy">
 <p class="hz-kick"><b>Electric</b> · producător de ambalaje din 1990, în Focșani</p>
 <h1>Ambalajul tău, cu sigla ta, direct de la fabrică</h1>
-<p class="hz-lead">Plicuri de curierat, sacoșe, saci, colțare și folie la rolă, tipărite flexo în fabrica noastră. Vezi prețul pe loc, aprobi bunul de tipar, iar noi producem.</p>
-<div class="hz-cta"><button type="button" class="btn hz-b1" data-hero="maieu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>Încarcă sigla</button><button type="button" class="btn hz-b2" data-scroll="produse">Vezi produsele</button><a class="btn hz-b2" href="#proiecte" id="stResume" hidden>Proiectele mele</a></div>
+<p class="hz-lead">Plicuri de curierat, sacoșe, saci, colțare și folie la rolă, tipărite flexo în fabrica noastră. Pornești de la unul din cele <b id="hzTot">8.500</b> de modele sau de la sigla ta, vezi prețul pe loc și aprobi bunul de tipar.</p>
+<div class="hz-cta"><a class="btn hz-b1" href="#modele"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Alege un model</a><button type="button" class="btn hz-b2" data-hero="maieu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>Încarcă sigla</button><a class="btn hz-b2" href="#proiecte" id="stResume" hidden>Proiectele mele</a></div>
 <ul class="hz-pts">
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span><b>Preț pe loc</b>clișeele sunt incluse</span></li>
 <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 15l2 2 4-4"/></svg><span><b>Bun de tipar</b>îl aprobi înainte de producție</span></li>
@@ -51,10 +51,20 @@ __STYLE__
 </ul>
 <p class="hz-meta" id="stMeta"></p>
 </div>
-<div class="hz-scene" id="hxScene" aria-hidden="true"><div class="hz-ped"></div></div>
+<div class="hz-scene hv-wall" id="hxScene" aria-label="Modele pe ambalaje"></div>
 </div>
 <nav class="wrap hz-cats" id="hxCats" aria-label="Ambalajele pe care le personalizezi"></nav>
 </div>
+
+<section class="sx sx-tpl" id="hmodele">
+<div class="wrap">
+<div class="ht-h"><div class="ht-t"><h2>Pornește de la un model</h2><p><b id="htTot"></b> de modele desenate pentru fiecare ambalaj, de la brutării și fast-food la curierat și instituții. Scrie numele firmei și îl vezi pe toate.</p></div>
+<label class="ht-you"><span>Numele firmei tale</span><input id="htName" class="in" maxlength="40" placeholder="ex. Brutăria Ana" autocomplete="organization"></label></div>
+<div class="ht-tabs" id="htTabs" role="tablist" aria-label="Produsul"></div>
+<div class="ht-grid" id="htGrid"></div>
+<div class="ht-foot"><a class="btn blue" id="htAll" href="#modele">Toate modelele</a><button type="button" class="btn" id="htShuffle">Arată alte modele</button></div>
+</div>
+</section>
 
 <section class="sx" id="produse">
 <div class="wrap">
@@ -68,7 +78,7 @@ __STYLE__
 <div class="sx-h"><h2>Cum comanzi</h2><p>Online, în câteva minute, fără cont.</p></div>
 <ol class="how">
 <li><b>Alegi ambalajul</b><span>Plic, sacoșă, sac, colțar sau folie la rolă, în mărimile standard.</span></li>
-<li><b>Pui sigla ta</b><span>Încarci logo-ul sau îl compui din text, șabloane și iconițe.</span></li>
+<li><b>Alegi un model sau pui sigla ta</b><span>Pornești de la un model gata desenat, încarci logo-ul sau îl generezi din numele firmei.</span></li>
 <li><b>Alegi mărimile și cantitatea</b><span>Același design pe mai multe mărimi și produse, în același coș.</span></li>
 <li><b>Aprobi și plătești</b><span>Semnezi online bunul de tipar și fișa tehnică, apoi plătești cu cardul sau prin transfer.</span></li>
 </ol>
@@ -107,6 +117,7 @@ __STYLE__
 </div></div>
 </section>
 </section>
+<section class="view" id="v-modele" hidden></section>
 <section class="view" id="v-editor" hidden>
 <div class="edgrid" id="edgrid" data-sheet="off" data-mtab="design">
 <nav class="rail" id="rail" aria-label="Unelte de design"></nav>
@@ -218,6 +229,7 @@ __STYLE__
 <script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+<script>__MOTOR__</script>
 <script>
 __APP__
 </script>

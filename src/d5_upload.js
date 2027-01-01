@@ -154,7 +154,7 @@ function importSvg(text){
     vecFromObjects(objs, CFG.products[S.prod].maxInks, false);
     const g = new fabric.Group(objs.filter(o => o.visible !== false), {originX:'center', originY:'center'});
     g.kind = 'vec'; g.meta = {src:UP.file}; paint(g);
-    const pr = geo().pr[S.side]; sizeTo(g, pr.w*0.6, pr.h*0.5, pr.x+pr.w/2, pr.y+pr.h/2);
+    const pr = geo().pr[S.side], sl = tplSlot(); if(sl) sizeTo(g, sl.w, sl.h, sl.x, sl.y); else sizeTo(g, pr.w*0.6, pr.h*0.5, pr.x+pr.w/2, pr.y+pr.h/2);
     replaceSample(g); addToSide(g);
     toast('Am adăugat grafica vectorială. Culorile au fost potrivite la cernelurile noastre.');
     refreshCtx();
@@ -344,7 +344,7 @@ function addUploadResult(){
       objs = vecFilter(objs);
       objs.forEach((o,i) => { const a = r.attrs[i] || {}; o.ink = a.ink; o.sink = a.sink; o.strokeOnly = a.so; o.visible = a.v; o.set({opacity:1}); if(!o.sink) o.set({stroke:null, strokeWidth:0}); });
       const g = new fabric.Group(objs.filter(o => o.visible !== false && (o.ink || o.sink)), {originX:'center', originY:'center'}); g.kind = 'vec'; g.meta = {src:UP.file}; paint(g);
-      sizeTo(g, pr.w*0.6, pr.h*0.5, pr.x+pr.w/2, pr.y+pr.h/2);
+      { const sl = tplSlot(); if(sl) sizeTo(g, sl.w, sl.h, sl.x, sl.y); else sizeTo(g, pr.w*0.6, pr.h*0.5, pr.x+pr.w/2, pr.y+pr.h/2); }
       UP.res = null; replaceSample(g); addToSide(g); closeDlg();
     });
   } else {
@@ -352,7 +352,7 @@ function addUploadResult(){
       im.kind = 'photo'; im.inks = r.inks; im.seps = r.seps; im.under = !!UP.under;
       // previzualizarea are cel mult 520 px; separațiile pentru clișee se refac din original, la rezoluția lui
       im.meta = {src:UP.file, mode:UP.mode, w:r.w, h:r.h, ow:UP.img.naturalWidth, oh:UP.img.naturalHeight, rmbg:!!UP.rmbg}; im.orig = UP.img.src;
-      sizeTo(im, pr.w*0.6, pr.h*0.6, pr.x+pr.w/2, pr.y+pr.h/2);
+      { const sl = tplSlot(); if(sl) sizeTo(im, sl.w, sl.h, sl.x, sl.y); else sizeTo(im, pr.w*0.6, pr.h*0.6, pr.x+pr.w/2, pr.y+pr.h/2); }
       UP.res = null; replaceSample(im); addToSide(im); closeDlg();
     });
   }

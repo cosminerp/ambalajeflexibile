@@ -28,23 +28,25 @@ document.addEventListener('click', e => {
   if(e.target.closest('#shipRetry')){ readCerere(); ensureShip(true); }
 });
 /* ===================== RUTARE ===================== */
-const VIEWS = ['alege','editor','preview','cerere','oferta','plata','comanda','proiecte','clienti','aprobare','cos','grup'];
+const VIEWS = ['alege','modele','editor','preview','cerere','oferta','plata','comanda','proiecte','clienti','aprobare','cos','grup'];
 let VIEW_NOW = '';
 async function route(){
   const h = location.hash.replace('#','') || 'alege';
   const [v, n] = h.split(/-(.+)/);
   const view = VIEWS.includes(v) ? v : 'alege';
+  if(view === 'modele' && !tplOn()){ location.hash = '#alege'; return; }
   for(const x of VIEWS) $('v-'+x).hidden = x !== view;
   if(VIEW_NOW !== view && Date.now() - toastAt > 600) hideToast();
   if(view !== 'editor' && $('edgrid').dataset.sheet === 'on') setSheet(false);
   if(view === 'cerere' && VIEW_NOW !== 'cerere') SHIP = {key:'', r:null};
   VIEW_NOW = view; ROOT.dataset.view = view;
   document.querySelectorAll('.eh2 a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#alege' && ['alege','editor','preview','cerere'].includes(view)));
-  $('crumbT').textContent = {proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat', cos:'Coșul', grup:'Comanda'}[view] || '';
+  $('crumbT').textContent = {modele:'Modele', proiecte:'Proiectele mele', oferta:'Comanda', plata:'Plata', comanda:'Comanda', clienti:'Clienți', aprobare:'Bun de tipar de aprobat', cos:'Coșul', grup:'Comanda'}[view] || '';
   clChip();
   $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
   if(!ROOT.dataset.embed) window.scrollTo(0, 0);
   if(view === 'alege') renderAlege();
+  if(view === 'modele') renderModele(n);
   if(view === 'editor'){ requestAnimationFrame(() => { layoutPanes(); cv().renderAll(); }); }
   if(view === 'preview') renderPreview();
   if(view === 'cerere'){ if(!S.prod){ location.hash = '#editor'; return; } renderCerere(); }       // semnătura și acordurile țin de revizie (ensureProof)
@@ -67,12 +69,12 @@ addEventListener('hashchange', route);
 
 /* ===================== PROIECTE: nou, deschide, duplică ===================== */
 /* numele proiectului urmează produsul până când clientul îl schimbă */
-const NAMEP = {plic:'Plic', maieu:'Sacoșă', banana:'Sacoșă', sac:'Sac', menajer:'Sac menajer', snur:'Sac menajer cu șnur', folie:'Folie'};
+const NAMEP = {plic:'Plic', maieu:'Sacoșă', banana:'Sacoșă', sac:'Sac', menajer:'Sac menajer', snur:'Sac menajer cu șnur', folie:'Folie', coltar:'Colțar'};
 function autoName(){ const b = String(S.brand.name || '').trim(); return (NAMEP[S.prod] || CFG.products[S.prod].n) + (b ? ' ' + b.charAt(0).toUpperCase() + b.slice(1) : ''); }
 async function newProject(prod, opts={}){
   const P = CFG.products[prod], sm = SAMPLES[prod] || {};
   H.f.busy++; H.b.busy++; C.f.clear(); C.b.clear(); H.f.busy--; H.b.busy--;
-  Object.assign(S, P.d, {prod, qty:opts.qty || P.moq, btd:false, legalInk:'', custom:[], side:'f', verso:false, sides:1, brandSample:!opts.blank});
+  Object.assign(S, P.d, {prod, qty:opts.qty || P.moq, btd:false, legalInk:'', custom:[], side:'f', verso:false, sides:1, brandSample:!opts.blank, tpl:{}});
   VWM = 'one';
   if(sm.film && P.films.includes(sm.film)) S.film = sm.film;
   S.brand = Object.assign({}, S.brand, sm.brand || {});
@@ -101,7 +103,7 @@ async function openProject(id, copy){
 }
 function loadDesign(d){
   return new Promise(res => {
-    Object.assign(S, d.S); if(S.verso === undefined) S.verso = S.sides === 2; if(S.filmHex) setCustomFilm(S.filmHex); S.side = 'f'; setSide('f', true);
+    S.tpl = {}; Object.assign(S, d.S); if(S.verso === undefined) S.verso = S.sides === 2; if(S.filmHex) setCustomFilm(S.filmHex); S.side = 'f'; setSide('f', true);
     if(S.film === 'albnegru'){ S.film = 'alb'; S.filmIn = 'negru'; }                          // proiecte salvate înainte de v1.5
     if(S.prod === 'menajer' && S.var === 'snur' && CFG.products.snur) S.prod = 'snur';     // înainte de v3.1, sacul cu șnur era o variantă a sacului menajer
     if(d.S.nameAuto === undefined) S.nameAuto = false;
@@ -749,7 +751,8 @@ async function start(hot){
   renderDist();
   if(store.get('eld_grid')){ stage.classList.add('grid'); $('gridBtn').setAttribute('aria-pressed', true); }
   sizeCanvases();
-  await fontsOk();
+  await Promise.all([fontsOk(), tplFaces()]);                                      // și fonturile modelelor din galerie (Fraunces, Lora…)
+  { const t = ni(tplTotal()); ['hzTot','htTot'].forEach(id => { const x = $(id); if(x) x.textContent = t; }); }
   const st = (hot && hot.d) ? {id:hot.cur?.id, created:hot.cur?.created, d:hot.d} : store.get('eld_cur');
   // intrarea din campanie: direct la modelul promovat, la tirajul promovat sau la minimul real, fără cont
   const qp = new URLSearchParams(location.search), cp = qp.get('produs') || qp.get('model'), CP = cp && CFG.products[cp];
@@ -771,6 +774,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet};
+window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

@@ -28,7 +28,7 @@ try{
     $c = cfg(); $s = settings();
     foreach(['colorFilm','scrap','printInk','halftone','margin','marginFix','prepress','setupInk','newInk','plateCm2','plateMin','customFilmFix','tapeM','verso'] as $k) unset($c[$k]);
     foreach($c['mats'] as &$mm) unset($mm['kg']); unset($mm);
-    foreach($c['products'] as &$pp) unset($pp['conv']); unset($pp);
+    foreach($c['products'] as &$pp){ unset($pp['conv']); if(isset($pp['thin'])) unset($pp['thin']['kg']); } unset($pp);   // suplimentul pentru folie subțire e cost intern: prețul îl calculează serverul
     $c['payProvider'] = $s['pay']; $c['fanApi'] = fanOn(); $c['remotePrice'] = 1;
     $c['fromPrice'] = [];
     foreach(cfg()['products'] as $k => $P){ if(isset($P['on']) && !$P['on']) continue; try{ $g = geo($P, (int)$P['d']['size'], $P['d']['var'] ?? ''); $q = (int)$P['moq'];   // prețul de pe carduri, la cantitatea minimă reală

@@ -86,6 +86,10 @@ function cfg(): array {
   foreach($d0['products'] as $k => $p0) if(isset($c['products'][$k])) foreach(['n','sub','kind','films','coexIn','hem','flap','tape','bg','ac','handles'] as $f){ if(array_key_exists($f, $p0)) $c['products'][$k][$f] = $p0[$f]; }
   foreach($c['products'] as $k => &$pp){ if(isset($d0['products'][$k]['d']['film']) && !in_array($pp['d']['film'] ?? '', $pp['films'], true)) $pp['d']['film'] = $d0['products'][$k]['d']['film']; if(!isset($o['products'][$k]['thickList']) && isset($d0['products'][$k]['thickList'])) $pp['thickList'] = $d0['products'][$k]['thickList']; } unset($pp);
   if(is_array($o) && isset($o['cartus'])) $c['cartus'] = $o['cartus'];
+  // galeria de modele: listele (colecții ascunse, coduri ascunse, modelele Electric) se înlocuiesc întregi
+  if(is_array($o) && isset($o['tpl']) && is_array($o['tpl'])) $c['tpl'] = array_merge(['on' => 1, 'off' => [], 'hide' => [], 'own' => []], $o['tpl']);
+  // grosimea minimă pe mărime (tMinBy) rămâne doar unde o are versiunea curentă (colțarele au acum 20–90 µm)
+  foreach($c['products'] as $k => &$pt){ if(!isset($d0['products'][$k]['tMinBy'])) unset($pt['tMinBy']); } unset($pt);
   if(is_array($o) && isset($o['inks'])) $c['inks'] = $o['inks'];
   // plicul de curierat se face doar din folie coextrudată, oricum ar fi setat din administrare
   foreach($c['products'] as $k => &$pq){ if(($pq['kind'] ?? '') === 'plic'){ $pq['mats'] = array_values(array_filter((array)$pq['mats'], fn($m) => !empty($c['mats'][$m]['coex']))); if(!$pq['mats']) $pq['mats'] = ['coex']; if(!in_array($pq['d']['mat'] ?? '', $pq['mats'], true)) $pq['d']['mat'] = $pq['mats'][0]; } } unset($pq);
@@ -250,6 +254,8 @@ function filmCost(array $C, array $job, string $matId): array {
 
 /* ---------------- prețul (toate costurile fixe, clișeele incluse, împărțite pe cantitate) ---------------- */
 function plateCost(array $C, float $w, float $h): float { $m = (float)$C['plateMargin']; $cm2 = ($w + 2*$m) * ($h + 2*$m) / 100; return max((float)$C['plateMin'], $cm2 * (float)$C['plateCm2']); }
+/* suplimentul pentru folie subțire (aceeași regulă ca în pagină): sub P.thin.ref µm, P.thin.kg lei/kg la fiecare 5 µm */
+function thinKg(array $P, int $thick): float { $T = $P['thin'] ?? null; if(!is_array($T) || (float)($T['kg'] ?? 0) <= 0 || (int)($T['ref'] ?? 0) <= 0 || $thick >= (int)$T['ref']) return 0.0; return ceil(((int)$T['ref'] - $thick)/5 - 1e-9) * (float)$T['kg']; }
 function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   $C = cfg(); $P = $C['products'][$job['prod']]; $V = $C['verso'] ?? [];
   $matId = $mat ?? $job['mat']; $M = $C['mats'][$matId] ?? $C['mats']['ldpe']; [$colShare, $filmCustom] = filmCost($C, $job, $matId);
@@ -257,7 +263,8 @@ function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   $gr = grams($P, $job['size'], $matId, $job['thick'], $job['var'] ?? '');
   $kgUnit = ($P['unit'] ?? 'buc') === 'kg';
   $pieces = $kgUnit ? (int)round($qty*1000/max($gr, 0.01)) : $qty;
-  $kgPrice = (float)$M['kg'] + $colShare*(float)$C['colorFilm'];
+  $thinAdd = thinKg($P, (int)$job['thick']);                         // folie sub grosimea standard: lei/kg în plus la fiecare 5 µm
+  $kgPrice = (float)$M['kg'] + $colShare*(float)$C['colorFilm'] + $thinAdd;
   $matC = $gr/1000 * $kgPrice * (1 + $C['scrap']/100);
   $conv = $kgUnit ? $P['conv']*$gr/1000 : $P['conv']/1000;
   $tape = $P['kind'] === 'plic' ? (float)($P['sizes'][$job['size']][0])/1000 * (float)($C['tapeM'] ?? 0) : 0;
@@ -287,7 +294,7 @@ function calcJob(array $job, ?int $qty = null, ?string $mat = null): array {
   $net = $unit*$qty; $vat = $net*$C['vat']/100;
   return ['unit' => $unit, 'net' => round($net, 2), 'vat' => round($vat, 2), 'gross' => round($net + $vat, 2), 'disc' => $disc, 'distDisc' => $dd, 'tierDisc' => $td, 'promo' => $pm, 'kg' => $kgUnit ? $qty : $gr*$qty/1000, 'grams' => round($gr, 3), 'nB' => $nB,
     'unitName' => $kgUnit ? 'kg' : 'buc', '_fixed' => $fixed, '_plates' => $platesCost, '_grams' => $gr, '_label' => geo($P, $job['size'], $job['var'] ?? '')['label'],
-    '_kgPrice' => $kgPrice, '_mat' => $matC, '_conv' => $conv, '_print' => $print, '_tape' => $tape, '_varAdd' => $varAdd, '_varU' => $varU, '_pieces' => $pieces, '_mg' => $mg, '_mgf' => $mgf, '_btd' => $disc,
+    '_kgPrice' => $kgPrice, '_thin' => $thinAdd, '_mat' => $matC, '_conv' => $conv, '_print' => $print, '_tape' => $tape, '_varAdd' => $varAdd, '_varU' => $varU, '_pieces' => $pieces, '_mg' => $mg, '_mgf' => $mgf, '_btd' => $disc,
     '_prep' => $nInk ? (float)$C['prepress'] : 0.0, '_setup' => $setupC, '_inks' => $newInks*$C['newInk'], '_nInk' => $nInk, 'inline' => $inl];
 }
 /* reducerea treptei de cantitate: cea mai mare treaptă atinsă (tierDisc[i] e procentul pentru tiers[i]) */

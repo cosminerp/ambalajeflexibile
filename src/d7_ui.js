@@ -107,72 +107,6 @@ function fromPrice(k){
   Object.assign(S, keep); return CARDP[k] || null;
 }
 /* ===================== PRIMA PAGINĂ ===================== */
-/* mărci inventate, doar ca exemple pe prima pagină (nu sunt clienți reali) */
-const HBR = [
-  {name:'livada', slogan:'Fructe proaspete în fiecare zi', font:'Shrikhand', i1:'verdei', i2:'rosu', icon:'apple'},
-  {name:'iris', slogan:'Flori și aranjamente', font:'Playfair Display', i1:'violet', i2:'verde', icon:'flower'},
-  {name:'cutiuța', slogan:'Cadouri livrate acasă', font:'Baloo 2', i1:'roz', i2:'bleumarin', icon:'gift'},
-  {name:'Brutăria Veche', slogan:'Pâine caldă în fiecare dimineață', font:'Lobster', i1:'maro', i2:'portocaliu', icon:'bread'},
-  {name:'codița', slogan:'Totul pentru animale', font:'Baloo 2', i1:'alb', i2:'alb', icon:'paw'},
-  {name:'boabe', slogan:'Cafea prăjită local', font:'Oswald', i1:'negru', i2:'maro', icon:'coffee'},
-  {name:'Lipia Caldă', slogan:'Shaorma și wrapuri la jar', font:'Anton', i1:'rosu', i2:'portocaliu', icon:'flame'}
-];
-/* scena din antet: familia de ambalaje, cu adâncime (rândul din spate mai sus și mai mic). x, y = colțul din stânga jos
-   în % din scenă, w = lățimea imaginii în %; b = mărcile prin care trece (se schimbă câte una, încet) */
-const HSC = [
-  {k:'snur', film:'negru', tpl:'iconmare', b:[-1], x:1, y:32, w:21, r:-7, m:1},
-  {k:'maieu', film:'rosu', tpl:'mare', b:[4], x:71, y:33, w:22, r:6, m:1},
-  {k:'maieu', film:'alb', tpl:'mare', b:[0, 3, 1], x:19, y:26, w:24, r:-2},
-  {k:'banana', film:'alb', tpl:'vesel', b:[1, 5, 0], x:46, y:28, w:23, r:3},
-  {k:'plic', film:'alb', tpl:'mare', b:[2, 4, 0], x:0, y:3, w:24, r:-4},
-  {k:'coltar', film:'alb', tpl:'mare', b:[6], x:24, y:2, w:20, r:3, m:1},
-  {k:'sac', film:'alb', tpl:'mare', b:[3, 5], x:43, y:4, w:22, r:-2},
-  {k:'folie', film:'alb', tpl:'model', b:[2, 1], x:64, y:1, w:34, r:0}
-];
-function brandObjs(k, tplId, bi, film){
-  const P = CFG.products[k], t = TPLS.find(x => x.id === tplId); if(!t) return [];
-  const g = geoFor(k, P.d.size), pr = Object.assign({}, g.pr.f), m = g.safe + 4; pr.x += m; pr.w -= 2*m; pr.y += m; pr.h -= 2*m;
-  if(g.kind === 'maieu' || g.kind === 'banana'){ const top = g.kind === 'maieu' ? g.H*0.3 : g.H*0.14; pr.h -= top - pr.y; pr.y = top; }
-  if(g.kind === 'menajer'){ pr.h -= g.hem + 8 - pr.y; pr.y = g.hem + 8; }
-  const dark = lab(hexRgb(filmRender(filmFor({prod:k, film, mat:P.d.mat}))))[0] < 55;
-  const b = bi < 0 ? {name:'', slogan:'', font:'Montserrat', i1:dark ? 'alb' : 'verdei', i2:dark ? 'alb' : 'verdei', icon:'recycle'} : Object.assign({phone:'', web:''}, HBR[bi]);
-  try{ return t.f(pr, b).map(o => o.toObject(PROPS)); }catch(e){ return []; }
-}
-const HIMG = {};
-function heroImg(it, bi, px){
-  const key = [it.k, it.film, it.view || 'f', it.tpl, bi, px].join('|'); if(HIMG[key]) return HIMG[key];
-  HIMG[key] = (async () => { const P = CFG.products[it.k]; await fontsOk();
-    const view = it.view || 'f', objs = {f:view === 'f' ? brandObjs(it.k, it.tpl, bi, it.film) : [], b:view === 'b' ? [] : []};
-    const c = await renderMock({prod:it.k, size:P.d.size, var:P.d.var, film:it.film, mat:P.d.mat, filmIn:coexInner(it.k, it.film), view, objs, px});
-    return c.toDataURL('image/png'); })();
-  return HIMG[key];
-}
-let HXT = 0, HXN = 0;
-function renderHero(){
-  const sc = $('hxScene'); if(!sc) return;
-  const W = sc.clientWidth || 600, H = sc.clientHeight || 420, dpr = Math.min(2, devicePixelRatio || 1), small = W < 520;
-  // pe telefon: patru ambalaje, mai mari
-  const MOB = {2:{x:2, y:22, w:34, r:-4}, 3:{x:33, y:24, w:33, r:2}, 4:{x:66, y:20, w:31, r:5}, 6:{x:8, y:2, w:30, r:-3}, 7:{x:50, y:1, w:46, r:0}};
-  const items = HSC.map((it, i) => small && MOB[i] ? Object.assign({}, it, MOB[i]) : it).filter(it => prodOn(CFG.products[it.k] || {on:0}) && !(small && it.m));
-  sc.querySelectorAll('.hi').forEach(e => e.remove());
-  clearInterval(HXT);
-  items.forEach((it, n) => {
-    const P = CFG.products[it.k], g = geoFor(it.k, P.d.size), wpx = W*it.w/100;
-    const px = Math.round(wpx*dpr*(g.H/(g.W + 50)));               // înălțimea corpului, din lățimea imaginii (cu umbra)
-    const im = document.createElement('img'); im.className = 'hi off'; im.alt = ''; im.style.cssText = `left:${it.x}%;bottom:${it.y}%;width:${it.w}%;--r:${it.r}deg;z-index:${n + 1}`;
-    sc.appendChild(im); it.el = im; it.i = 0; it.px = px;
-    setTimeout(() => heroImg(it, it.b[0], px).then(u => { im.src = u; im.onload = () => im.classList.remove('off'); }).catch(() => {}), 60*n);
-  });
-  // o marcă nouă la câteva secunde, pe câte un ambalaj (nu și cu „mișcare redusă”)
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const cyc = items.filter(it => it.b.length > 1);
-  HXT = setInterval(async () => {
-    if(VIEW_NOW !== 'alege' || document.hidden || !cyc.length) return;
-    const it = cyc[HXN++ % cyc.length]; it.i = (it.i + 1) % it.b.length;
-    try{ const u = await heroImg(it, it.b[it.i], it.px); const old = it.el, nu = old.cloneNode(); nu.src = u; nu.classList.add('off'); old.after(nu); it.el = nu;
-      nu.onload = () => { requestAnimationFrame(() => { nu.classList.remove('off'); old.classList.add('off'); setTimeout(() => old.remove(), 1000); }); }; }catch(e){}
-  }, 3200);
-}
 /* restul gamei Electric (cu ofertă, nu din configurator): desene simple, cu linkuri spre site-ul principal */
 const GAMA = [
   {ph:'sacose', n:'Sacoșe și pungi', t:'Maieu, banană, pungi alimentare și biodegradabile.', u:'https://bagstodoor.ro/pungi-si-sacose'},
@@ -205,7 +139,8 @@ function renderAlege(){
   $('stMeta').innerHTML = fm ? `Exemplu: sacoșă maieu, ${ni(fm.qty)} buc. · ${nf(fm.unit, 4)} lei/buc. + TVA, tipar într-o culoare, clișee incluse, fără transport` : '';
   const th = $('tolHome'); if(th) th.textContent = tolTxt();
   document.querySelectorAll('[data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, im.closest('.hx-cat') ? 120 : 420); }catch(e){} });
-  requestAnimationFrame(renderHero);
+  renderHomeTpl();
+  requestAnimationFrame(renderHeroTpl);
 }
 /* ===================== EDITOR: PANOUL DIN STÂNGA ===================== */
 let PRICE = null, QTY_CUSTOM = false;
@@ -274,7 +209,7 @@ function renderLeft(){
     <label class="fld"><span class="fl2">Material</span><select id="selMat">${mats.map(m => `<option value="${m}" ${m===S.mat?'selected':''}>${esc(matShort(m))}</option>`).join('')}</select></label>
     <div class="fld"><span class="fl2">Grosime</span><div class="step"><button type="button" data-th="-" aria-label="Mai subțire">−</button><input id="thIn" inputmode="numeric" value="${S.thick}" aria-label="Grosime în microni"><span>µm</span><button type="button" data-th="+" aria-label="Mai gros">+</button></div></div>
   </div>
-  <p class="pnote">${esc(matSub(S.mat))} · <b>${nf(grams, 2)} g</b>/${P.unit === 'kg' ? 'raport' : 'buc.'}${manual ? ' (cântărit)' : ''}${mats.length > 1 ? ` · <button type="button" class="lnk" id="matCmp">compară materialele</button>` : ''}</p>
+  <p class="pnote">${esc(matSub(S.mat))} · <b>${nf(grams, 2)} g</b>/${P.unit === 'kg' ? 'raport' : 'buc.'}${manual ? ' (cântărit)' : ''}${thinKg(P, S.thick) > 0 ? ` · folie subțire: +${nf(thinKg(P, S.thick), 2)} lei/kg` : ''}${mats.length > 1 ? ` · <button type="button" class="lnk" id="matCmp">compară materialele</button>` : ''}</p>
   ${thin ? `<div class="warnl">Sub 50 µm, sacoșele cu mâner se pot livra doar în afara României (Legea 87/2018).</div>` : ''}
   <div class="sec">${filmHtml(P)}</div>
   ${fo ? '' : `<div class="sec"><h3>Tipar</h3><div class="tp">
@@ -352,8 +287,8 @@ const CART_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 /* ===================== EDITOR: UNELTELE ȘI PANOUL UNEALTEI ===================== */
 let RT = 'logo', GTAB = 'forme';
 const KNAME = {text:'Text', shape:'Formă', icon:'Iconiță', logo:'Siglă', qr:'Cod QR', vec:'Siglă', photo:'Imagine', legal:'Banda legală'};
-const RTN = {logo:'Sigla ta', text:'Text', sabloane:'Șabloane', grafica:'Grafică', culori:'Culori de tipar', straturi:'Straturi', ajutor:'Ajutor', altele:'Altele'};
-const RAIL = [['logo','Logo','img'],['text','Text','text'],['sabloane','Șabloane','tpl'],['grafica','Grafică','graf'],['culori','Culori','cul'],['straturi','Straturi','layers']];
+const RTN = {logo:'Sigla ta', text:'Text', sabloane:'Modele', grafica:'Grafică', culori:'Culori de tipar', straturi:'Straturi', ajutor:'Ajutor', altele:'Altele'};
+const RAIL = [['logo','Logo','img'],['text','Text','text'],['sabloane','Modele','tpl'],['grafica','Grafică','graf'],['culori','Culori','cul'],['straturi','Straturi','layers']];
 function objName(o){ if(o.kind === 'text'){ const t = String(o.text || '').replace(/\s+/g, ' ').trim(); return t.length > 28 ? t.slice(0, 27).trimEnd() + '…' : (t || 'Text'); } if(o.kind === 'logo') return 'Siglă ' + (S.brand.name || ''); if(o.meta && o.meta.src) return o.meta.src; if(o.kind === 'icon') return 'Iconiță ' + ((ICONS.find(i => i.n === o.meta?.icon) || {}).l || ''); return KNAME[o.kind] || 'Element'; }
 const isSample = o => !!(o && o.meta && o.meta.sample);
 const railOn = () => { const m = $('edgrid').dataset.mtab; return m === 'produs' ? 'produs' : (cv().getActiveObject() ? '' : RT); };
@@ -393,7 +328,8 @@ function logoUploadHtml(){
       <li><b>Cod QR</b>: cel puțin 30 mm lățime, ca să se scaneze sigur.</li></ul></details>
     ${items.length ? `<h4>Pe ${side} <small>${items.length} ${items.length === 1 ? 'element' : 'elemente'}</small></h4><div class="onbag">${items.slice().reverse().slice(0, 6).map(o => { const i = cv().getObjects().indexOf(o); return `<button type="button" class="it" data-layer="${i}">${o.kind === 'photo' ? `<img src="${o.getSrc()}" alt="">` : `<span class="ph">${svgI(o.kind === 'text' ? 'text' : o.kind === 'vec' ? 'img' : 'shape', 20)}</span>`}<span><b>${esc(objName(o))}</b><small>${sizeOf(o)}</small></span>${isSample(o) ? '<span class="badge b">Exemplu</span>' : svgI('edit',18)}</button>`; }).join('')}</div>` : ''}
     ${inks.length ? `<div class="inkl">${inks.map(id => { const k = inkById(id) || {}; return `<div><i style="background:${inkHex(id)}"></i><span><b>${esc(k.n || id)}</b><small>${esc(k.ref || '')}${k.ref ? ' · ' : ''}${side}</small></span></div>`; }).join('')}</div>` : ''}
-    <hr><h3>Nu ai o siglă?</h3><p class="sub">Începe cu numele afacerii.</p>
+    <hr><h3>Nu ai o siglă?</h3><p class="sub">Scrie numele afacerii și alege una din propunerile desenate pentru domeniul tău.</p>
+    ${tplOn() ? `<button type="button" class="btn blue lgbtn" data-lgen="1">${svgI('wand',18)}Generează o siglă</button>` : ''}
     <button type="button" class="btn" data-addtext="t">${svgI('text',18)}Adaugă text</button>
     <details class="req"><summary>Creează o siglă simplă din numele firmei</summary><div>${logoCreatorHtml(S.brand)}</div></details>`;
 }
@@ -409,10 +345,7 @@ function refreshCtx(){
       <button type="button" data-addtext="s"><span style="font-size:16px;font-weight:700">Subtitlu</span></button>
       <button type="button" data-addtext="m">Text mic: adresă, site, telefon</button></div>
       <h4>Mesaje gata scrise</h4><div class="list">${MSGS.slice(0,8).map(m => `<button type="button" data-msg="${esc(m)}">${esc(m)}</button>`).join('')}</div>`;
-  if(RT === 'sabloane') h = hd('Șabloane', 'Completează datele firmei, apoi apasă pe un șablon ca să-l pui pe ambalaj. Îl poți modifica după aceea.') + `
-      <div class="g2"><label class="fl">Firma<input class="in" id="bName" value="${esc(S.brandSample ? '' : b.name)}" placeholder="${esc(b.name)}"></label><label class="fl">Slogan<input class="in" id="bSlogan" value="${esc(S.brandSample ? '' : b.slogan)}"></label><label class="fl">Telefon<input class="in" id="bPhone" value="${esc(S.brandSample ? '' : b.phone)}" inputmode="tel"></label><label class="fl">Site<input class="in" id="bWeb" value="${esc(S.brandSample ? '' : b.web)}" inputmode="url"></label><label class="fl">Culoarea 1${inkSelect('bI1', b.i1)}</label><label class="fl">Culoarea 2${inkSelect('bI2', b.i2)}</label></div>
-      <label class="fl">Pune șablonul pe<select class="sel" id="tplWhere"><option value="f">Față</option><option value="b" ${S.side === 'b' ? 'selected' : ''}>Verso</option><option value="ambele">Ambele fețe</option></select></label>
-      <div class="tgrid">${TPLS.map(t => `<button type="button" data-tpl="${t.id}"><img alt="" data-tplimg="${t.id}"><span>${esc(t.n)}</span></button>`).join('')}</div>`;
+  if(RT === 'sabloane') h = tplToolHtml();
   if(RT === 'grafica'){
     const T = [['forme','Forme'],['iconite','Iconițe'],['mesaje','Mesaje'],['qr','Cod QR']];
     h = hd('Grafică', 'Forme, iconițe, mesaje și cod QR, în culorile tale de tipar.') + `<div class="tabs" role="tablist">${T.map(([k,n]) => `<button type="button" role="tab" data-gtab="${k}" aria-selected="${k===GTAB}">${n}</button>`).join('')}</div>`;
@@ -476,6 +409,7 @@ function renderSelCtx(el, o){
   const side = S.side === 'f' ? 'față' : 'verso', g = geo(), mm = v => String(Math.round(v*10)/10).replace('.', ',');
   let h = `<div class="chd"><h2>${multi ? 'Elemente selectate' : `${KNAME[o.kind] || 'Element'} pe ${side}`}</h2><button type="button" class="tb" id="oDone" title="Gata" aria-label="Gata, închide proprietățile">${svgI('close',20)}</button></div>
   <div class="selrow">${thumb || `<span class="ph">${svgI(o.kind === 'text' ? 'text' : 'shape', 22)}</span>`}<b>${esc(multi ? cv().getActiveObjects().length + ' elemente' : objName(o))}</b>${isSample(o) ? '<span class="badge b">Exemplu</span>' : ''}${(o.kind === 'vec' || o.kind === 'photo') ? '<button type="button" class="lnk" id="oRepl">Înlocuiește</button>' : ''}</div>
+  ${!multi && o.meta && o.meta.tpl && S.tpl && S.tpl[S.side] && S.tpl[S.side].g === o.meta.tpl.g ? `<details class="tmbox" open><summary>Modelul ales</summary>${tplPanelHtml(S.side)}</details>` : ''}
   ${o.kind === 'legal' ? '' : `<div class="selacts"><button type="button" class="btn sm" id="hDup">${svgI('dup',18)}Duplică</button><button type="button" class="btn sm dang" id="hDel">${svgI('trash',18)}Șterge</button></div>`}
   ${other ? `<button type="button" class="btn sm" id="oOther" title="Același element, în același loc, pe cealaltă față">${svgI('swap',18)}${S.side === 'f' ? 'Pune și pe verso' : 'Pune și pe față'}</button>` : ''}
   ${multi ? '' : qualityHtml(o)}
@@ -634,10 +568,10 @@ function sheetDialog(k){
 }
 /* colțarele: mărimile uzuale cu gramajul pe bucată, la grosimea minimă a mărimii și la 30 µm (standardul Electric, MDPE) */
 function coltarTable(P){
-  const g = (i, mat, t) => gramsFor(P, i, mat, t, '');
-  return `<table class="gt"><caption>Mărimi uzuale și gramaje</caption><thead><tr><th scope="col">Mărime</th><th scope="col">Minim</th><th scope="col">30 µm MDPE</th></tr></thead><tbody>${P.sizes.map((z, i) => { const mn = tMinFor(P, i);
-    return `<tr><td>${z[0]} × ${z[1]} mm</td><td>${mn} µm · ${nf(g(i, 'hdpe', mn), 2)} g</td><td>${nf(g(i, 'mdpe', 30), 2)} g</td></tr>`; }).join('')}</tbody></table>
-    <p class="muted" style="font-size:12px">Gramaj pe bucată (două straturi). La minim: HDPE, cel mai subțire colțar găsit pe piață. Pe orice mărime putem face și alte grosimi, din 5 în 5 µm.</p>`;
+  const g = (i, t) => gramsFor(P, i, 'mdpe', t, ''), T = P.thin || {}, ref = +T.ref || 30, lo = Math.max(P.tMin || 20, 20);
+  return `<table class="gt"><caption>Mărimi uzuale și gramaje (MDPE)</caption><thead><tr><th scope="col">Mărime</th><th scope="col">${lo} µm</th><th scope="col">${ref} µm, standard</th></tr></thead><tbody>${P.sizes.map((z, i) =>
+    `<tr><td>${z[0]} × ${z[1]} mm</td><td>${nf(g(i, lo), 2)} g</td><td>${nf(g(i, ref), 2)} g</td></tr>`).join('')}</tbody></table>
+    <p class="muted" style="font-size:12px">Gramaj pe bucată, ambele straturi. Facem grosimi de la ${P.tMin} la ${P.tMax} µm, din ${CFG.thickStep || 5} în ${CFG.thickStep || 5}.${+T.kg > 0 ? ` Sub ${ref} µm, folia subțire costă cu ${nf(+T.kg, 2)} lei/kg mai mult la fiecare 5 µm.` : ''}</p>`;
 }
 /* fișa tehnică în PDF: desenul, datele produsului și datele firmei */
 async function sheetPdf(o, name){

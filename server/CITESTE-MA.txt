@@ -1,4 +1,4 @@
-ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.2
+ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.3
 =================================================
 
 Ce este
@@ -7,6 +7,15 @@ Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
 iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
 proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
+
+Ce e nou în v3.3
+----------------
+- Galeria de modele: modelele ilustrate (motorul Ambalab2) și cele 600 de sigle, pe produse și domenii, cu numele
+  clientului pe modele; clientul deschide un model și îl editează (texte, culori, font, compoziție, ilustrație).
+  Fișierele assets/tpl/c0…c5.js (colecția de sigle) se urcă împreună cu restul fișierelor din assets.
+- Generator de siglă din numele firmei, în editor.
+- Colțare 20–90 µm; supliment pe kg pentru folia sub grosimea standard: Administrare → Produse (valoare de test).
+- Administrare → Modele: galeria pornită/oprită, colecțiile pe produs, coduri ascunse, modele Electric încărcate ca SVG.
 
 Ce e nou în v3.2
 ----------------
