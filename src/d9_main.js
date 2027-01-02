@@ -39,6 +39,7 @@ async function route(){
   const view = VIEWS.includes(v) ? v : 'alege';
   if(view === 'modele' && !tplOn()){ location.hash = '#alege'; return; }
   for(const x of VIEWS) $('v-'+x).hidden = x !== view;
+  if(view !== 'modele' && dlg.open && dlg.className === 'tpv') closeDlg();         // v3.6.1: previzualizarea unui șablon nu rămâne peste alt ecran (Înapoi, linkuri)
   if(VIEW_NOW !== view && Date.now() - toastAt > 600) hideToast();
   if(view !== 'editor' && $('edgrid').dataset.sheet === 'on') setSheet(false);
   if(view === 'cerere' && VIEW_NOW !== 'cerere') SHIP = {key:'', r:null};

@@ -56,6 +56,17 @@ async def main():
             ok(r['img'] >= 8 and r['live'] == 0, f"folia la rolă: randări ale atelierului din pachete ({r['prod']}, {r['img']} poze, {r['live']} desenate)")
             ok(len(set(r['rows'][:5])) == 1, f"„Recomandate”: câte 5 din același domeniu, pe rând ({r['rows'][:6]})")
             await b.close()
+            # ---------- v3.6.1: previzualizarea nu rămâne deschisă peste alt ecran (Înapoi, linkuri) ----------
+            b, pg, errs = await newpage(pw, 1400, 900, hsh='#sablon-A2-SM-0151')
+            r = await pg.evaluate("() => [document.getElementById('dlg').open, document.getElementById('dlgT').textContent, [...document.querySelectorAll('.tpv-f div')].map(d => d.innerText.replace(/\\s+/g, ' ')).join(' | ')]")
+            ok(r[0] and r[1] == 'Moara Ilincăi' and 'Folia Negru' in r[2], f"linkul direct deschide șablonul, cu folia lui ({r[1]}: {r[2][:60]})")
+            await pg.evaluate("location.hash = '#alege'"); await pg.wait_for_timeout(500)
+            r = await pg.evaluate("() => [document.getElementById('dlg').open, ELD.VIEW_NOW || document.querySelector('.eld').dataset.view]")
+            ok(r == [False, 'alege'], f"prima pagină închide previzualizarea rămasă deschisă ({r})")
+            await pg.go_back(); await pg.wait_for_timeout(900)
+            r = await pg.evaluate("() => [document.getElementById('dlg').open, document.getElementById('dlgT').textContent]")
+            ok(r == [True, 'Moara Ilincăi'], f"Înapoi redeschide șablonul din link ({r})")
+            await b.close()
             # ---------- folia: Mentă, și pe alt produs ----------
             b, pg, errs = await newpage(pw, 1400, 900, hsh='#sablon-A2-SM-0101')
             r = await pg.evaluate("() => [...document.querySelectorAll('.tpv-f div')].map(d => d.innerText.replace(/\\s+/g, ' ')).join(' | ')")

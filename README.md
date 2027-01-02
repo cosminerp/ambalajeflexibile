@@ -38,6 +38,9 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
   Imaginile de dinainte (macheta din ian. 2027) nu se mai folosesc.
 - **Fără colecția de sigle desenate** („Micul nor”, „Mica planetă”…): e oprită din oficiu (`CFG.tpl.off`), se poate porni
   din Administrare → Șabloane. Domeniile și ideile fără niciun șablon nu mai apar.
+- **v3.6.1**: pe telefon, sus, două poze lângă titlu (căutarea și butonul rămân libere; măsurat la 360–430 px,
+  `tools/homeimg.py`); previzualizarea unui șablon se închide când clientul trece pe alt ecran (Înapoi, un link),
+  în loc să rămână deschisă peste el.
 
 ## Ce e nou în v3.5
 

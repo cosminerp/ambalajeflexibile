@@ -18,6 +18,8 @@ Ce e nou în v3.6
 - Editorul se deschide în fotografie când clientul pornește de la un șablon; „Desen” arată planșa de lucru.
 - Prima pagină are randări reale; produsele duc la șabloanele lor.
 - Colecția de sigle desenate e oprită din oficiu (Administrare → Șabloane o poate porni). Domeniile fără șabloane nu apar.
+- v3.6.1: pe telefon, sus, două poze lângă titlu (căutarea și butonul rămân libere); previzualizarea unui șablon se
+  închide când clientul trece pe alt ecran (Înapoi, un link).
 
 Ce e nou în v3.5
 ----------------

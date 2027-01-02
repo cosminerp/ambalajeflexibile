@@ -50,10 +50,12 @@ T = 352; y = (H - T)//2 + 4          # textul din mijloc ocupă [828, 1680] din 
 for t, x in [(L1, 64), (L2, 64 + T + 24), (R1, W - 64 - 2*T - 24), (R2, W - 64 - T)]:
     place(bg, tile(t, T, 26, 0), x + T/2, y + T/2)
 bg.convert('RGB').save(O+'hero-d.webp', quality=86, method=6)
+# telefon (v3.6.1): două poze, lângă titlu; căutarea și butonul rămân libere. Măsurat la 360–430 px: poza se oprește cu
+# 8 px înaintea titlului și deasupra căutării (cu tot cu umbră); la 360 px se ascunde cel mult 14% din poză, la margine.
 W, H = 1290, 796
 bg = grad(W, H, (234, 224, 255), (216, 198, 250)).convert('RGBA')
 T = 300
-for t, cx, cy in [(L1, 150, 236), (R1, 150, 572), (L2, W - 150, 236), (R2, W - 150, 572)]:
+for t, cx, cy in [(L1, 170, 195), (R1, W - 170, 195)]:
     place(bg, tile(t, T, 22, 0), cx, cy)
 bg.convert('RGB').save(O+'hero-m.webp', quality=86, method=6)
 # ---------- „Ce vrei să personalizezi?” ----------
