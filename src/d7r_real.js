@@ -74,8 +74,8 @@ async function livePump(){
       if(!u){
         const N = Math.max(192, Math.min(480, Math.round((el.clientWidth || 180) * Math.min(2, devicePixelRatio || 1) / 8) * 8));
         const cv = await AmbalabPhoto(realModel(e, e.prod, ov), N, true, false, 0);
-        u = await new Promise(r => cv.toBlob(b => r(b ? URL.createObjectURL(b) : ''), 'image/webp', .9));
-        if(u){ LIVE.url.set(k, u); if(LIVE.url.size > 400){ const [k0, u0] = LIVE.url.entries().next().value; LIVE.url.delete(k0); URL.revokeObjectURL(u0); } }
+        try{ u = cv.toDataURL('image/webp', .88); }catch(er){ u = ''; }                      // adresă data: (ca restul imaginilor din pagină), nu blob:
+        if(u && u.length > 64){ LIVE.url.set(k, u); if(LIVE.url.size > 300){ const k0 = LIVE.url.keys().next().value; LIVE.url.delete(k0); } } else u = '';
       }
       if(u && el.isConnected && el.dataset.live){ const im = document.createElement('img'); im.className = 'tci live'; im.alt = ''; im.width = 384; im.height = 384; im.src = u; el.replaceWith(im); }
       await new Promise(r => setTimeout(r, 0));
