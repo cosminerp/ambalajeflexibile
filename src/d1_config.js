@@ -128,7 +128,7 @@ const DEF = {
   promo:{pct:0, label:''},
   printKg:1.2,
   /* galeria de modele: on = vizibilă; off = colecții ascunse pe produs („m:maieu”, „c:plic”); hide = coduri de model ascunse; own = modelele Electric încărcate din administrare */
-  tpl:{on:1, off:[], hide:[], own:[]},            // folia la rolă: tipar, lei pe kg pentru fiecare culoare (valoare de TEST până primim tariful real)
+  tpl:{on:1, off:['c:plic','c:maieu','c:banana','c:sac','c:menajer','c:snur'], hide:[], own:[]},   // v3.6: doar șabloanele randate de atelier; colecția de sigle desenate (c:) e oprită, se poate porni din administrare            // folia la rolă: tipar, lei pe kg pentru fiecare culoare (valoare de TEST până primim tariful real)
   /* prima pagină: textele de sus și categoriile din „Pornește de la un șablon” (din administrare: nume, produs, domenii, șablonul creionului,
      afișată pe telefon). Pozele categoriilor sunt în assets/home (c-<id> pe calculator, m-<id> pe telefon); fără poză, cardul arată șablonul pe ambalaj. */
   home:{h1a:'Tu îl creezi.', h1b:'Noi îl fabricăm.', sub:'Îl tipărim în fabrica noastră din Vrancea.', cats:[
@@ -357,9 +357,22 @@ function filmFor(o){
     hex:mixHex(out.hex, inn.hex, t*relLum(out.hex)), rhex:mixHex(ro, ri, t*relLum(ro)), inHex:mixHex(inId === 'negru' ? '#1d1d1f' : ri, ro, t*relLum(ri)), outHex:out.hex, inSw:inn.hex,
     colShare:(out.col ? 0.5 : 0) + (inn.col && inId !== 'negru' ? 0.5 : 0), custom:!!(out.custom || inn.custom), col:out.col, darkBoth:filmDark(out) && filmDark(inn)};
 }
+/* numele nuanțelor de folie la alegere (v3.6): cele din șabloanele atelierului și câteva uzuale. O nuanță aleasă de client
+   primește numele celei mai apropiate (folia „Mentă”, nu „Altă culoare #A5DFCF”); departe de toate: „Nuanța #HEX”. */
+const FILMPAL = [['Alb','#f6f5f2'],['Negru','#161b21'],['Albastru','#0a54b7'],['Verde','#096043'],['Galben','#ffcd22'],['Roșu','#c0322d'],['Mentă','#a5dfcf'],
+  ['Albastru marin','#123a86'],['Verde intens','#168151'],['Petrol','#124660'],['Gri perlat','#c4c6ce'],['Albastru deschis','#a1cff1'],['Turcoaz','#008786'],
+  ['Portocaliu','#fb731e'],['Ciclam','#b42267'],['Vișiniu','#71263b'],['Violet','#583d92'],['Albastru electric','#2139ca'],['Roz pudrat','#f5bdc6'],
+  ['Bleumarin','#132543'],['Vanilie','#f5e6c6'],['Nisip','#d9c4a4'],['Corai','#ff9387'],['Lila','#c9b8e4'],['Verde măsliniu','#465b36'],['Verde fistic','#c9e78f'],
+  ['Gri antracit','#424851'],['Brun','#512e25'],['Roz','#f2a7c3'],['Bleu','#9fd0f5'],['Gri','#9ea2a6'],['Mov','#7b3fb3'],['Crem','#f3ead8']];
+function filmHexName(hex){
+  if(!/^#[0-9a-f]{6}$/i.test(hex || '')) return 'Altă culoare';
+  let best = '', bd = 1e9; const L = lab(hexRgb(hex));
+  for(const [n, h] of FILMPAL){ const d = dE(L, lab(hexRgb(h))); if(d < bd){ bd = d; best = n; } }
+  return bd <= 9 ? best : 'Nuanța ' + hex.toUpperCase();
+}
 /* denumirea foliei pentru oameni: „Alb” sau „Exterior alb, interior negru” */
 function filmLabel(o, prod){
-  const nm = (id, hex) => id === 'custom' ? 'Altă culoare ' + String(hex || CFG.films.custom.hex).toUpperCase() : (CFG.films[id] || {}).n || id;
+  const nm = (id, hex) => id === 'custom' ? filmHexName(hex || CFG.films.custom.hex) : (CFG.films[id] || {}).n || id;
   if(o.film === 'albnegru') return 'Exterior alb, interior negru';
   const F = filmFor(Object.assign({prod}, o));
   const inId = coexPick(prod, o.film, o.filmIn);
@@ -377,6 +390,6 @@ function fixFilmIn(){
   if(S.filmIn !== 'custom') S.filmInHex = ''; else if(!/^#[0-9a-f]{6}$/i.test(S.filmInHex || '')) S.filmInHex = '#ff7a00';
   return '';
 }
-function setCustomFilm(hex){ if(/^#[0-9a-f]{6}$/i.test(hex || '')){ CFG.films.custom = Object.assign({}, CFG.films.custom, {hex:hex.toLowerCase(), n:'Altă culoare'}); S.filmHex = hex.toLowerCase(); } }
+function setCustomFilm(hex){ if(/^#[0-9a-f]{6}$/i.test(hex || '')){ CFG.films.custom = Object.assign({}, CFG.films.custom, {hex:hex.toLowerCase(), n:filmHexName(hex)}); S.filmHex = hex.toLowerCase(); } }
 const curFilm = () => ({film:S.film, filmHex:S.filmHex, filmIn:S.filmIn, filmInHex:S.filmInHex, mat:S.mat});
 const prodName = () => { const P = CFG.products[S.prod]; return `${P.n} ${geo().label}`; };

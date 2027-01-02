@@ -20,7 +20,7 @@ GET = """(async () => {
 })()"""
 async def one(pw, prod, both):
     b, pg, errs = await page(pw, 1366, 900)
-    await pg.click(f'a.pc[data-start="{prod}"]'); await pg.wait_for_timeout(2300)
+    await pg.evaluate(f"document.querySelector('[data-mstart={prod}]').click()"); await pg.wait_for_timeout(2300)
     if both:
         await pg.evaluate("(()=>{ const o = ELD.C.f.getObjects().find(x => x.kind !== 'legal'); ELD.copyToOther(o); })()"); await pg.wait_for_timeout(1500)
         if await pg.evaluate("document.getElementById('dlg').open"): await pg.click('[data-vqa="ok"]'); await pg.wait_for_timeout(1500)

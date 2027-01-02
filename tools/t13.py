@@ -35,7 +35,7 @@ async def main():
         await pg.route('**/*', route)
         await pg.goto(B+'/'); await pg.wait_for_timeout(2500)
         print('prețuri „de la” pe pagina de start:', await pg.evaluate("[...document.querySelectorAll('.pc .from b')].map(x=>x.textContent).slice(0,5)"))
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(2500)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(2500)
         # codul de reducere, în panoul de preț
         await pg.click('.codeb summary'); await pg.fill('[data-codein]', 'primavara'); await pg.click('[data-codeapply]'); await pg.wait_for_timeout(1500)
         print('cod în panou:', await pg.evaluate("[...document.querySelectorAll('#pbox .pb-rows .sub')].map(x=>x.textContent.trim()).join(' | ')"))

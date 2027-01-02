@@ -174,6 +174,7 @@ async function otFonts(fam, w, st){
 }
 async function outlineTexts(){
   if(typeof opentype === 'undefined') return false;
+  if(typeof tplFaces === 'function' && AB) await tplFaces();                  // fonturile șabloanelor: cele din motor, ca în randări
   let ok = true;
   for(const k of ['f','b']) for(const o of C[k].getObjects()) for(const t of leaves(o)){
     if(!(t.type === 'i-text' || t.type === 'text' || t.type === 'textbox')) continue;
@@ -200,7 +201,14 @@ async function outlineTexts(){
   return ok;
 }
 function clearOutlines(){ for(const k of ['f','b']) for(const o of C[k].getObjects()) for(const t of leaves(o)) delete t._olPath; }
-{ const ts = fabric.Text.prototype._toSVG; fabric.Text.prototype._toSVG = function(){ return this._olPath != null ? [`\t\t<path d="${this._olPath}" style="${this.getSvgStyles(true)}"/>\n`] : ts.call(this); }; }
+/* textul în contururi: conturul (chenarul literelor) se desenează întâi, apoi umplerea, ca în ambalajul desenat (paint-order
+   „stroke”); fără asta, chenarul gros al numelui din șabloane acoperea literele în poza din editor și în bunul de tipar (v3.6) */
+{ const ts = fabric.Text.prototype._toSVG; fabric.Text.prototype._toSVG = function(){
+    if(this._olPath == null) return ts.call(this);
+    const st = this.getSvgStyles(true), d = this._olPath;
+    if(this.paintFirst === 'stroke' && this.stroke && this.strokeWidth > 0)
+      return [`\t\t<path d="${d}" style="${st.replace(/(^|;\s*)fill:\s*[^;]+;/, '$1fill: none;')}"/>\n`, `\t\t<path d="${d}" style="${st.replace(/(^|;\s*)stroke:\s*[^;]+;/, '$1stroke: none;')}"/>\n`];
+    return [`\t\t<path d="${d}" style="${st}"/>\n`]; }; }
 function designSvg(k, target){
   let s = '';
   for(const o of C[k].getObjects()){

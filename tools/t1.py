@@ -9,7 +9,7 @@ async def main():
         await pg.wait_for_timeout(1500)
         await pg.screenshot(path=ROOT + '/out/s1_alege.png', full_page=True)
         print('hash', await pg.evaluate('location.hash'))
-        await pg.click('[data-start="banana"]'); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.querySelector('[data-mstart=banana]').click()"); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=ROOT + '/out/s2_editor.png')
         print('objs', await pg.evaluate('ELD.C.f.getObjects().map(o=>o.kind+":"+o.type)'))
         print('price', await pg.evaluate("document.getElementById('pbox')?.innerText.slice(0,300)"))

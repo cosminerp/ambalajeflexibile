@@ -12,7 +12,7 @@ const gal$ = id => document.getElementById(id);
 const tplColDots = e => `<i class="tcd" aria-hidden="true">${(e.colors || []).slice(0, 6).map(c => `<span style="background:${esc(c)}"></span>`).join('')}</i>`;
 const tplCap = e => e.src === 'm' && TP.name ? TP.name : e.brand;
 function tplCard(e, cls = '', fav = false){
-  const ph = cls !== 'ed' && galFoto(e), cap = tplCap(e);
+  const ph = galFoto(e), cap = tplCap(e);                                              // v3.6: și în editor, pozele randate, nu desenele
   const lbl = `${cap}, ${e.sec}, ${culTxt(e.n || 1)}`;
   const art = ph ? cardFoto(e) : tplProdSvg(e);
   const b = `<button type="button" class="tc ${cls}" data-tk="${esc(e.k)}" aria-label="${esc(lbl)}" style="--t:${esc(tint(e))}"><span class="tcp${ph ? ' ph' : ''}">${art}${tplColDots(e)}</span><span class="tcm"><b>${esc(cap)}</b><small>${esc(e.sec)}</small></span></button>`;
@@ -32,12 +32,22 @@ function galFiltered(){
     && (!GAL.n || (GAL.n >= 5 ? e.n >= 5 : e.n === GAL.n)) && (!cs || cs.has(e.sec)) && (!fv || fv.has(e.k)) && tplMatch(e, st));
   if(GAL.sort === 'min') L = L.slice().sort((a, b) => a.n - b.n);
   else if(GAL.sort === 'max') L = L.slice().sort((a, b) => b.n - a.n);
-  else if(GAL.grp < 0 && !q){                                                        // „Recomandate”: domeniile amestecate, câte unul din fiecare
+  else if(GAL.grp < 0 && !q){                                                        // „Recomandate”: domeniile pe rând, câte 12 din același domeniu
     const by = new Map(); for(const e of L){ if(!by.has(e.grp)) by.set(e.grp, []); by.get(e.grp).push(e); }
-    const lists = [...by.values()], out = []; let i = 0; while(out.length < L.length){ for(const l of lists) if(l[i]) out.push(l[i]); i++; }
+    const lists = [...by.values()], out = [], RUN = 12;
+    for(const l of lists) l.sort((a, b) => galSecRank(a) - galSecRank(b) || ((a.m && b.m) ? a.m.i - b.m.i : 0));   // în ordinea pachetelor de poze
+    for(let i = 0; out.length < L.length; i += RUN) for(const l of lists) for(let j = i; j < i + RUN && j < l.length; j++) out.push(l[j]);
     L = out;
   }
   return L;
+}
+/* ordinea domeniilor din motor (prima apariție), pe produs: aceeași după care sunt făcute pachetele de poze (tools/fotopack.js) */
+const GSR = new Map();
+function galSecRank(e){
+  if(!e.m || !AB) return 9999;
+  let r = GSR.get(e.prod);
+  if(!r){ r = new Map(); const c = TFAM.indexOf(e.prod); for(let i = 0; i < 1000; i++){ const s = AB.model(c, i).sector; if(!r.has(s)) r.set(s, r.size); } GSR.set(e.prod, r); }
+  return r.get(e.m.sector) ?? 9999;
 }
 function galCounts(list){ const g = new Map(), s = new Map(), n = new Map(), src = new Map();
   for(const e of list){ g.set(e.grp, (g.get(e.grp) || 0) + 1); s.set(e.sec, (s.get(e.sec) || 0) + 1); const k = Math.min(5, e.n || 1); n.set(k, (n.get(k) || 0) + 1); src.set(e.src, (src.get(e.src) || 0) + 1); }
@@ -87,9 +97,9 @@ function galRender(){
       ${grpRows.map(([i, n]) => `<button type="button" class="tg-d" data-ggrp="${i}" aria-pressed="${GAL.grp === i}"><span>${esc(n)}</span><small>${ni(cnt.g.get(i))}</small></button>${GAL.grp === i ? `<div class="tg-secs">${secs.map(([s, c]) => `<button type="button" class="tg-s" data-gsec="${esc(s)}" aria-pressed="${GAL.sec === s}"><span>${esc(s)}</span><small>${c}</small></button>`).join('')}</div>` : ''}`).join('')}
     </div>
     <h4>Culori de tipar <small>mai puține, preț mai mic</small></h4><div class="tg-chips">${[0, 1, 2, 3, 4, 5].map(n => `<button type="button" class="chip" data-gn="${n}" aria-pressed="${GAL.n === n}">${n === 0 ? 'Oricâte' : n === 5 ? '5+' : n}${n && cnt.n.get(n) ? ` <small>${cnt.n.get(n)}</small>` : ''}</button>`).join('')}</div>
-    <h4>Tipul</h4><div class="tg-chips"><button type="button" class="chip" data-gsrc="" aria-pressed="${!GAL.src}">Toate</button>${['m','c','o'].filter(s => cnt.src.get(s)).map(s => `<button type="button" class="chip" data-gsrc="${s}" aria-pressed="${GAL.src === s}">${GSRC[s]} <small>${cnt.src.get(s)}</small></button>`).join('')}</div>
+    ${['m','c','o'].filter(s => cnt.src.get(s)).length > 1 ? `<h4>Tipul</h4><div class="tg-chips"><button type="button" class="chip" data-gsrc="" aria-pressed="${!GAL.src}">Toate</button>${['m','c','o'].filter(s => cnt.src.get(s)).map(s => `<button type="button" class="chip" data-gsrc="${s}" aria-pressed="${GAL.src === s}">${GSRC[s]} <small>${cnt.src.get(s)}</small></button>`).join('')}</div>` : ''}
     </details>
-    ${TCON.includes(GAL.prod) && !TP.c[GAL.prod] ? '<p class="small tg-load">Se încarcă și cele 100 de sigle pentru acest produs…</p>' : ''}`;
+    ${TCON.includes(GAL.prod) && tplFamOn('c', GAL.prod) && !TP.c[GAL.prod] ? '<p class="small tg-load">Se încarcă și cele 100 de sigle pentru acest produs…</p>' : ''}`;
   const cat = GAL.cat && hcatById(GAL.cat);
   const filt = [GAL.grp >= 0 ? grpName(GAL.grp) : '', GAL.sec, GAL.n ? (GAL.n >= 5 ? '5+ culori' : culTxt(GAL.n).replace(' de tipar', '')) : '', GAL.src ? GSRC[GAL.src] : '', GAL.fav ? 'Favorite' : '', GAL.q ? `„${GAL.q}”` : ''].filter(Boolean);
   gal$('tgBar').innerHTML = `<p>${cat ? `<span class="tg-catc">${esc(cat.n)}<button type="button" data-gcat="" aria-label="Scoate categoria ${esc(cat.n)}">${svgI('close', 16)}</button></span> ` : ''}<b>${ni(L.length)}</b> ${L.length === 1 ? 'șablon' : 'șabloane'} · ${esc(GPN[GAL.prod] || '')}${filt.length ? ' · ' + filt.map(esc).join(' · ') : ''}${filt.length || cat ? ' <button type="button" class="lnk" data-gclear>Șterge filtrele</button>' : ''}</p>
@@ -112,7 +122,7 @@ let GNT = 0;
 function galNameChanged(){
   clearTimeout(GNT); GNT = setTimeout(() => {
     // numele clientului pe carduri: pe desene imediat, pe fotografii desenate din nou (pe rând, doar cele vizibile)
-    document.querySelectorAll('.tc[data-tk^="m:"]').forEach(b => { const e = tplEntry(b.dataset.tk); if(!e) return; const p = b.querySelector('.tcp'); if(p) p.innerHTML = (!b.classList.contains('ed') && galFoto(e) ? cardFoto(e) : tplProdSvg(e)) + tplColDots(e); const t = b.querySelector('.tcm b'); if(t) t.textContent = tplCap(e); b.setAttribute('aria-label', `${tplCap(e)}, ${e.sec}, ${culTxt(e.n || 1)}`); });
+    document.querySelectorAll('.tc[data-tk^="m:"]').forEach(b => { const e = tplEntry(b.dataset.tk); if(!e) return; const p = b.querySelector('.tcp'); if(p) p.innerHTML = (galFoto(e) ? cardFoto(e) : tplProdSvg(e)) + tplColDots(e); const t = b.querySelector('.tcm b'); if(t) t.textContent = tplCap(e); b.setAttribute('aria-label', `${tplCap(e)}, ${e.sec}, ${culTxt(e.n || 1)}`); });
     LIVE.q = []; liveScan(document);
     const st = gal$('tpvStage'); if(st && TPV.e) tpvDraw();
   }, realOk() ? 450 : 160);
@@ -134,10 +144,24 @@ function tpvDraw(){
   TPR.tok++; st.classList.remove('real', 'busy');
   st.innerHTML = tplProdSvg(e, {prod:TPV.prod, side:TPV.side, ov});
 }
+/* „Același design pe celelalte ambalaje”: fotografii mici, randate ca în atelier, în locul desenelor (după poza mare) */
+async function tpvKit(e){
+  if(!realOk() || e.src !== 'm') return;
+  const tok = TPR.tok, ov = tplOv(e);
+  for(const b of document.querySelectorAll('.tpk[data-tpvon]')){
+    const p = b.dataset.tpvon, box = b.querySelector('.tpk-i'); if(!box) continue;
+    try{
+      const N = Math.max(128, Math.min(256, Math.round((box.clientWidth || 90) * Math.min(2, devicePixelRatio || 1) / 8) * 8));
+      const cv = await realPhoto(realModel(e, p, ov), N, 'ctx', false);
+      if(!b.isConnected || TPV.e !== e) return;
+      cv.className = 'tpk-f'; cv.setAttribute('aria-hidden', 'true'); box.replaceChildren(cv); box.classList.add('f');
+    }catch(er){ return; }
+  }
+}
 function tplPreview(e){
   TPV.e = e; TPV.side = 'f'; TPV.prod = e.prod;
   const P = CFG.products[e.prod], si = tplSizeIdx(P, e), z = P.sizes[si], f = tplFilm(e, e.prod);
-  const fl = f.film === 'custom' ? `${e.film || 'nuanța șablonului'} (folie colorată la comandă)` : (CFG.films[f.film] || {}).n || f.film;
+  const fl = f.film === 'custom' ? filmHexName(f.hex || e.base) : (CFG.films[f.film] || {}).n || f.film;
   const sim = tplList(e.prod).filter(x => x.k !== e.k && x.sec === e.sec).slice(0, 6);
   const sim2 = sim.length < 6 ? sim.concat(tplList(e.prod).filter(x => x.k !== e.k && x.grp === e.grp && x.sec !== e.sec).slice(0, 6 - sim.length)) : sim;
   const prods = tpvProds(e), ov0 = tplOv(e);
@@ -156,7 +180,7 @@ function tplPreview(e){
       <p class="small muted">Numele din șabloane sunt exemple inventate: le înlocuiești cu ale tale, pas cu pas. Prețul îl vezi în editor, după culori și cantitate.</p>
       ${sim2.length ? `<h4>Din același domeniu</h4><div class="tpv-sim">${sim2.map(x => tplCard(x, 'sm')).join('')}</div>` : ''}
     </div></div>`, 'tpv');
-  tpvDraw(); liveScan($('dlgB'));
+  tpvDraw(); liveScan($('dlgB')); tpvKit(e);
 }
 
 /* linkul de trimis (pe site): sablon.php?id=… arată fotografia șablonului pe Facebook, WhatsApp, LinkedIn și deschide designerul cu șablonul */

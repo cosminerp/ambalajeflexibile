@@ -1051,7 +1051,14 @@
  "printKg": 1.2,
  "tpl": {
   "on": 1,
-  "off": [],
+  "off": [
+   "c:plic",
+   "c:maieu",
+   "c:banana",
+   "c:sac",
+   "c:menajer",
+   "c:snur"
+  ],
   "hide": [],
   "own": []
  },

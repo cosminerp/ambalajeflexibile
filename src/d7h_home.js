@@ -18,7 +18,7 @@ function hcatPick(c){
   if(c.tk){ const e = tplEntry(c.tk); if(e && tplFits(e, CFG.products[e.prod] || {})) return e; }
   if(isIdea(c)) return hideaPick(c);
   const L = hcatList(c); if(!L.length) return null;
-  const ed = L.filter(e => e.src === 'm'), pool = ed.length ? ed : L;
+  const ed = L.filter(e => e.src === 'm' && hasFotoFile(e)), pool = ed.length ? ed : L.filter(e => e.src === 'm').length ? L.filter(e => e.src === 'm') : L;
   if(!c.col) return pool[0];
   let best = pool[0], bd = 1e9;
   for(const e of pool.slice(0, 400)){ try{ const d = dE(lab(hexRgb(e.base || '#ffffff')), lab(hexRgb(c.col))) + (e.n > 3 ? 8 : 0) + (e.cont ? 6 : 0); if(d < bd){ bd = d; best = e; } }catch(er){} }
@@ -51,6 +51,11 @@ function galSearch(q){
   if(st.length){ let best = GAL.prod, bn = -1; for(const p of tplAllProds()){ const n = tplList(p).filter(e => tplMatch(e, st)).length * (p === 'folie' || p === 'coltar' ? .5 : 1); if(n > bn){ bn = n; best = p; } } GAL.prod = best; }
   if(location.hash === '#sabloane' && VIEW_NOW === 'modele') renderModele(); else location.hash = '#sabloane';
 }
+function galProd(k){
+  if(!CFG.products[k]) return;
+  Object.assign(GAL, {prod:k, cat:'', q:'', grp:-1, sec:'', src:'', n:0, fav:false});
+  if(location.hash === '#sabloane' && VIEW_NOW === 'modele'){ renderModele(); scrollTo({top:0}); } else location.hash = '#sabloane';
+}
 function galCat(id){
   const c = hcatById(id); if(!c) return;
   Object.assign(GAL, {cat:id, prod:c.prod, q:'', grp:-1, sec:'', src:'', n:0, fav:false});
@@ -75,7 +80,7 @@ function renderHomeHero(){
 function renderHomeProds(){
   const on = HORD.filter(k => CFG.products[k] && prodOn(CFG.products[k])).concat(Object.keys(CFG.products).filter(k => !HORD.includes(k) && prodOn(CFG.products[k])));
   const card = k => { const P = CFG.products[k], [l, s] = HPROD[k] || [PNAME2[k] || P.n, PSHORT[k] || P.n], src = himg('p-' + k);
-    return `<a class="pc apt" href="#editor" data-start="${k}" aria-label="${esc(l)}"><span class="apti" style="--b:${esc(P.bg || '#f1ede7')}">${src ? `<img src="${src}" alt="" width="340" height="316" loading="lazy" decoding="async">` : `<img data-card="${k}" alt="">`}</span><b><span class="apl">${esc(l)}</span><span class="aps" aria-hidden="true">${esc(s)}</span></b></a>`; };
+    return `<a class="pc apt" href="#sabloane" data-hprod="${k}" aria-label="${esc(l)}, vezi șabloanele"><span class="apti" style="--b:${esc(P.bg || '#f1ede7')}">${src ? `<img src="${src}" alt="" width="340" height="315" loading="lazy" decoding="async">` : `<img data-card="${k}" alt="">`}</span><b><span class="apl">${esc(l)}</span><span class="aps" aria-hidden="true">${esc(s)}</span></b></a>`; };
   const g = $('apGrid'); if(g) g.innerHTML = on.map(card).join('');
   document.querySelectorAll('#apGrid [data-card]').forEach(async im => { try{ im.src = await cardImg(im.dataset.card, 320); }catch(e){} });
   // meniul „Ambalaje” din antet și meniul de pe telefon
@@ -87,7 +92,7 @@ function renderHomeProds(){
 function hcatCard(c){
   const e = hcatPick(c), fav = e && favSet().has(e.k), d = himg('c-' + c.id), mo = himg('m-' + c.id);
   const art = d ? `<picture>${mo ? `<source media="(max-width:760px)" srcset="${mo}">` : ''}<img src="${d}" alt="" width="480" height="360" loading="lazy" decoding="async"></picture>`
-    : e ? `<span class="atc-r" style="--t:${esc(tint(e))}">${tplProdSvg(e)}</span>` : '';
+    : e && fotoOk(e) ? `<span class="atc-p">${cardFoto(e, null)}</span>` : e ? `<span class="atc-r" style="--t:${esc(tint(e))}">${tplProdSvg(e)}</span>` : '';
   return `<div class="atc${c.m ? ' m' : ''}">
     <a class="atc-a" href="#sabloane" data-hcat="${esc(c.id)}"><span class="atc-i">${art}</span><span class="atc-n">${esc(c.n)}</span></a>
     ${e ? `<button type="button" class="atc-f" data-hfav="${esc(c.id)}" aria-pressed="${!!fav}" aria-label="Salvează la favorite un șablon pentru ${esc(c.n.toLowerCase())}">${svgI('heart', 20)}</button>
@@ -97,8 +102,8 @@ const HC = {io:null};
 function renderHomeCats(){
   const g = $('atGrid'); if(!g) return;
   if(!tplOn()){ g.innerHTML = ''; return; }
-  const L = hcats();
-  g.innerHTML = L.map(hcatCard).join('');
+  const L = hcats().filter(c => hcatPick(c) || (TCON.includes(c.prod) && tplFamOn('c', c.prod) && !TP.c[c.prod]));
+  g.innerHTML = L.map(hcatCard).join(''); liveScan(g);
   // categoriile care au doar sigle din colecție (de ex. Pet shop): colecția produsului se încarcă abia când secțiunea ajunge pe ecran
   const need = [...new Set(L.filter(c => !hcatPick(c) && TCON.includes(c.prod) && !TP.c[c.prod]).map(c => c.prod))];
   if(!need.length) return;
@@ -129,7 +134,7 @@ function hideaCard(c){
 }
 function renderHomeIdeas(){
   const sec = $('idei'), g = $('aiGrid'); if(!sec || !g) return;
-  const L = hideas(); sec.hidden = !tplOn() || !L.length; if(sec.hidden) return;
+  const L = hideas().filter(c => hideaStat(c).tot || (TCON.includes(c.prod) && tplFamOn('c', c.prod) && !TP.c[c.prod])); sec.hidden = !tplOn() || !L.length; if(sec.hidden) return;
   const G = (CFG.home || {}).igrp || [], grps = G.map((n, i) => [i, n, L.filter(c => c.g === i).length]).filter(x => x[2]);
   if(HI.g >= 0 && !grps.some(x => x[0] === HI.g)) HI.g = -1;
   $('aiSub').textContent = `Ambalaje gata desenate pentru ${L.length} de tipuri de afaceri, cu fotografii reale. Alegi afacerea, apoi un șablon, și îl personalizezi pas cu pas.`;
@@ -164,6 +169,9 @@ ROOT.addEventListener('click', async e => {
   const hc = e.target.closest('[data-hcat]'); if(hc){ e.preventDefault(); galCat(hc.dataset.hcat); return; }
   const hg = e.target.closest('[data-higrp]'); if(hg){ HI.g = +hg.dataset.higrp; HI.all = false; renderHomeIdeas(); return; }
   if(e.target.closest('[data-hiall]')){ HI.all = true; renderHomeIdeas(); const f = document.querySelector('#aiGrid .aic:nth-child(13) a'); if(f) f.focus({preventScroll:true}); return; }
+  const hp = e.target.closest('[data-hprod]');                                      // v3.6: produsul (prima pagină, meniul Ambalaje) → șabloanele lui
+  if(hp){ e.preventDefault(); const m = $('hAmbM'); if(m){ m.hidden = true; $('hAmb').setAttribute('aria-expanded', 'false'); } $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
+    galProd(hp.dataset.hprod); return; }
   const ms = e.target.closest('[data-mstart]');                                     // produsele din meniul Ambalaje și din meniul de pe telefon
   if(ms){ e.preventDefault(); const m = $('hAmbM'); if(m){ m.hidden = true; $('hAmb').setAttribute('aria-expanded', 'false'); } $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
     await newProject(ms.dataset.mstart); location.hash = '#editor'; return; }

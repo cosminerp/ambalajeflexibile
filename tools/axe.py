@@ -35,7 +35,7 @@ async def main():
         if await pg.query_selector('.ted-sw:not([open]) > summary'): await pg.click('.ted-sw > summary'); await pg.wait_for_timeout(300)   # v3.5: „Alege alt șablon”
         await pg.click('[data-lgen]'); await pg.wait_for_timeout(900); await axe(pg, 'generator-sigla', res, '#dlg'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
-        await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor', res)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(2200); await axe(pg, 'editor', res)
         await pg.click('#rail [data-rt="text"]') if await pg.query_selector('#rail [data-rt="text"]') else None; await pg.wait_for_timeout(400); await axe(pg, 'editor-text', res)
         await pg.evaluate("location.hash='#cerere'"); await pg.wait_for_timeout(2600); await axe(pg, 'comanda', res)
         await pg.evaluate("(()=>{ const b=document.getElementById('crSend'); if(b){ b.disabled=false; b.click(); } })()"); await pg.wait_for_timeout(900); await axe(pg, 'comanda-erori', res)
@@ -59,7 +59,7 @@ async def main():
         await pg.evaluate("location.hash='#modele-plic'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele-telefon', res)
         await pg.click('#tgFd summary'); await pg.wait_for_timeout(400); await axe(pg, 'modele-telefon-filtre', res)
         await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
-        await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor-telefon', res)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(2200); await axe(pg, 'editor-telefon', res)
         await pg.click('#msumLogo'); await pg.wait_for_timeout(800); await axe(pg, 'editor-telefon-foaie-logo', res)
         await b.close()
     os.makedirs(os.path.dirname(OUT), exist_ok=True); json.dump(res, open(OUT, 'w'), ensure_ascii=False, indent=1)

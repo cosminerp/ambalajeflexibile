@@ -44,10 +44,11 @@ function upsellChips(){
 }
 function cartAdded(added){
   const net = CART.reduce((t, x) => t + (x.net || 0), 0);
-  openDlg(added.length > 1 ? `Am adăugat ${added.length} mărimi în coș` : 'Am adăugat în coș', `<div class="cadd">
+  const kinds = new Set(added.map(x => x.prod)).size;
+  openDlg(added.length > 1 ? `Am adăugat ${added.length} ${kinds > 1 ? 'produse' : 'mărimi'} în coș` : 'Am adăugat în coș', `<div class="cadd">
     <ul class="cadl">${added.map(it => `<li><img src="${it.thumb}" alt=""><span><b>${esc(PNAME2[it.prod] || CFG.products[it.prod].n)}</b><small>${esc(niceLabel(it.label))} · ${ni(it.qty)} ${unitOf(CFG.products[it.prod]).U}</small></span><b>${nf(it.net)} lei</b></li>`).join('')}</ul>
     <p class="muted">În coș: ${CART.length} ${CART.length === 1 ? 'produs' : 'produse'}, ${nf(net)} lei + TVA. Transportul se calculează o singură dată, pentru tot coșul.</p>
-    ${upsellChips() ? `<h4 style="margin:14px 0 8px">Pune același design și pe…</h4><div class="upcs">${upsellChips()}</div>` : ''}
+    ${VIEW_NOW === 'editor' ? `<div class="sxc" style="margin-top:14px"><span class="sxc-i" aria-hidden="true">${svgI('layers', 20)}</span><span class="sxc-t"><b>Mai vrei și alte mărimi sau ambalaje?</b><small>Același design, în aceeași comandă. Le bifezi și le adaugi deodată.</small></span><button type="button" class="btn sm blue" data-setopen>Alege</button></div>` : ''}
     <div class="r2" style="margin-top:14px"><a class="btn" href="#cos" onclick="document.getElementById('dlg').close()">Vezi coșul</a><button type="button" class="cta" data-cartgo="1">Finalizează comanda</button></div></div>`);
   document.querySelectorAll('[data-upimg]').forEach(async im => { try{ im.src = await cardImg(im.dataset.upimg, 160); }catch(e){} });
 }
@@ -156,3 +157,119 @@ document.addEventListener('click', async e => {
   const d = e.target.closest('#grDemo'); if(d){ d.disabled = true; await DB.demoPaidGroup(d.dataset.g); toast('Plata a fost confirmată (demonstrație). Comenzile au intrat în lucru.'); renderGrup(d.dataset.g); refreshProjN(); return; }
   const p = e.target.closest('#grPay'); if(p){ p.disabled = true; try{ const r = await DB.groupPay(p.dataset.g); if(r.redirect){ (window.top || window).location.href = r.redirect; return; } renderGrup(p.dataset.g); }catch(er){ $('grErr').textContent = er.message; p.disabled = false; } }
 });
+
+/* ===================== ACELAȘI DESIGN PE MAI MULTE AMBALAJE, ÎNTR-O COMANDĂ (v3.6) =====================
+   Grafica se face o singură dată. Apoi clientul bifează mărimile și celelalte ambalaje (de ex. trei mărimi de sacoșe și un
+   colțar), cu cantitatea fiecăruia, și le pune în coș deodată: designul se așază singur pe fiecare, proporțional cu zona
+   de tipar, iar culoarea foliei trece și ea. În fereastră prețul e estimat (grafica scalată); în coș, fiecare produs are
+   prețul lui exact, iar comanda pleacă o dată, cu o singură livrare și o singură plată. */
+IC2.cart = '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/>';
+const SETX = {sel:new Map(), est:new Map(), seq:0, busy:false};
+const setKey = (p, z) => p + '|' + z;
+const setInks = () => { const pl = plateList(); return {f:new Set(pl.filter(p => p.side === 'f').map(p => p.ink)).size, b:new Set(pl.filter(p => p.side === 'b').map(p => p.ink)).size}; };
+/* de ce nu se poate pune designul pe un produs (limite reale din administrare), altfel '' */
+function setWhyNot(k){
+  const P = CFG.products[k], n = setInks(), mx = +P.maxInks || 6;
+  if(n.f > mx) return `Se tipărește cu cel mult ${mx === 1 ? 'o culoare' : mx + ' culori'}; designul tău are ${n.f}. Alege o variantă cu mai puține culori (pasul „Culorile”).`;
+  if(n.b > mx) return `Versoul are ${n.b} culori; produsul se tipărește cu cel mult ${mx}.`;
+  return '';
+}
+const setQtys = P => [...new Set([P.moq, ...(P.tiers || [])])].filter(q => q >= P.moq).sort((a, b) => a - b);
+/* comanda estimată pentru alt produs sau altă mărime: clișeele cresc sau scad odată cu zona de tipar, ca la așezarea designului */
+function setJob(k, z, qty){
+  const js = jobSpec(qty), P = CFG.products[k], g0 = geo(), g1 = geoFor(k, z), f = filmCarry(k, S.film, S.filmHex);
+  const mat = P.mats.includes(S.mat) ? S.mat : P.d.mat, co = coexOn(k, mat);
+  const sc = side => { const a = g0.pr[side] || g0.pr.f, b = g1.pr[side] || g1.pr.f; return {p:Math.min(b.w/a.w, b.h/a.h), w:b.w, h:b.h}; };
+  const plates = js.plates.filter(p => P.kind !== 'folie' || p.side === 'f').map(p => { const s = sc(p.side); return Object.assign({}, p, {w:+Math.min(s.w, p.w*s.p).toFixed(1), h:+Math.min(s.h, p.h*s.p).toFixed(1)}); });
+  return Object.assign({}, js, {prod:k, size:z, mat, thick:nearThick(P, S.thick), film:f.film, filmHex:f.film === 'custom' ? f.hex : '', filmIn:co ? coexInner(k, f.film) : '', filmInHex:'',
+    var:P.vars ? (P.d.var || P.vars[0].id) : '', qty, btd:false, sides:P.kind === 'folie' ? 1 : js.sides, plates});
+}
+function setOpen(){
+  if(VIEW_NOW !== 'editor') return;
+  if(lastChecks.some(c => c.l === 'e')){ showChecks(); return; }
+  if(!SETX.sel.size) SETX.sel.set(setKey(S.prod, S.size), S.qty);
+  openDlg('Același design pe mai multe ambalaje', setDlgHtml(), 'sxd');
+  setEstimate();
+}
+function setDlgHtml(){
+  const ks = [S.prod, ...HORD.filter(k => k !== S.prod), ...Object.keys(CFG.products).filter(k => k !== S.prod && !HORD.includes(k))].filter(k => CFG.products[k] && prodOn(CFG.products[k]));
+  const sec = k => {
+    const P = CFG.products[k], why = setWhyNot(k), {U} = unitOf(P), img = himg('p-' + k), qs = setQtys(P), cur = k === S.prod;
+    const rows = P.sizes.map((z, i) => {
+      const key = setKey(k, i), on = SETX.sel.has(key), q = SETX.sel.get(key) || (cur && i === S.size ? S.qty : qs[0]);
+      return `<li class="sx-r${on ? ' on' : ''}"><button type="button" class="sx-c" data-sxk="${key}" role="checkbox" aria-checked="${on}" ${why ? 'disabled' : ''}><span class="sx-b" aria-hidden="true">${svgI('check', 14)}</span><span class="sx-n">${esc(sizeLabel(P, z))}${cur && i === S.size ? ' <small>mărimea din editor</small>' : ''}</span></button>
+        <label class="sx-q"><span class="sr">Cantitatea pentru ${esc(sizeLabel(P, z))}</span><select class="sel" data-sxq="${key}" ${why ? 'disabled' : ''}>${[...new Set([...qs, q])].sort((a, b) => a - b).map(v => `<option value="${v}" ${v === q ? 'selected' : ''}>${ni(v)} ${U}</option>`).join('')}</select></label>
+        <span class="sx-p" data-sxp="${key}" aria-live="polite"></span></li>`; }).join('');
+    return `<section class="sx-s${why ? ' off' : ''}"><div class="sx-h">${img ? `<img src="${img}" alt="" width="68" height="63" loading="lazy">` : ''}<div><h4>${esc(PNAME2[k] || P.n)}</h4><small>${why ? esc(why) : esc(P.sub || '')}</small></div></div>
+      <ul class="sx-l">${rows}</ul></section>`;
+  };
+  return `<div class="sx"><p class="sx-i">Bifează mărimile și ambalajele pe care vrei același design, cu cantitatea fiecăruia. Îl așezăm singuri pe fiecare; le comanzi împreună, cu o singură livrare.</p>
+    <div class="sx-all">${ks.map(sec).join('')}</div>
+    <div class="sx-f"><div class="sx-t" id="sxT" aria-live="polite"></div><button type="button" class="cta" id="sxGo">${svgI('cart', 18)}<span>Adaugă în coș</span></button></div></div>`;
+}
+/* prețurile estimate ale rândurilor bifate și totalul */
+async function setEstimate(){
+  const seq = ++SETX.seq, t = $('sxT'); if(!t) return;
+  const sel = [...SETX.sel.entries()];
+  const lbl = n => `${n} ${n === 1 ? 'produs ales' : 'produse alese'}`;
+  t.innerHTML = `<b>${lbl(sel.length)}</b><span>Calculăm prețul…</span>`;
+  const go = $('sxGo'); if(go){ go.disabled = !sel.length; go.querySelector('span').textContent = sel.length > 1 ? `Adaugă toate ${sel.length} în coș` : 'Adaugă în coș'; }
+  document.querySelectorAll('[data-sxp]').forEach(el => { if(!SETX.sel.has(el.dataset.sxp)) el.textContent = ''; });
+  let tot = 0, ok = true;
+  for(const [key, q] of sel){
+    const [k, z] = key.split('|'), P = CFG.products[k], dec = P.unit === 'kg' ? 2 : 4, ck = key + '|' + q + '|' + quoteKey();
+    let r = SETX.est.get(ck);
+    if(!r){ try{ r = await DB.quote(setJob(k, +z, q)); SETX.est.set(ck, r); }catch(er){ r = null; } }
+    if(seq !== SETX.seq) return;
+    const el = document.querySelector(`[data-sxp="${key}"]`);
+    if(r){ tot += r.net; if(el) el.textContent = `≈ ${nf(r.unit, dec)} lei/${unitOf(P).u} · ${nf(r.net)} lei`; } else { ok = false; if(el) el.textContent = 'preț indisponibil'; }
+  }
+  if(seq !== SETX.seq || !$('sxT')) return;
+  t.innerHTML = sel.length ? `<b>${lbl(sel.length)}</b><span>${ok ? `estimat ${nf(tot)} lei + TVA` : 'unele prețuri le vezi în coș'} · prețul exact îl vezi în coș</span>` : `<b>Nimic ales</b><span>Bifează cel puțin o mărime.</span>`;
+}
+/* „Adaugă în coș”: fiecare produs ales, cu designul așezat pe el; editorul revine apoi exact cum era */
+async function setAddAll(){
+  if(SETX.busy) return;
+  const lines = [...SETX.sel.entries()].map(([key, qty]) => { const [prod, size] = key.split('|'); return {prod, size:+size, qty}; })
+    .sort((a, b) => (a.prod === S.prod ? 0 : 1) - (b.prod === S.prod ? 0 : 1));
+  if(!lines.length) return;
+  const go = $('sxGo'), keep = designState(), added = [];
+  SETX.busy = true; if(go) go.disabled = true;
+  try{
+    for(let i = 0; i < lines.length; i++){
+      const L = lines[i]; if(go) go.querySelector('span').textContent = `Adăugăm ${i + 1} din ${lines.length}…`;
+      if(S.prod !== L.prod) setProduct({prod:L.prod, _from:S.prod});
+      if(S.size !== L.size) setProduct({size:L.size});
+      S.qty = L.qty;
+      await new Promise(r => setTimeout(r, 160));
+      const it = await cartItemNow(); CART.push(it); added.push(it);
+    }
+  }catch(er){ toast('Nu am putut adăuga toate produsele în coș: ' + er.message); }
+  finally{
+    await loadDesign(keep); $('pName').value = S.name;
+    SETX.busy = false; SETX.sel.clear(); SETX.est.clear();
+    if(typeof realvKick === 'function') realvKick();
+  }
+  if(added.length){ saveCart(); renderLeft(); cartAdded(added); }
+}
+document.addEventListener('click', e => {
+  if(e.target.closest('[data-setopen]')){ e.preventDefault(); setOpen(); return; }
+  const c = e.target.closest('[data-sxk]');
+  if(c && !c.disabled){
+    const key = c.dataset.sxk, li = c.closest('.sx-r'), q = +(li.querySelector('[data-sxq]') || {}).value || 0;
+    if(SETX.sel.has(key)) SETX.sel.delete(key); else SETX.sel.set(key, q);
+    c.setAttribute('aria-checked', SETX.sel.has(key)); li.classList.toggle('on', SETX.sel.has(key)); setEstimate(); return;
+  }
+  if(e.target.closest('#sxGo')){ e.preventDefault(); setAddAll(); }
+});
+document.addEventListener('change', e => {
+  const q = e.target.closest('[data-sxq]'); if(!q) return;
+  const key = q.dataset.sxq; SETX.sel.set(key, +q.value);
+  const b = document.querySelector(`[data-sxk="${key}"]`); if(b){ b.setAttribute('aria-checked', 'true'); b.closest('.sx-r').classList.add('on'); }
+  setEstimate();
+});
+/* în panoul produsului: intrarea, la vedere, sub mărime */
+function setCardHtml(){
+  if(Object.values(CFG.products).filter(prodOn).length < 2 && CFG.products[S.prod].sizes.length < 2) return '';
+  return `<div class="sxc"><span class="sxc-i" aria-hidden="true">${svgI('layers', 20)}</span><span class="sxc-t"><b>Același design pe mai multe ambalaje</b><small>Alte mărimi, colțare, plicuri, într-o singură comandă.</small></span><button type="button" class="btn sm blue" data-setopen>Alege</button></div>`;
+}

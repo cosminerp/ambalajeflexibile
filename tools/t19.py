@@ -8,7 +8,7 @@ R = []
 def check(name, cond, extra=''): R.append(bool(cond)); print(('✓ ' if cond else '✗ GREȘIT ') + name + (f'  ({extra})' if extra else ''))
 async def spec(pw, w, h, mob, prod):
     b, pg, errs = await page(pw, w, h, mob)
-    await pg.click(f'a.pc[data-start="{prod}"]'); await pg.wait_for_timeout(2500)
+    await pg.evaluate(f"document.querySelector('[data-mstart={prod}]').click()"); await pg.wait_for_timeout(2500)
     js = await pg.evaluate("ELD.jobSpec()")
     q = await pg.evaluate("(async () => (await ELD.DB.quote(ELD.jobSpec())).net)()")
     await b.close()

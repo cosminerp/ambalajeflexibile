@@ -154,18 +154,18 @@ function versoDelta(){ return PRICE && PRICE._prod === S.prod && PRICE.verso ? P
 const bani = v => nf(v*100, v*100 < 10 ? 2 : 1) + ' bani';
 function filmSwatches(list, cur, attr, hexCur, inId, lbl){
   return `<div class="sw" role="radiogroup" aria-label="${esc(lbl || 'Culoarea foliei')}">${list.map(f => {
-    if(f === 'custom') return `<button type="button" class="swc" ${attr}="custom" style="--c:${hexCur || CFG.films.custom.hex}" role="radio" aria-checked="${cur==='custom'}" title="Altă culoare, la alegere" aria-label="Altă culoare, la alegere"></button><input type="color" id="${inId}" class="fcol" value="${hexCur || CFG.films.custom.hex}" tabindex="-1" aria-hidden="true">`;
+    if(f === 'custom') return `<button type="button" class="swc" ${attr}="custom" style="--c:${hexCur || CFG.films.custom.hex}" role="radio" aria-checked="${cur==='custom'}" title="${esc(cur === 'custom' ? filmHexName(hexCur) + ' (alege altă nuanță)' : 'Altă nuanță, la alegere')}" aria-label="${esc(cur === 'custom' ? filmHexName(hexCur) + ', alege altă nuanță' : 'Altă nuanță, la alegere')}"></button><input type="color" id="${inId}" class="fcol" value="${hexCur || CFG.films.custom.hex}" tabindex="-1" aria-hidden="true">`;
     const F = CFG.films[f];
     return `<button type="button" ${attr}="${f}" style="--c:${F.hex}" role="radio" aria-checked="${f===cur}" title="${esc(F.n)}" aria-label="${esc(F.n)}"></button>`;
   }).join('')}</div>`;
 }
-const filmName = (id, hex) => id === 'custom' ? 'Altă culoare · ' + (hex || CFG.films.custom.hex).toUpperCase() : CFG.films[id].n;
+const filmName = (id, hex) => id === 'custom' ? filmHexName(hex || CFG.films.custom.hex) : CFG.films[id].n;
 function filmHtml(P){
   const F = filmFor(S), co = !!F.coex, nm = filmName(S.film, S.filmHex);
   const fem = {alb:'albă', negru:'neagră', galben:'galbenă', rosu:'roșie', albastru:'albastră', verde:'verde', mov:'mov', transparent:'transparentă'};
-  const lbl = co ? `Exterior ${nm.toLowerCase()}` : S.film === 'custom' ? `Folie, ${nm.toLowerCase()}` : `Folie ${fem[S.film] || nm.toLowerCase()}`;
+  const lbl = co ? `Exterior ${nm.toLowerCase()}` : `Folie ${fem[S.film] || nm.toLowerCase()}`;
   const head = `<div class="filmr"><b>${esc(lbl)}</b>${filmSwatches(P.films, S.film, 'data-film', S.filmHex, 'filmCustom', co ? 'Culoarea exterioară' : 'Culoarea foliei')}</div>`;
-  if(!co) return head + (S.film === 'custom' ? '<p class="hint2">Folia se colorează în masă la nuanța aleasă. Nuanța exactă o confirmăm la bunul de tipar.</p>' : '');
+  if(!co) return head + (S.film === 'custom' ? '<p class="hint2">Folia se colorează în masă în această nuanță. O vezi exact în bunul de tipar.</p>' : '');
   /* plicul coextrudat: exteriorul și interiorul se aleg separat; culoarea unui strat se vede puțin prin celălalt */
   const inId = coexPick(S.prod, S.film, S.filmIn), inN = filmName(inId, S.filmInHex).toLowerCase();
   const inHead = `<div class="filmr"><b>Interior ${esc(inN)}</b>${filmSwatches(filmsIn(S.prod), inId, 'data-filmin', S.filmInHex, 'filmInCustom', 'Culoarea interioară')}</div>`;
@@ -190,7 +190,7 @@ function renderLeft(){
   $('pLeft').innerHTML = `<div class="ptiles" role="radiogroup" aria-label="Produsul">${Object.entries(CFG.products).filter(([k,p]) => prodOn(p)).map(([k,p]) => `<button type="button" class="ptile" data-prod="${k}" role="radio" aria-checked="${k===S.prod}"><img data-tile="${k}" alt="">${esc(PSHORT[k] || p.n)}</button>`).join('')}</div>
   <div class="phd"><h2>${esc(PNAME2[S.prod] || P.n)}</h2><small>${esc(P.sub)}</small></div>
   <label class="fld"><span class="fl2">Dimensiune${fo ? '' : ', lățime × lungime'}</span><select id="selSize">${P.sizes.map((z,i) => `<option value="${i}" ${i===S.size?'selected':''}>${esc(sizeLabel(P, z))}</option>`).join('')}</select></label>
-  ${cartSizesHtml()}
+  ${setCardHtml()}
   ${P.vars && P.vars.length > 1 ? `<div class="seg2" role="radiogroup" aria-label="Varianta">${P.vars.map(v => `<button type="button" data-var="${v.id}" role="radio" aria-checked="${v.id===S.var}">${esc(v.n)}<small>${esc(v.sub || '')}</small></button>`).join('')}</div>` : ''}
   <div class="fgrid2">
     <label class="fld"><span class="fl2">Material</span><select id="selMat">${mats.map(m => `<option value="${m}" ${m===S.mat?'selected':''}>${esc(matShort(m))}</option>`).join('')}</select></label>
@@ -360,7 +360,7 @@ function refreshCtx(){
       <h4>Vorbește cu noi</h4><div class="list"><a class="btn" href="tel:+40237221082">${svgI('phone',18)}+40 237 22 10 82</a><a class="btn" href="mailto:office@electricsrl.ro">${svgI('mail',18)}office@electricsrl.ro</a></div>` : '')
       + `<hr><button type="button" class="btn" data-new="1">${svgI('newp',18)}Proiect nou</button>`;
   }
-  el.innerHTML = h;
+  el.innerHTML = h; if(RT === 'sabloane' && typeof liveScan === 'function') liveScan(el);
   if(RT === 'sabloane') renderTplThumbs();
   if(RT === 'logo') renderLogoThumbs();
   if(RT === 'straturi') renderLayers();
@@ -474,7 +474,7 @@ function refreshPrice(){
 
 /* ===================== VERIFICĂRI + ACTUALIZARE GENERALĂ ===================== */
 let chT = 0, lastChecks = [];
-function changed(fast){ if(typeof refreshMini === 'function') refreshMini();
+function changed(fast){ if(typeof refreshMini === 'function') refreshMini(); if(typeof realvKick === 'function') realvKick();
   try{ invalidatePrice(); }catch(e){}
   clearTimeout(chT);
   chT = setTimeout(() => {

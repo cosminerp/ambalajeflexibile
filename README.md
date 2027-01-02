@@ -1,9 +1,43 @@
-# Ambalab · designerul de ambalaje Electric SRL (v3.5)
+# Ambalab · designerul de ambalaje Electric SRL (v3.6)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
 sac, sac menajer simplu, sac menajer cu șnur, colțar fast-food, folie la rolă): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
 și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
 vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
+
+## Ce e nou în v3.6
+
+- **Același design pe mai multe ambalaje, într-o singură comandă** (`src/d7b_cart.js`, „ACELAȘI DESIGN PE MAI MULTE
+  AMBALAJE”): grafica se face o dată. Din panoul produsului („Același design pe mai multe ambalaje”, sub mărime), de la
+  ultimul pas al șablonului sau din fereastra de după „Adaugă în coș”, clientul bifează mărimile și celelalte ambalaje
+  (de ex. trei mărimi de sacoșe și un colțar), cu cantitatea fiecăruia, și le pune în coș deodată. Designul se așază singur
+  pe fiecare, proporțional cu zona de tipar, iar culoarea foliei trece și ea. Prețul din fereastră e estimat (clișeele
+  scalate cu zona de tipar); în coș, fiecare produs are prețul lui exact; comanda pleacă o dată (o livrare, o plată).
+  Produsele care nu pot lua designul (de ex. menajerii, tipăriți cu o culoare, față de un design în 4 culori) apar opriți,
+  cu motivul, după limitele reale din administrare (`maxInks`).
+- **Numai randările hiperrealiste ale atelierului**: toate cele 7.000 de poze și, nou, cele 1.000 ale foliei la rolă
+  (`assets/foto/A2-FL-*.webp`, randate cu motorul atelierului: desenate la 1.536 px și micșorate la 384 px, ca celelalte).
+  În artifact (cel mult 512 fișiere într-o versiune), pozele vin câte 24, pe domenii, în pachete JSON (`out/fp/`, publicate ca `assets/fp/`, făcute de
+  `tools/fotopack.js`; `build.py artifact` le face dacă lipsesc, `--pack` le reface); galeria „Recomandate” arată câte 12
+  din același domeniu, în ordinea pachetelor. Pe site rămân fișierele separate. Pozele mari (previzualizarea, editorul,
+  „Același design pe celelalte ambalaje”) se desenează de două ori mai mari și se micșorează, ca randările atelierului:
+  fără zimți și fără zgomot. `tools/fotoset.py` și `tools/foto-artifact.txt` (poze parțiale) nu mai sunt necesare.
+- **Literele ca în randări**: textele motorului devin contururi cu aceleași fonturi și aceleași forme obligatorii de
+  litere ca în atelier (`abOutline`, `src/d7r_real.js`; Fraunces cu formele lui pentru h, m, n, s, ș). Textele din editor
+  transformate în contururi (fotografia designului, bunul de tipar, clișeele) folosesc fonturile din motor, iar chenarul
+  literelor se desenează sub ele (înainte acoperea numele și sloganul).
+- **Editorul în fotografie**: când clientul intră dintr-un șablon, vede ambalajul ca în poze (scena șablonului, folia
+  aleasă); fiecare schimbare din pași se vede pe fotografie. „Desen” (sau un clic pe fotografie) arată planșa pe care
+  muți și mărești elementele.
+- **Folia cu numele culorii ei**: „Mentă”, „Roz pudrat”, „Vișiniu”… (`FILMPAL`, `filmHexName`, `src/d1_config.js`), fără
+  „folie colorată la comandă” sau „Altă culoare #HEX”. Pe alt produs folia rămâne aceeași (`filmCarry`, `src/d9_main.js`):
+  aceeași culoare dacă produsul o are, altfel aceeași nuanță, iar dacă produsul nu are nuanțe la alegere, cea mai apropiată
+  culoare standard.
+- **Prima pagină cu randări reale** (`assets/home/`, din motorul atelierului): sus, același design pe patru ambalaje;
+  „Ce vrei să personalizezi?” duce la șabloanele produsului; „Pornește de la un șablon” și domeniile, cu randări.
+  Imaginile de dinainte (macheta din ian. 2027) nu se mai folosesc.
+- **Fără colecția de sigle desenate** („Micul nor”, „Mica planetă”…): e oprită din oficiu (`CFG.tpl.off`), se poate porni
+  din Administrare → Șabloane. Domeniile și ideile fără niciun șablon nu mai apar.
 
 ## Ce e nou în v3.5
 
@@ -11,8 +45,7 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
   au poza lor „în context” (`assets/foto/<cod>.webp`, 384 px, din loturile atelierului Ambalab; arhivele rămân în afara
   depozitului). Galeria arată fotografiile; când clientul își scrie numele firmei, fotografiile se desenează din nou, pe
   loc, cu numele lui tipărit pe ambalaj (doar cele de pe ecran, pe rând). Butonul „Desen” arată desenele vectoriale.
-  Artifactul primește doar fișierele primelor ecrane (`tools/foto-artifact.txt`, făcut de `tools/fotoset.py`); restul
-  fotografiilor le desenează pagina, cu același motor. Pe site se urcă toate.
+  (v3.6: în artifact toate, în pachete; vezi mai sus.) Pe site se urcă toate.
 - **Previzualizarea realistă la rezoluție mare**: motorul foto al atelierului (`src/vendor/photo.js`, texturile în
   `assets/foto/textures.js`, ~6 MB, încărcate o singură dată, la prima poză mare) desenează în browser ambalajul în mână
   sau în magazin („În realitate”), pe masă sau ca desen, până la 1.254 px, cu numele clientului și pe oricare alt produs
@@ -145,7 +178,7 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 ```bash
 npm install                       # dependențele fixate în package.json (Fabric.js, jsPDF, svg2pdf.js, pdf.js, axe-core …)
 python3 tools/build.py            # out/index.html: varianta demonstrativă, fără server
-python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.5.zip, gata de urcat pe server
+python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.6.zip, gata de urcat pe server
 python3 tools/social.py           # (doar la nevoie) imaginile de previzualizare și iconițele din assets/social/
 ```
 

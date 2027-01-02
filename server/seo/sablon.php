@@ -4,7 +4,7 @@
 declare(strict_types=1);
 require __DIR__ . '/seo.php';
 $id = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['id'] ?? $_GET['img'] ?? '')));
-$row = preg_match('/^A2-(PC|SM|SB|SI|MR|MS|CS)-\d{4}$/', $id) ? seoRow($id) : null;
+$row = preg_match('/^A2-(PC|SM|SB|SI|MR|MS|CS|FL)-\d{4}$/', $id) ? seoRow($id) : null;
 if(isset($_GET['img'])){
   $src = __DIR__ . '/assets/foto/' . $id . '.webp';
   if(!$row || !is_file($src)){ http_response_code(404); exit; }

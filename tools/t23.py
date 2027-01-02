@@ -9,7 +9,7 @@ async def main():
     async with async_playwright() as pw:
         for w, h, mob in [(390, 844, True), (1366, 900, False)]:
             b, pg, errs = await page(pw, w, h, mob)
-            await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2000)
+            await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(2000)
             await pg.evaluate("location.hash='#cerere'"); await pg.wait_for_timeout(2500)
             await pg.fill('#cFirma', 'Firma Mea SRL'); await pg.fill('#cMail', 'adresa-gresita')
             await pg.evaluate("(()=>{ const b=document.getElementById('crSend'); b.disabled=false; b.click(); })()"); await pg.wait_for_timeout(800)

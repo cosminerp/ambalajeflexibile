@@ -11,7 +11,7 @@ async def main():
         for name,(w,h,mob) in {'d':(1440,900,False),'m':(390,844,True)}.items():
             b,pg,errs=await run.page(pw,w,h,mob)
             await pg.screenshot(path=f'{OUT}_{name}_start.png')
-            await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1800)
+            await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1800)
             await pg.screenshot(path=f'{OUT}_{name}_editor.png')
             print(name, [e for e in errs if 'PAGEERROR' in e][:3])
             await b.close()

@@ -28,8 +28,11 @@ for f in ['dm-sans-400','dm-sans-700']:
     pdff[f]=('data:font/ttf;base64,'+base64.b64encode(open(fp,'rb').read()).decode()) if mode in ('demo','artifact') else 'assets/fonts/'+f+'.ttf'
 img['pdffonts']=pdff
 if mode!='demo' and os.path.isdir(R+'/assets/foto'): img['foto/']='assets/foto/'   # pozele „în context” ale șabloanelor (assets/foto/A2-SM-0001.webp …)
-# artifactul primește doar o parte din fișiere (tools/foto-artifact.txt, făcut de tools/fotoset.py); pe celelalte le desenează pagina
-if mode=='artifact' and '--all-foto' not in sys.argv and os.path.exists(R+'/tools/foto-artifact.txt'): img['foto/ids']=open(R+'/tools/foto-artifact.txt').read().strip()
+# artifactul (v3.6): toate cele 8.000 de poze, câte 10 în pachete JSON (out/fp → assets/fp/, făcute de tools/fotopack.js); site-ul are fișierele separate
+if mode=='artifact' and '--files' not in sys.argv:
+    img['foto/pk']='assets/fp/'
+    if not os.path.exists(R+'/out/fp/index.json') or '--pack' in sys.argv:
+        import subprocess; subprocess.run(['node', R+'/tools/fotopack.js', R+'/out/fp'], check=True)
 geo=open(R+'/assets/r/geo.json').read()
 # motorul celor 8.000 de modele ilustrate (Ambalab2), separat de aplicație; </script> nu apare în el
 motor=(open(R+'/src/vendor/ambalab2.js', encoding='utf-8').read()+'\n'+open(R+'/src/vendor/photo.js', encoding='utf-8').read()).replace('</script','<\\/script')   # + motorul foto al atelierului (AmbalabPhoto)

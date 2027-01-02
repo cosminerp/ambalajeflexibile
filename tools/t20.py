@@ -11,7 +11,7 @@ async def main():
     async with async_playwright() as pw:
         for w, h, mob in [(1366, 900, False), (390, 844, True)]:
             b, pg, errs = await page(pw, w, h, mob)
-            await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200)
+            await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(2200)
             s0 = await pg.evaluate(STATE)
             o_ok = await pg.evaluate("(()=>{ const o = ELD.C.f.getObjects().find(x => x.kind !== 'legal'); ELD.copyToOther(o); return !!o; })()"); await pg.wait_for_timeout(1500)
             s1 = await pg.evaluate(STATE); dt = await pg.inner_text('#dlgB') if s1['dlg'] else ''

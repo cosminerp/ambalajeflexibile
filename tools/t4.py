@@ -29,7 +29,7 @@ async def main():
         await pg.route('**/*', route)
         await pg.goto('http://127.0.0.1:8090/'); await pg.wait_for_timeout(2000)
         print('remote', await pg.evaluate('ELD.DB.remote'), await pg.evaluate('ELD.CUR.id'))
-        await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(2000)
+        await pg.evaluate("document.querySelector('[data-mstart=maieu]').click()"); await pg.wait_for_timeout(2000)
         print('price', await pg.evaluate("document.getElementById('pbox').innerText.split('\\n').slice(0,2).join(' | ')"))
         await pg.set_input_files('#fileIn',ROOT + '/test/logo.png'); await pg.wait_for_timeout(2500)
         await pg.click('#upAdd'); await pg.wait_for_timeout(1500)

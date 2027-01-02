@@ -39,7 +39,7 @@ async def main():
             await pg.evaluate("location.hash='#modele-maieu'"); await pg.wait_for_timeout(1500)                 # v3.3: galeria de modele
             rep[k]['modele'] = await pg.evaluate(MEASURE, touch); await pg.screenshot(path=f'{OUT}/{k}-modele.png')
             await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
-            await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200)
+            await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(2200)
             rep[k]['editor'] = await pg.evaluate(MEASURE, touch); await pg.screenshot(path=f'{OUT}/{k}-editor.png')
             await pg.evaluate("ELD.tplOpen(ELD.tplEntry('m:A2-SB-0004'), {})"); await pg.wait_for_timeout(2600)   # v3.5: șablonul pas cu pas
             rep[k]['pasi'] = await pg.evaluate(MEASURE, touch); await pg.screenshot(path=f'{OUT}/{k}-pasi.png')

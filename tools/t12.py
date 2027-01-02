@@ -8,7 +8,7 @@ from playwright.async_api import async_playwright
 async def main():
     async with async_playwright() as pw:
         b,pg,errs=await run.page(pw)
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1200)
         # un „logo”: o formă mare plus un text, mărite de client pe plic
         await pg.evaluate("""(()=>{ const C=ELD.C.f; C.getObjects().filter(o=>o.kind!=='legal').forEach(o=>C.remove(o));
             const o=ELD.shape('circle', 'negru'); ELD.place(o); const pr=ELD.geo().pr.f; o.scaleToWidth(pr.w*0.8); o.setPositionByOrigin(new fabric.Point(pr.x+pr.w/2, pr.y+pr.h/2),'center','center'); o.setCoords(); C.fire('object:modified',{target:o}); C.requestRenderAll(); window.__o=o; })()""")

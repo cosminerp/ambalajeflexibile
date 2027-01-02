@@ -8,7 +8,7 @@ def check(name, cond, extra=''): R.append(bool(cond)); print(('✓ ' if cond els
 async def main():
     async with async_playwright() as pw:
         b, pg, errs = await page(pw, 1440, 900, False)
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1500)
         # pragul exact: sub 300 (inclusiv 299,9) e roșu, de la 300 e bun; ambele axe contează
         r = await pg.evaluate("""() => [279, 280, 299, 299.9, 300, 300.01].map(d => { const w = 180, px = d*w/25.4; const q = ELD.rasterDpi(px, 4000, w, 50); return [d, q.dpi >= 300 - 1e-9]; })""")
         check('praguri 279/280/299/299,9 respinse, 300 acceptat', [x[1] for x in r] == [False, False, False, False, True, True], str(r))

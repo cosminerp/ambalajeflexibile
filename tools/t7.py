@@ -18,7 +18,7 @@ async def main():
         b,pg,errs = await run.page(pw)
         for prod in ['plic','maieu','banana','sac','menajer','snur']:
             await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(300)
-            await pg.click(f'[data-start="{prod}"]'); await pg.wait_for_timeout(1500)
+            await pg.evaluate(f"document.querySelector('[data-mstart={prod}]').click()"); await pg.wait_for_timeout(1500)
             if prod == 'snur':
                 await pg.evaluate("ELD.setCustomFilm('#e83e8c'); ELD.S.film='custom'; ELD.changed();"); await pg.wait_for_timeout(700)
             if prod == 'maieu':

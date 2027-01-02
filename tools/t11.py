@@ -19,7 +19,7 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route('**/*', route)
         await pg.goto('http://127.0.0.1:8092/'); await pg.wait_for_timeout(2000)
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1500)
         print('verso pane shown', await pg.evaluate("!document.getElementById('paneB').hidden && document.getElementById('paneB').classList.contains('off')"))
         for mat, out in [('coex','alb'),('coex','rosu'),('coex','negru'),('coex','galben'),('rcoex','albastru'),('coex','custom')]:
             await pg.evaluate(f"ELD.setCustomFilm('#33aa77'); ELD.S.mat='{mat}'; ELD.S.film='{out}'; ELD.S.filmIn='mov'; ELD.changed();"); await pg.wait_for_timeout(700)
@@ -36,7 +36,7 @@ async def main():
         print('albnegru vechi acceptat:', r)
         # o față odată, miniatura celeilalte, zoom cu săgeți
         await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(500)
-        await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(1800)
+        await pg.evaluate("document.querySelector('[data-mstart=maieu]').click()"); await pg.wait_for_timeout(1800)
         print('o față odată:', await pg.evaluate("[document.getElementById('paneF').offsetWidth > 0, document.getElementById('paneB').offsetWidth === 0, !!document.getElementById('miniImg').src]"))
         await pg.click('#zin'); await pg.wait_for_timeout(300)
         z1 = await pg.evaluate("[ELD.VIEW().z/ELD.VIEW().fit, ELD.VIEW().ox, document.getElementById('stage').classList.contains('zoomed')]")

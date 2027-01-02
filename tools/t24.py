@@ -12,27 +12,28 @@ def check(name, cond, info=''):
 async def main():
     async with async_playwright() as pw:
         b, pg, errs = await run.page(pw, 1440, 900)
-        await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(1800)
+        await pg.evaluate("document.querySelector('[data-mstart=maieu]').click()"); await pg.wait_for_timeout(1800)
         check('fără coș, butonul de coș din antet e ascuns', not await pg.is_visible('#cartBtn'))
-        # mărimile în plus, din panoul produsului
-        await pg.click('.cxs summary'); await pg.wait_for_timeout(200)
-        z = await pg.evaluate("[...document.querySelectorAll('[data-cx]')].map(b => +b.dataset.cx)")
-        await pg.click(f'[data-cx="{z[-1]}"]'); await pg.wait_for_timeout(200)
-        check('butonul spune câte mărimi intră în coș', 'Adaugă 2 mărimi' in await pg.inner_text('#btnCart'), await pg.inner_text('#btnCart'))
+        # v3.6: același design pe mai multe mărimi și ambalaje, dintr-o singură fereastră, adăugate deodată
         size0 = await pg.evaluate("ELD.S.size")
-        await pg.click('#btnCart'); await pg.wait_for_function("document.getElementById('dlg').open", timeout=20000); await pg.wait_for_timeout(600)
+        await pg.click('[data-setopen]'); await pg.wait_for_function("document.getElementById('dlg').open", timeout=10000); await pg.wait_for_timeout(500)
+        z = await pg.evaluate('[...document.querySelectorAll(\'[data-sxk^="maieu|"]\')].map(b => b.dataset.sxk)')
+        check('fereastra pornește cu mărimea din editor bifată', await pg.get_attribute(f'[data-sxk="maieu|{size0}"]', 'aria-checked') == 'true')
+        extra = [k for k in z if k != f'maieu|{size0}'][-1]
+        await pg.click(f'[data-sxk="{extra}"]'); await pg.click('[data-sxk="plic|0"]'); await pg.wait_for_timeout(1500)
+        check('butonul spune câte produse intră în coș', 'Adaugă toate 3 în coș' in await pg.inner_text('#sxGo'), await pg.inner_text('#sxGo'))
+        check('totalul estimat apare în fereastră', 'lei' in await pg.inner_text('#sxT'), await pg.inner_text('#sxT'))
+        await pg.click('#sxGo'); await pg.wait_for_function("document.getElementById('dlg').open && document.getElementById('dlgT').innerText.startsWith('Am adăugat')", timeout=40000); await pg.wait_for_timeout(600)
         cart = await pg.evaluate("JSON.parse(localStorage.getItem('eld_cart'))")
-        check('două mărimi în coș, cu același design', len(cart) == 2 and cart[0]['prod'] == cart[1]['prod'] == 'maieu' and cart[0]['size'] != cart[1]['size'], [(c['prod'], c['size']) for c in cart])
-        check('editorul a rămas pe mărimea aleasă', await pg.evaluate("ELD.S.size") == size0)
+        check('trei produse în coș: două mărimi de maiou și un plic', len(cart) == 3 and [c['prod'] for c in cart] == ['maieu', 'maieu', 'plic'] and cart[0]['size'] != cart[1]['size'], [(c['prod'], c['size']) for c in cart])
+        check('editorul a rămas pe produsul și mărimea alese', await pg.evaluate("ELD.S.prod") == 'maieu' and await pg.evaluate("ELD.S.size") == size0)
         # sigla se scalează proporțional pe mărimea în plus (aceleași margini în procente)
-        w = [max([o.get('width', 0)*o.get('scaleX', 1) for o in c['d']['f']['objects'] if o.get('kind') == 'icon'] or [0]) for c in cart]
+        w = [max([o.get('width', 0)*o.get('scaleX', 1) for o in c['d']['f']['objects'] if o.get('kind') == 'icon'] or [0]) for c in cart[:2]]
         g = await pg.evaluate(f"[ELD.CFG.products.maieu.sizes[{cart[0]['size']}], ELD.CFG.products.maieu.sizes[{cart[1]['size']}]]")
         exp = w[0]*min(g[1][0]/g[0][0], g[1][1]/g[0][1])
         check('pe mărimea în plus, iconița e scalată proporțional', w[0] > 0 and abs(w[1] - exp) < 1.0, (round(w[0], 1), round(w[1], 1), round(exp, 1)))
-        check('în dialog: același design pe alte produse', await pg.locator('[data-upsell="plic"]').count() == 1)
-        await pg.click('[data-upsell="plic"]'); await pg.wait_for_timeout(1500)
-        check('editorul a trecut pe plic, cu același design', await pg.evaluate("ELD.S.prod") == 'plic' and await pg.evaluate("ELD.C.f.getObjects().filter(o => o.kind === 'icon').length") >= 1)
-        await pg.click('#btnCart'); await pg.wait_for_function("document.getElementById('dlg').open", timeout=20000); await pg.wait_for_timeout(500)
+        check('plicul are același design', any(o.get('kind') == 'icon' for o in cart[2]['d']['f']['objects']))
+        check('în dialog: încă un drum spre alte mărimi și ambalaje', await pg.locator('#dlgB [data-setopen]').count() == 1)
         await pg.evaluate("document.getElementById('dlg').close()")
         check('antetul arată coșul cu 3 produse', await pg.is_visible('#cartBtn') and (await pg.inner_text('#cartN')).strip() == '3')
         check('butonul principal finalizează coșul', 'Finalizează coșul (3)' in await pg.inner_text('#btnOrder'))

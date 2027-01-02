@@ -1,4 +1,4 @@
-ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.5
+ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.6
 =================================================
 
 Ce este
@@ -7,6 +7,17 @@ Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
 iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
 proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
+
+Ce e nou în v3.6
+----------------
+- Același design pe mai multe ambalaje, într-o singură comandă: clientul își face grafica o dată, apoi bifează mărimile
+  și celelalte ambalaje (de ex. trei mărimi de sacoșe și un colțar), cu cantitatea fiecăruia, și le pune în coș deodată.
+  Comanda pleacă ca un grup (o livrare, o plată), cu bunul de tipar al fiecărui produs.
+- Numai randările atelierului: în assets/foto sunt acum 8.000 de poze (și folia la rolă, A2-FL-*). Se urcă tot folderul.
+- Folia se numește după culoarea ei („Mentă”, „Roz pudrat”…) și rămâne aceeași când designul trece pe alt produs.
+- Editorul se deschide în fotografie când clientul pornește de la un șablon; „Desen” arată planșa de lucru.
+- Prima pagină are randări reale; produsele duc la șabloanele lor.
+- Colecția de sigle desenate e oprită din oficiu (Administrare → Șabloane o poate porni). Domeniile fără șabloane nu apar.
 
 Ce e nou în v3.5
 ----------------

@@ -27,8 +27,9 @@ function tpsHtml(k, e){
   const m = tplModel(e, st.ov), c = TFAM.indexOf(e.prod), key = k === 'b' ? 'verso' : 'colors';
   if(TPS.done) return `<div class="tps done" data-tmk="${k}"><h3 class="tps-t">${svgI('okc', 22)}Gata, designul e pe ambalaj</h3>
     <p class="tps-h">Îl mai poți schimba oricând: apasă pe ambalaj sau revino la un pas.</p>
-    <div class="tps-end"><button type="button" class="btn blue wide" data-tpsprod>${svgI('ruler', 18)}Alege mărimea și cantitatea</button>
-    ${realOk() ? `<button type="button" class="btn wide" data-go="preview" data-tpsreal>${svgI('eye', 18)}Vezi-l în realitate</button>` : ''}
+    <div class="tps-end"><button type="button" class="btn blue wide" data-setopen>${svgI('layers', 18)}Pune-l pe mai multe mărimi și ambalaje</button>
+    <button type="button" class="btn wide" data-tpsprod>${svgI('ruler', 18)}Doar acesta: mărimea și cantitatea</button>
+    ${typeof realvOk === 'function' && realvOk() ? `<button type="button" class="btn wide" data-realv="1">${svgI('eye', 18)}Vezi-l în fotografie</button>` : ''}
     <button type="button" class="btn wide" data-tpsgo="0">${svgI('edit', 18)}Schimbă din nou, pas cu pas</button></div>
     <button type="button" class="lnk tps-all" data-tpsall>Toate opțiunile deodată</button></div>`;
   const [id, title, hint] = L[TPS.i];
@@ -103,7 +104,7 @@ ROOT.addEventListener('click', async e => {
   const g = e.target.closest('[data-tpsgo]'); if(g){ tpsGo(+g.dataset.tpsgo); return; }
   if(e.target.closest('[data-tpsnext]')){
     const L = en ? tpsSteps(k, en) : []; clearTimeout(TPS.t); await tpsApply(k, tpsRead(k));
-    if(TPS.i >= L.length - 1){ TPS.done = true; refreshCtx(); toast('Gata! Acum alegi mărimea și cantitatea.'); return; }
+    if(TPS.i >= L.length - 1){ TPS.done = true; refreshCtx(); toast('Gata! Îl poți pune și pe alte mărimi sau ambalaje, în aceeași comandă.'); return; }
     TPS.i++; refreshCtx(); tpsFocus(); return;
   }
   if(e.target.closest('[data-tpsprev]')){ tpsGo(TPS.i - 1); return; }

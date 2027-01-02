@@ -7,7 +7,7 @@ S=ROOT + '/shots/'
 async def main():
     async with async_playwright() as pw:
         b,pg,errs=await page(pw)
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1200)
         await pg.screenshot(path=S+'20_plic.png')
         # logo upload
         await pg.set_input_files('#fileIn',ROOT + '/test/logo.png'); await pg.wait_for_timeout(2500)

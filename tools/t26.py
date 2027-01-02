@@ -10,6 +10,10 @@ ok = lambda c, m: print(('OK ' if c else 'GREȘIT ') + m)
 async def main():
     async with async_playwright() as pw:
         b, pg, errs = await page(pw, 1440, 900)
+        # v3.6: colecția de sigle desenate e oprită din oficiu; aici o pornim (ca din administrare) ca să verificăm că merge în continuare
+        d0 = await pg.evaluate("['plic','maieu','banana','sac','menajer','snur'].reduce((a, p) => a + ELD.tplList(p).filter(e => e.src === 'c').length, 0)")
+        ok(d0 == 0, f'v3.6: din oficiu, fără siglele desenate în galerie ({d0})')
+        await pg.evaluate("ELD.CFG.tpl.off = []; for(const k of Object.keys(ELD.TP.c)) if(!ELD.TP.c[k].length) delete ELD.TP.c[k];")
         r = await pg.evaluate("""async () => { const E = ELD, out = {};
           for(const p of ['plic','maieu','banana','sac','menajer','snur','folie','coltar']) out[p] = E.tplMotorList(p).length;
           await Promise.all(['plic','maieu','banana','sac','menajer','snur'].map(p => E.tplConLoad(p)));

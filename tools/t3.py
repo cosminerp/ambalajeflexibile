@@ -10,7 +10,7 @@ async def main():
         b,pg,errs=await page(pw, 390, 844, True)
         hs = lambda: pg.evaluate('document.documentElement.scrollWidth')
         await pg.screenshot(path=S+'m1_start.png'); print('start, lățime pagină', await hs())
-        await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.querySelector('[data-mstart=maieu]').click()"); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=S+'m2_design.png'); print('editor', await hs(), 'fila', await pg.evaluate("document.getElementById('edgrid').dataset.mtab"))
         await pg.click('#mtabs [data-mt="produs"]'); await pg.wait_for_timeout(700)
         await pg.screenshot(path=S+'m3_produs.png'); print('produs vizibil', await pg.evaluate("getComputedStyle(document.getElementById('pLeft')).display !== 'none'"), await hs())

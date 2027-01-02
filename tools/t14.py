@@ -16,7 +16,7 @@ async def main():
     async with async_playwright() as pw:
         # ---------- calculator ----------
         b,pg,errs=await page(pw,1440,900,False)
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1800)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1800)
         r = await pg.evaluate(ST); print('fără verso:', r['both'], 'verso ascuns:', r['bw'] == 0, 'Ambele disponibil:', r['sideA'])
         await pg.click('#vchk'); await pg.wait_for_timeout(1500)
         r = await pg.evaluate(ST)
@@ -57,7 +57,7 @@ async def main():
         print('ERRS', [e for e in errs if 'PAGEERROR' in e][:5]); await b.close()
         # ---------- telefon ----------
         b,pg,errs=await page(pw,390,844,True)
-        await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(1800)
+        await pg.evaluate("document.querySelector('[data-mstart=maieu]').click()"); await pg.wait_for_timeout(1800)
         await pg.click('#vchk'); await pg.wait_for_timeout(1500)
         r = await pg.evaluate(ST)
         print('telefon: ambele', r['both'], r['fw'], r['bw'], '| etichete', r['tagF'], r['tagB'], '| sub butoane:', r['tagTop'] > r['stopBottom'], '| deasupra ambalajului:', r['tagBottom'] < r['bagTop'] - 30, '| lățime pagină', r['scrollW'])

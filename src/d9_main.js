@@ -92,9 +92,14 @@ function seoTitle(view){
 /* ===================== PROIECTE: nou, deschide, duplică ===================== */
 /* numele proiectului urmează produsul până când clientul îl schimbă */
 const NAMEP = {plic:'Plic', maieu:'Sacoșă', banana:'Sacoșă', sac:'Sac', menajer:'Sac menajer', snur:'Sac menajer cu șnur', folie:'Folie', coltar:'Colțar'};
-function autoName(){ const b = String(S.brand.name || '').trim(); return (NAMEP[S.prod] || CFG.products[S.prod].n) + (b ? ' ' + b.charAt(0).toUpperCase() + b.slice(1) : ''); }
+/* numele proiectului: produsul + numele firmei (cel scris în șablon, dacă e un șablon pe ambalaj; altfel cel din datele firmei) */
+function autoName(){
+  const st = S.tpl && (S.tpl.f || S.tpl.b), e = st && st.k && typeof tplEntry === 'function' ? tplEntry(st.k) : null;
+  const b = String((st && st.ov && st.ov.brand) || (e && e.src === 'm' && e.brand) || S.brand.name || '').trim();
+  return (NAMEP[S.prod] || CFG.products[S.prod].n) + (b ? ' ' + b.charAt(0).toUpperCase() + b.slice(1) : ''); }
 async function newProject(prod, opts={}){
   const P = CFG.products[prod], sm = SAMPLES[prod] || {};
+  if(typeof realvSet === 'function') realvSet(false);
   H.f.busy++; H.b.busy++; C.f.clear(); C.b.clear(); H.f.busy--; H.b.busy--;
   Object.assign(S, P.d, {prod, qty:opts.qty || P.moq, btd:false, legalInk:'', custom:[], side:'f', verso:false, sides:1, brandSample:!opts.blank, tpl:{}});
   VWM = 'one';
@@ -116,6 +121,7 @@ async function newProject(prod, opts={}){
 async function openProject(id, copy){
   const p = await DB.getProject(id);
   if(!p || !p.design){ toast('Proiectul nu mai are grafica salvată.'); return; }
+  if(typeof realvSet === 'function') realvSet(false);
   await loadDesign(p.design);
   CUR = copy ? {id:await DB.nextId(), created:Date.now(), rev:0, clientId:p.clientId || 0} : {id:p.id, created:p.created, orderN:p.orderN, rev:p.rev || 0, clientId:p.clientId || 0};
   clChip();
@@ -379,11 +385,22 @@ function relayout(old){
     H[k].busy--; c.requestRenderAll();
   }
 }
+/* aceeași culoare de folie pe alt produs (v3.6): aceeași folie dacă produsul o are, altfel nuanța exactă (folie în culoarea aleasă)
+   sau, dacă produsul nu are nuanțe la alegere, cea mai apropiată culoare standard; niciodată alb din oficiu */
+function filmCarry(prod, film, hex){
+  const P = CFG.products[prod], films = (P.films || []).filter(f => CFG.films[f] && !CFG.films[f].old);
+  if(films.includes(film) && (film !== 'custom' || /^#[0-9a-f]{6}$/i.test(hex || ''))) return {film, hex:film === 'custom' ? hex : ''};
+  const h = film === 'custom' ? hex : (CFG.films[film] || {}).hex; if(!/^#[0-9a-f]{6}$/i.test(h || '')) return {film:films.includes(P.d.film) ? P.d.film : films[0], hex:''};
+  const std = films.filter(f => f !== 'custom'); let best = std[0] || P.d.film, bd = 1e9;
+  for(const f of std){ const d = dE(lab(hexRgb(h)), lab(hexRgb(CFG.films[f].hex))); if(d < bd){ bd = d; best = f; } }
+  if(bd > 14 && films.includes('custom') && !(CFG.films[film] || {}).tr) return {film:'custom', hex:h.toLowerCase()};
+  return {film:best, hex:''};
+}
 function setProduct(patch){
-  const old = geo();
+  const old = geo(), was = {film:S.film, hex:S.filmHex};
   Object.assign(S, patch);
   const P = CFG.products[S.prod];
-  if(patch.prod){ S.var = ''; Object.assign(S, P.d); if(S.qty < P.moq || S.qty % P.step || (P.unit === 'kg') !== (CFG.products[patch._from]?.unit === 'kg')) S.qty = P.moq; if(!P.btd) S.btd = false; }   // cantitatea minimă reală, nu o treaptă mai mare
+  if(patch.prod){ S.var = ''; Object.assign(S, P.d); if(patch._from){ const f = filmCarry(S.prod, was.film, was.hex); S.film = f.film; if(f.film === 'custom') setCustomFilm(f.hex); } if(S.qty < P.moq || S.qty % P.step || (P.unit === 'kg') !== (CFG.products[patch._from]?.unit === 'kg')) S.qty = P.moq; if(!P.btd) S.btd = false; }   // cantitatea minimă reală, nu o treaptă mai mare
   if(!P.mats.includes(S.mat)) S.mat = P.d.mat;
   S.thick = nearThick(P, S.thick);
   if(P.vars && !P.vars.some(v => v.id === S.var)) S.var = (P.d.var || P.vars[0].id); else if(!P.vars) S.var = '';
@@ -795,6 +812,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }, hcatPick, hcatById, favSet, galSearch, galCat, renderHome, get LIVE(){ return LIVE; }, get REAL(){ return REAL; }, liveScan, fotoOk, hasFotoFile, realOk};
+window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }, hcatPick, hcatById, favSet, galSearch, galCat, renderHome, get LIVE(){ return LIVE; }, get REAL(){ return REAL; }, liveScan, fotoOk, hasFotoFile, realOk, realPhoto, realModel, abOutline, pkUrl, get PK(){ return PK; }, get REALV(){ return REALV; }, realvSet, setOpen, get SETX(){ return SETX; }, filmHexName, filmCarry, get CART(){ return CART; }, designSvg, outlineTexts, clearOutlines};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

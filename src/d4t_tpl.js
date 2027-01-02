@@ -61,7 +61,7 @@ function tplFaces(){
 function tplOtFont(fam, w, st){
   const i = TFONT.findIndex(F => F.f === fam && (F.s || 'normal') === st && Math.abs(F.w - w) <= 100);
   if(i < 0 || !TP.woff[i] || typeof opentype === 'undefined') return null;
-  if(!TP.ot[i]){ try{ TP.ot[i] = opentype.parse(TP.woff[i].slice(0)); }catch(e){ TP.ot[i] = null; } }
+  if(!TP.ot[i]) TP.ot[i] = typeof abFont === 'function' ? abFont(i) : (() => { try{ return opentype.parse(TP.woff[i].slice(0)); }catch(e){ return null; } })();   // cu formele de litere obligatorii (ca în randările atelierului)
   return TP.ot[i];
 }
 
@@ -82,7 +82,7 @@ function tplMotorList(prod){
 }
 function tplConLoad(prod){
   const c = TCON.indexOf(prod);
-  if(c < 0 || !tplFamOn('c', prod)) return Promise.resolve([]);
+  if(c < 0 || !tplFamOn('c', prod)){ if(c >= 0 && !TP.c[prod]) TP.c[prod] = []; return Promise.resolve([]); }   // colecția oprită: nimic de încărcat
   if(TP.cp[prod]) return TP.cp[prod];
   TP.cp[prod] = (async () => {
     const url = IMG['tpl/c' + c];
@@ -350,6 +350,7 @@ async function tplOpen(e, opts = {}){
   S.brandSample = false;
   RT = 'sabloane'; if(typeof TPS !== 'undefined'){ TPS.id = ''; TPS.all = false; } renderRight(); renderLeft(); changed();
   if(location.hash !== '#editor') location.hash = '#editor';
+  if(e.src === 'm' && typeof realvSet === 'function') setTimeout(() => realvSet(true), 60);           // v3.6: ambalajul se vede întâi ca în poze
   if(e.src === 'm') setTimeout(() => { if(VIEW_NOW === 'editor' && RT === 'sabloane'){ if(PHONE()) openTool('sabloane'); const b = document.getElementById('tmBrand'); if(b && !PHONE()) b.focus({preventScroll:true}); } }, 450);
   setTimeout(() => toast(e.src === 'm' ? 'Șablonul e pe ambalaj. Îl personalizezi pas cu pas: începe cu numele firmei.' : 'Șablonul e pe ambalaj. Poți schimba culorile, mări sau muta sigla și adăuga textele tale.', 6500), 400);
 }

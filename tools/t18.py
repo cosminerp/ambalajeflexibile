@@ -40,7 +40,7 @@ async def main():
         await pg.fill('#clQ', ''); await pg.wait_for_timeout(900)
         await pg.click('.clr:has-text("Cofetăria Dulce")'); await pg.wait_for_timeout(600)
         await pg.click('[data-clnew]'); await pg.wait_for_timeout(900)
-        await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(1800)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1800)
         cid = await pg.evaluate("ELD.CUR.clientId"); check('proiectul nou e legat de client', cid and cid > 0, cid)
         await pg.evaluate("location.hash='#cerere'"); await pg.wait_for_timeout(2500)
         check('în bunul de tipar apare „Trimite clientului la aprobare”', await pg.is_visible('#apprOpen'))

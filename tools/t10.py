@@ -7,7 +7,7 @@ S=ROOT + '/shots/'
 async def main():
     async with async_playwright() as pw:
         b,pg,errs=await page(pw, 1440, 900)
-        await pg.click('[data-start="maieu"]'); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.querySelector('[data-mstart=maieu]').click()"); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=S+'a1_editor.png')
         # ghidaje + magnet
         await pg.click('#gridBtn'); await pg.wait_for_timeout(400)

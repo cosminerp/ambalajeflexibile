@@ -9,7 +9,7 @@ OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/shots'
 async def main():
     async with async_playwright() as pw:
         b,pg,errs=await run.page(pw)
-        await pg.click('[data-start="plic"]'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("document.querySelector('[data-mstart=plic]').click()"); await pg.wait_for_timeout(1200)
         for p, film in [('plic','alb'),('plic','negru'),('maieu','alb'),('banana','rosu'),('sac','alb'),('menajer','negru')]:
             await pg.evaluate(f"ELD.setProduct({{prod:'{p}', _from:ELD.S.prod}})"); await pg.wait_for_timeout(300)
             await pg.evaluate(f"(()=>{{ const S=ELD.S; if(ELD.CFG.products[S.prod].films.includes('{film}')) S.film='{film}'; ELD.changed(); }})()")

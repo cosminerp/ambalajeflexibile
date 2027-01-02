@@ -107,7 +107,7 @@ def routes(repo, html):
 
 
 async def edit(p, kind="maieu"):
-    await p.click(f'[data-start="{kind}"]')
+    await p.evaluate(f"document.querySelector('[data-mstart={kind}]').click()")
     await p.wait_for_function("() => location.hash==='#editor' && document.querySelector('#buyInfo').innerText.includes('lei')")
     await p.wait_for_timeout(1150)
 

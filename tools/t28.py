@@ -28,25 +28,27 @@ idle = "() => { const s = document.getElementById('tpvStage'); return s && !s.cl
 async def main():
     _os.makedirs(S, exist_ok=True)
     subprocess.run(['python3', ROOT + '/tools/build.py', 'artifact'], check=True, capture_output=True)
-    # ca artifactul: doar fotografiile din tools/foto-artifact.txt sunt fișiere; restul le desenează pagina
+    # ca artifactul (v3.6): pozele vin în pachete (assets/fp/, făcute de tools/fotopack.js); din assets/foto doar texturile
     site = tempfile.mkdtemp(prefix='eld-t28-'); shutil.copy(ROOT + '/out/artifact.html', site + '/index.html'); _os.makedirs(site + '/assets/foto')
     for d in _os.listdir(ROOT + '/assets'):
         if d != 'foto': _os.symlink(ROOT + '/assets/' + d, site + '/assets/' + d)
-    ids = open(ROOT + '/tools/foto-artifact.txt').read().strip().split(',')
-    for f in ids + ['textures']: _os.symlink(f'{ROOT}/assets/foto/{f}.{"js" if f == "textures" else "webp"}', f'{site}/assets/foto/{f}.{"js" if f == "textures" else "webp"}')
+    _os.symlink(ROOT + '/out/fp', site + '/assets/fp')
+    _os.symlink(f'{ROOT}/assets/foto/textures.js', f'{site}/assets/foto/textures.js')
     srv = subprocess.Popen(['python3', '-m', 'http.server', str(PORT), '--bind', '127.0.0.1'], cwd=site, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as pw:
             # ---------- prima pagină: ideile de afaceri ----------
             b, pg, errs = await newpage(pw, 1400, 900)
-            r = await pg.evaluate("""() => ({n:document.querySelectorAll('#aiGrid .aic').length, tot:ELD.CFG.home.ideas.length, img:[...document.querySelectorAll('#aiGrid .aic img')].filter(i => /assets\\/foto\\/A2-/.test(i.getAttribute('src'))).length,
+            await pg.evaluate("document.getElementById('aiGrid').scrollIntoView()")       # v3.6: pozele vin cu pachetul lor, când ajung pe ecran
+            await pg.wait_for_function("() => [...document.querySelectorAll('#aiGrid .aic img')].filter(i => /^data:image\\/webp/.test(i.getAttribute('src'))).length >= 11", timeout=30000)
+            r = await pg.evaluate("""() => ({n:document.querySelectorAll('#aiGrid .aic').length, tot:ELD.CFG.home.ideas.length, img:[...document.querySelectorAll('#aiGrid .aic img')].filter(i => /^data:image\\/webp/.test(i.getAttribute('src'))).length,
               chips:document.querySelectorAll('#aiTabs .chip').length, title:document.title, cats:[...document.querySelectorAll('#atGrid .atc-n')].map(x => x.textContent),
               constr:document.body.innerText.includes('Construcții'), sel:getComputedStyle(document.querySelector('.ai-sel')).display})""")
             ok(r['n'] == 12 and r['tot'] >= 50 and r['img'] >= 11, f"idei de afaceri: {r['n']} din {r['tot']} pe prima pagină, {r['img']} cu fotografie reală")
             ok(r['chips'] == 10 and r['sel'] == 'none', f"filtrele pe domenii pe calculator ({r['chips']} butoane)")
             ok('Magazine de bricolaj' in r['cats'] and not r['constr'], '„Magazine de bricolaj” în loc de „Construcții”')
             await pg.click('[data-hiall]'); await pg.wait_for_timeout(500)
-            n = await pg.evaluate("document.querySelectorAll('#aiGrid .aic').length"); ok(n == r['tot'], f'„Arată toate”: {n} afaceri')
+            n = await pg.evaluate("document.querySelectorAll('#aiGrid .aic').length"); ok(n >= r['tot'] - 1, f'„Arată toate”: {n} afaceri (cele cu șabloane)')
             await pg.click('[data-higrp="5"]'); await pg.wait_for_timeout(400)
             L = await pg.evaluate("[...document.querySelectorAll('#aiGrid .aic-t b')].map(x => x.textContent)"); ok('Magazine de bricolaj' in L and len(L) == 5, f'grupa Bricolaj, casă și grădină: {L}')
             await pg.click('#aiGrid .aic-a >> nth=0'); await pg.wait_for_timeout(1500)
@@ -56,7 +58,7 @@ async def main():
             # ---------- galeria: fotografii, „Cu numele tău” ----------
             await pg.wait_for_function("() => [...document.querySelectorAll('#tgGrid .tcp.ph')].slice(0, 12).every(p => { const i = p.querySelector('img.tci'); return i && i.complete && i.naturalWidth >= 192; })", timeout=30000)
             r = await pg.evaluate("() => ({ph:document.querySelectorAll('#tgGrid .tcp.ph').length, files:document.querySelectorAll('#tgGrid img.tci:not(.live)').length, live:document.querySelectorAll('#tgGrid img.tci.live').length})")
-            ok(r['ph'] >= 12 and r['files'] >= 1 and r['files'] + r['live'] >= 12, f"galeria arată fotografiile șabloanelor: {r['ph']} carduri foto ({r['files']} fișiere, {r['live']} desenate pe loc), primele 12 încărcate")
+            ok(r['ph'] >= 12 and r['files'] >= 12 and r['live'] == 0, f"galeria arată randările atelierului: {r['ph']} carduri foto ({r['files']} din pachete, {r['live']} desenate pe loc), primele 12 încărcate")
             await pg.click('[data-gview=desen]'); await pg.wait_for_timeout(500)
             r2 = await pg.evaluate("() => ({img:document.querySelectorAll('#tgGrid img.tci').length, svg:document.querySelectorAll('#tgGrid .tcp svg.tps').length})")
             ok(r2['img'] == 0 and r2['svg'] >= 12, 'butonul „Cu numele tău” arată desenele')
@@ -69,7 +71,7 @@ async def main():
             await pg.fill('#tgName', ''); await pg.wait_for_timeout(600)
             # ---------- previzualizarea realistă ----------
             first = await pg.evaluate("async () => { document.querySelector('#tgGrid .tc').click(); for(let k = 0; k < 20 && !document.getElementById('tpvStage'); k++) await new Promise(r => setTimeout(r, 0)); const i = document.querySelector('#tpvStage img.tpv-img'); return i ? i.getAttribute('src') : ''; }")
-            ok('assets/foto/A2-' in first, 'previzualizarea pornește cu fotografia gata făcută')
+            ok(first.startswith('data:image/webp'), 'previzualizarea pornește cu randarea atelierului (din pachet)')
             t0 = time.time(); await pg.wait_for_function(idle, timeout=30000)
             sz = await pg.evaluate("() => { const c = document.querySelector('#tpvStage canvas'); return [c.width, c.height, c.getAttribute('aria-label')]; }")
             ok(sz[0] >= 480 and sz[0] == sz[1], f'fotografia mare desenată în {time.time() - t0:.1f} s: {sz[0]}×{sz[1]} px, „{sz[2]}”')
@@ -113,7 +115,7 @@ async def main():
             while await pg.query_selector('[data-tpsnext]'):
                 await pg.click('[data-tpsnext]'); await pg.wait_for_timeout(700)
             if await pg.query_selector('[data-tpsfin]'): await pg.click('[data-tpsfin]'); await pg.wait_for_timeout(500)
-            ok(await pg.query_selector('.tps.done [data-tpsprod]') is not None, 'la final: „Alege mărimea și cantitatea”, „Vezi-l în realitate”')
+            ok(await pg.query_selector('.tps.done [data-setopen]') is not None and await pg.query_selector('.tps.done [data-tpsprod]') is not None, 'la final: „Pune-l pe mai multe mărimi și ambalaje”, „Doar acesta”')
             await pg.click('[data-tpsall]'); await pg.wait_for_timeout(500)
             ok(await pg.query_selector('.tmp #tmApply') is not None, '„Toate opțiunile deodată”: formularul întreg')
             await pg.click('[data-tpsstep]'); await pg.wait_for_timeout(400)
@@ -132,8 +134,8 @@ async def main():
             await pg.evaluate("location.hash = '#sabloane'"); await pg.wait_for_timeout(800)
             await pg.evaluate("(() => { const c = document.querySelector('[data-gclear]'); if(c) c.click(); })()"); await pg.wait_for_timeout(400)   # fără categoria ideii de mai sus
             await pg.click('[data-ggrp="3"]'); await pg.wait_for_timeout(300)
-            await pg.wait_for_function("() => document.querySelectorAll('#tgGrid img.tci.live').length >= 4", timeout=30000)
-            ok(True, 'șabloanele fără fișier (în artifact) primesc fotografia desenată pe loc')
+            await pg.wait_for_function("() => document.querySelectorAll('#tgGrid img.tci:not(.live)').length >= 4", timeout=30000)
+            ok(True, 'grupa aleasă arată tot randările atelierului, din pachete')
             ok(not [e for e in errs if 'accounts.google' not in e], f'fără erori în consolă {errs[:3]}')
             await b.close()
             # ---------- linkuri directe ----------

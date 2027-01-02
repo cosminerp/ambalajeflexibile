@@ -403,7 +403,7 @@ if($tab === 'preturi'){
 }
 
 /* ---------- galeria de modele: colecțiile pe produs, codurile ascunse, modelele Electric (SVG curățat) ---------- */
-function tplCfg(): array { $C = cfg(); return array_merge(['on' => 1, 'off' => [], 'hide' => [], 'own' => []], (array)($C['tpl'] ?? [])); }
+function tplCfg(): array { $C = cfg(); return array_merge(['on' => 1, 'off' => ['c:plic', 'c:maieu', 'c:banana', 'c:sac', 'c:menajer', 'c:snur'], 'hide' => [], 'own' => []], (array)($C['tpl'] ?? [])); }
 function homeCfg(): array { $C = cfg(); return array_merge(['h1a' => 'Tu îl creezi.', 'h1b' => 'Noi îl fabricăm.', 'sub' => 'Îl tipărim în fabrica noastră din Vrancea.', 'cats' => [], 'ideas' => [], 'igrp' => []], (array)($C['home'] ?? [])); }
 /* codul unui șablon (ca în galerie: A2-SM-0012 ilustrat, SM-001 siglă, E… șablon Electric) → cheia din aplicație */
 function tplKey(string $v): string { $v = strtoupper(trim($v)); if(preg_match('/^[MCO]:/', $v)) $v = substr($v, 2);
