@@ -48,6 +48,7 @@ def demo(repo, folder):
     assets = repo/"assets"
     imgs = {}
     for f in assets.rglob("*"):
+        if f.parent.name in ("foto", "social"): continue      # v3.5: fotografiile șabloanelor și imaginile pentru rețele nu intră în varianta demo (ca în build.py)
         if f.is_file() and f.suffix.lower() == ".js" and f.parent.name == "tpl":
             t = f.read_text(encoding="utf-8"); imgs[f.relative_to(assets).with_suffix("").as_posix()] = "data:application/gzip;base64," + t[t.index('"')+1:t.rindex('"')]
         elif f.is_file() and f.suffix.lower() in {".webp", ".png"}:
@@ -59,7 +60,7 @@ def demo(repo, folder):
         "__ICONS__": read("src/icons.json").replace("</",r"<\/"),
         "__IMG__": json.dumps(imgs).replace("</",r"<\/"),
         "__GEO__": read("assets/r/geo.json"),
-        **({"__MOTOR__": read("src/vendor/ambalab2.js").replace("</script", r"<\/script")} if (repo/"src/vendor/ambalab2.js").is_file() else {}),
+        **({"__MOTOR__": (read("src/vendor/ambalab2.js") + "\n" + (read("src/vendor/photo.js") if (repo/"src/vendor/photo.js").is_file() else "")).replace("</script", r"<\/script")} if (repo/"src/vendor/ambalab2.js").is_file() else {}),
         **({"__LOGO__": read("src/logo.svg")} if (repo/"src/logo.svg").is_file() else {}),
         "__APP__": "\n".join(read("src/"+name+".js") for name in ORDINE.split()),
     }.items():

@@ -1,4 +1,4 @@
-ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.4
+ELECTRIC · AMBALAB, DESIGNERUL DE AMBALAJE · v3.5
 =================================================
 
 Ce este
@@ -7,6 +7,30 @@ Modulul în care clientul își personalizează plicuri de curier, sacoșe maieu
 încarcă logo-ul, scrie texte, folosește șabloane, vede prețul pe loc, semnează online bunul de tipar și plătește,
 iar comanda de clișee și livrarea pornesc singure. Distribuitorii și echipa de vânzări Electric își țin clienții și
 proiectele în cont și trimit bunul de tipar clientului final la aprobare, printr-o legătură fără prețuri.
+
+Ce e nou în v3.5
+----------------
+- Fotografiile celor 7.000 de șabloane (assets/foto/, 384 px) și previzualizarea realistă la rezoluție mare, desenată
+  în browserul clientului (în mână sau în magazin, pe masă); texturile (assets/foto/textures.js, ~6 MB) se încarcă o
+  singură dată, la prima poză mare. Tot folderul assets/foto se urcă împreună cu restul fișierelor din assets.
+  Când clientul își scrie numele firmei în galerie, fotografiile șabloanelor se desenează din nou, cu numele lui.
+- Prima pagină: „Idei pentru fiecare afacere” (52 de afaceri, 9 grupe). Administrare → Șabloane → Prima pagină are
+  tabelul „Idei pentru fiecare afacere”: numele, grupa, produsul din poză, domeniile, codul șablonului din poză, ordinea.
+- „Magazine de bricolaj” în loc de „Construcții”.
+- În editor, șablonul se personalizează pas cu pas (numele, sloganul, ilustrația, culorile, scrisul, versoul).
+- SEO și rețele sociale. Prima pagină se servește prin index.php (index.tpl.html rămâne alături, nu se deschide direct):
+  etichetele pentru Google și pentru previzualizarea linkurilor pe Facebook, WhatsApp, LinkedIn au adresa completă a
+  site-ului. Adresa se ia din Administrare → Setări → „Adresa designerului” (recomandat: completați-o) sau din
+  config.php (site_url); altfel din cerere.
+  Pagini noi: afaceri.php (toate ideile) și afaceri.php?a=brutarii etc. (de indexat), sablon.php?id=A2-SB-0004 (linkul
+  de trimis al unui șablon; nu se indexează), sitemap.xml și robots.txt (prin .htaccess, cu mod_rewrite; fără el:
+  sitemap.php și robots.php). Trimiteți sitemap-ul în Google Search Console după publicare. Dacă designerul stă
+  într-un subfolder (de ex. electricsrl.ro/designer-ambalaje/), motoarele de căutare citesc doar robots.txt-ul de la
+  rădăcina domeniului: adăugați acolo rândul „Sitemap: https://…/designer-ambalaje/sitemap.php”.
+  Pentru imaginea șablonului pe rețele, sablon.php?img=… o convertește în JPG cu GD (dacă serverul are WebP în GD) și o
+  păstrează în folderul de date (cache-social/).
+- Fișiere noi la rădăcină: index.php, index.tpl.html, seo.php, afaceri.php, sablon.php, sitemap.php, robots.php,
+  manifest.webmanifest; api/seo-index.json; assets/foto/, assets/social/. .htaccess are DirectoryIndex index.php.
 
 Ce e nou în v3.4
 ----------------

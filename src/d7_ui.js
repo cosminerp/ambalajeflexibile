@@ -274,7 +274,7 @@ const CART_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 /* ===================== EDITOR: UNELTELE ȘI PANOUL UNEALTEI ===================== */
 let RT = 'logo', GTAB = 'forme';
 const KNAME = {text:'Text', shape:'Formă', icon:'Iconiță', logo:'Siglă', qr:'Cod QR', vec:'Siglă', photo:'Imagine', legal:'Banda legală'};
-const RTN = {logo:'Sigla ta', text:'Text', sabloane:'Modele', grafica:'Grafică', culori:'Culori de tipar', straturi:'Straturi', ajutor:'Ajutor', altele:'Altele'};
+const RTN = {logo:'Sigla ta', text:'Text', sabloane:'Șabloane', grafica:'Grafică', culori:'Culori de tipar', straturi:'Straturi', ajutor:'Ajutor', altele:'Altele'};
 const RAIL = [['logo','Logo','img'],['text','Text','text'],['sabloane','Șabloane','tpl'],['grafica','Grafică','graf'],['culori','Culori','cul'],['straturi','Straturi','layers']];
 function objName(o){ if(o.kind === 'text'){ const t = String(o.text || '').replace(/\s+/g, ' ').trim(); return t.length > 28 ? t.slice(0, 27).trimEnd() + '…' : (t || 'Text'); } if(o.kind === 'logo') return 'Siglă ' + (S.brand.name || ''); if(o.meta && o.meta.src) return o.meta.src; if(o.kind === 'icon') return 'Iconiță ' + ((ICONS.find(i => i.n === o.meta?.icon) || {}).l || ''); return KNAME[o.kind] || 'Element'; }
 const isSample = o => !!(o && o.meta && o.meta.sample);
@@ -491,6 +491,7 @@ function changed(fast){ if(typeof refreshMini === 'function') refreshMini();
     if(!typing('#pRight')){ if(cv().getActiveObject() || RT === 'culori') refreshCtx(); renderLayers(); }
     refreshPrice();
     saveCur();
+    if(VIEW_NOW === 'editor' && typeof seoTitle === 'function') seoTitle('editor');
   }, fast ? 260 : 50);
 }
 function showChecks(){
@@ -507,12 +508,13 @@ function pairCanvas(a, b){
 }
 async function renderPreview(){
   const P = CFG.products[S.prod], g = geo(), pl = plateList(), r = PRICE || calcLocal(jobSpec()), seq = ++PVSEQ;
-  const views = P.kind === 'folie' ? [['f','Rola și folia desfăcută']] : [['fb','Față și verso'], ['f','Față'], ['b', 'Verso'], ['sheet', 'Fișă tehnică']];
+  const rv = realOk() && TFAM.includes(S.prod) && P.kind !== 'folie' ? [['real', 'În realitate'], ['masa', 'Pe masă']] : [];
+  const views = P.kind === 'folie' ? [['f','Rola și folia desfăcută']] : [['fb','Față și verso'], ...rv, ['f','Față'], ['b', 'Verso'], ['sheet', 'Fișă tehnică']];
   if(!views.some(v => v[0] === PVVIEW)) PVVIEW = views[0][0];
   if(PVMODE === 'color') PVMODE = 'studio';
   const bg = PVMODE === 'white' ? '<div class="white"></div>' : '';
   $('pvScene').innerHTML = `<div class="scene">${bg}<div class="pvimg" id="pvImg"><div class="spin">Randăm ambalajul…</div></div>
-    <div class="sw2">${views.map(([k,n]) => `<button type="button" data-pvv="${k}" aria-pressed="${PVVIEW===k}">${n}</button>`).join('')}<span class="sep"></span><button type="button" data-pvd aria-pressed="${PVDIMS}">Cote</button><span class="sep"></span><button type="button" data-pv="studio" aria-pressed="${PVMODE==='studio'}">Fundal studio</button><button type="button" data-pv="white" aria-pressed="${PVMODE==='white'}">Fundal alb</button></div></div>`;
+    <div class="sw2">${views.map(([k,n]) => `<button type="button" data-pvv="${k}" aria-pressed="${PVVIEW===k}">${n}</button>`).join('')}${PVVIEW === 'real' || PVVIEW === 'masa' ? '' : `<span class="sep"></span><button type="button" data-pvd aria-pressed="${PVDIMS}">Cote</button><span class="sep"></span><button type="button" data-pv="studio" aria-pressed="${PVMODE==='studio'}">Fundal studio</button><button type="button" data-pv="white" aria-pressed="${PVMODE==='white'}">Fundal alb</button>`}</div></div>`;
   const files = [];
   for(const k of printSides()) C[k].getObjects().forEach(o => { if(o.meta && o.meta.src) files.push([o.meta.src, o.kind === 'photo' ? 'Fotografie' : 'Logo']); });
   $('pvInfo').innerHTML = `<div class="ch"><h3>${esc(S.name)}</h3><span class="badge n">${esc(CUR.id || 'nou')}</span></div><div class="cb">
@@ -524,6 +526,16 @@ async function renderPreview(){
     <button type="button" class="cta" style="width:100%;justify-content:center" data-go="cerere" ${lastChecks.some(c => c.l === 'e') ? 'disabled' : ''}>Verifică și comandă</button>
     <p class="muted" style="margin:6px 0 0;text-align:center">Transportul și codul de reducere le vezi la pasul următor.</p></div>`;
   const box = $('pvImg'), two = PVVIEW === 'fb', hpx = Math.min(1100, Math.max(520, (box.clientHeight || 600) * (two ? 1.3 : 1.6)));
+  if(PVVIEW === 'real' || PVVIEW === 'masa'){                                     // fotografia designului: în mână / în magazin, ori pe masă
+    box.innerHTML = `<div class="spin">${globalThis.AMBALAB_REELS ? 'Se desenează fotografia…' : 'Se încarcă fotografiile (o singură dată)…'}</div>`;
+    try{
+      const cv = await realDesignPhoto(PVVIEW === 'masa' ? 'masa' : 'ctx', 'f', Math.min(1254, Math.max(600, Math.round((box.clientWidth || 700) * Math.min(2, devicePixelRatio || 1)))));
+      if(seq !== PVSEQ) return;
+      box.innerHTML = ''; cv.className = 'bagcv foto'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `Fotografie simulată: ${S.name}`); box.appendChild(cv);
+      box.insertAdjacentHTML('beforeend', '<p class="pvnote">Simulare fotografică a feței, pe folia aleasă. Culorile exacte le confirmi în bunul de tipar.</p>');
+    }catch(er){ if(seq === PVSEQ) box.innerHTML = `<p class="pvnote">${esc(er.message || 'Fotografia nu s-a putut desena.')}</p>`; }
+    return;
+  }
   if(PVVIEW === 'sheet'){                                                          // desenul tehnic al produsului, cu grafica reală
     const sh = sheetSvg(curSheet());
     box.innerHTML = `<div class="sheetv">${sh.svg}<p class="sheetn">Fișa tehnică o descarci la final, împreună cu bunul de tipar, după ce termini designul.</p></div>`; return;

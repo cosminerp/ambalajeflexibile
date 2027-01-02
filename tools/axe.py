@@ -22,12 +22,17 @@ async def main():
         # v3.4: meniul Ambalaje din antet, categoriile de șabloane (după încărcarea siglelor), galeria pe o categorie
         await pg.click('#hAmb'); await pg.wait_for_timeout(300); await axe(pg, 'meniul-ambalaje', res); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
         await pg.evaluate("document.getElementById('atGrid').scrollIntoView()"); await pg.wait_for_timeout(1500); await axe(pg, 'start-sabloane', res, '#hmodele')
+        await pg.evaluate("document.getElementById('idei').scrollIntoView()"); await pg.wait_for_timeout(1200); await axe(pg, 'start-idei', res, '#idei')   # v3.5
         await pg.click('.atc-a[data-hcat="cofetarie"]'); await pg.wait_for_timeout(1500); await axe(pg, 'sabloane-categorie', res)
         # v3.3: galeria de modele, previzualizarea, modelul în editor și generatorul de siglă
         await pg.evaluate("location.hash='#modele-maieu'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele', res)
         await pg.click('#tgGrid .tc'); await pg.wait_for_timeout(700); await axe(pg, 'modele-previzualizare', res, '#dlg')
         await pg.click('[data-tedit]'); await pg.wait_for_timeout(2600)
         await pg.click('#rail [data-rt="sabloane"]'); await pg.wait_for_timeout(600); await axe(pg, 'editor-modelul-ales', res)
+        for _ in range(2): await pg.click('[data-tpsnext]'); await pg.wait_for_timeout(700)
+        await axe(pg, 'editor-pas-ilustratie', res)                                       # v3.5: șablonul pas cu pas
+        await pg.click('[data-tpsnext]'); await pg.wait_for_timeout(600); await pg.click('[data-tpsnext]'); await pg.wait_for_timeout(700); await axe(pg, 'editor-pas-scris', res)
+        if await pg.query_selector('.ted-sw:not([open]) > summary'): await pg.click('.ted-sw > summary'); await pg.wait_for_timeout(300)   # v3.5: „Alege alt șablon”
         await pg.click('[data-lgen]'); await pg.wait_for_timeout(900); await axe(pg, 'generator-sigla', res, '#dlg'); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
         await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor', res)
@@ -52,6 +57,7 @@ async def main():
         await axe(pg, 'start-telefon', res)
         await pg.click('#burger'); await pg.wait_for_timeout(300); await axe(pg, 'meniul-telefon', res); await pg.click('#burger'); await pg.wait_for_timeout(200)
         await pg.evaluate("location.hash='#modele-plic'"); await pg.wait_for_timeout(1500); await axe(pg, 'modele-telefon', res)
+        await pg.click('#tgFd summary'); await pg.wait_for_timeout(400); await axe(pg, 'modele-telefon-filtre', res)
         await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
         await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200); await axe(pg, 'editor-telefon', res)
         await pg.click('#msumLogo'); await pg.wait_for_timeout(800); await axe(pg, 'editor-telefon-foaie-logo', res)

@@ -46,6 +46,8 @@ async def main():
         ok(st['view'] == '#editor' and st['prod'] == 'banana' and st['tpl'], 'modelul s-a deschis în editor pe sacoșa banană')
         ok(st['brand'] == 'Brutăria Ana', 'numele clientului e pe ambalaj, ca text editabil')
         await pg.evaluate("document.querySelector('#rail [data-rt=sabloane]').click()"); await pg.wait_for_timeout(500)
+        ok(await pg.query_selector('.tps #tmBrand') is not None, 'v3.5: panoul pornește cu pașii ghidați (numele firmei)')
+        await pg.click('[data-tpsall]'); await pg.wait_for_timeout(500)                 # formularul întreg: „Toate opțiunile deodată”
         await pg.fill('#tmBrand', 'Cuptorul Anei'); await pg.select_option('#tmFont', '2')
         await pg.click('#tmApply'); await pg.wait_for_timeout(2500)
         st2 = await pg.evaluate("""() => { const o = ELD.C.f.getObjects().find(x => x.meta && x.meta.tpl && x.meta.tpl.r === 'marca'); return {t:o && o.text, f:o && o.fontFamily, name:ELD.S.name}; }""")

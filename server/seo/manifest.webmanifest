@@ -1,0 +1,16 @@
+{
+  "name": "Ambalab · designerul de ambalaje Electric",
+  "short_name": "Ambalab",
+  "description": "Ambalaje personalizate online: plicuri de curierat, sacoșe, saci, colțare și folie imprimată, fabricate în România de Electric.",
+  "lang": "ro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4b0fe0",
+  "icons": [
+    {"src": "assets/social/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "assets/social/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "assets/social/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

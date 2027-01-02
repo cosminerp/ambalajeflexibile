@@ -34,6 +34,8 @@ async function route(){
   const h = location.hash.replace('#','') || 'alege';
   let [v, n] = h.split(/-(.+)/);
   if(v === 'sabloane') v = 'modele';                                               // #sabloane (numele din antet) = galeria
+  let deep = null;                                                                 // v3.5: linkuri directe: #sablon-A2-SB-0004 (șablonul deschis), #idee-brutarii (afacerea)
+  if(v === 'sablon' || v === 'idee'){ deep = {t:v, a:String(n || '').slice(0, 40)}; v = 'modele'; n = ''; }
   const view = VIEWS.includes(v) ? v : 'alege';
   if(view === 'modele' && !tplOn()){ location.hash = '#alege'; return; }
   for(const x of VIEWS) $('v-'+x).hidden = x !== view;
@@ -47,7 +49,13 @@ async function route(){
   $('nav').classList.remove('open'); $('burger').setAttribute('aria-expanded', 'false');
   if(!ROOT.dataset.embed) window.scrollTo(0, 0);
   if(view === 'alege') renderAlege();
-  if(view === 'modele') renderModele(n);
+  if(view === 'modele'){
+    if(deep && deep.t === 'idee'){ const c = hcatById('i-' + deep.a) || hcatById(deep.a); if(c) Object.assign(GAL, {cat:c.id, prod:c.prod, q:'', grp:-1, sec:'', src:'', n:0, fav:false}); }
+    let te = null;
+    if(deep && deep.t === 'sablon'){ const id = deep.a.toUpperCase(); te = /^A2-/.test(id) ? tplEntry('m:' + id) : (await tplEntryAsync('c:' + id) || tplEntry('o:' + deep.a)); if(te && tplAllProds().includes(te.prod)) GAL.prod = te.prod; }
+    renderModele(n);
+    if(te){ tplPreview(te); } else if(deep && deep.t === 'sablon') toast('Șablonul din link nu mai este în galerie. Alege altul de aici.');
+  }
   if(view === 'editor'){ requestAnimationFrame(() => { layoutPanes(); cv().renderAll(); }); }
   if(view === 'preview') renderPreview();
   if(view === 'cerere'){ if(!S.prod){ location.hash = '#editor'; return; } renderCerere(); }       // semnătura și acordurile țin de revizie (ensureProof)
@@ -56,6 +64,7 @@ async function route(){
   if(view === 'aprobare') renderAprobare(n);
   if(view === 'cos') renderCos();
   if(view === 'grup') renderGrup(n);
+  seoTitle(view);
   if(view !== 'cerere' && view !== 'cos' && view !== 'grup' && view !== 'editor') CR.cart = false;
   if(['oferta','plata','comanda','alege','grup'].includes(view)) refreshProjN();             // „Comenzile mele” apare după prima comandă
   if(view === 'oferta' || view === 'plata' || view === 'comanda'){
@@ -67,6 +76,18 @@ async function route(){
   }
 }
 addEventListener('hashchange', route);
+/* titlul și descrierea paginii după ecran (filele browserului, istoricul, motoarele de căutare care rulează pagina) */
+const SEO0 = {t:document.title, d:(document.querySelector('meta[name=description]') || {}).content || ''};
+function seoTitle(view){
+  const md = document.querySelector('meta[name=description]');
+  let t = SEO0.t, d = SEO0.d;
+  if(view === 'modele'){ const c = GAL.cat && hcatById(GAL.cat); t = c ? `Șabloane de ambalaje pentru ${c.n.toLowerCase()} · Ambalab` : `Șabloane editabile: ${(GPN[GAL.prod] || 'ambalaje').toLowerCase()} · Ambalab`;
+    d = c ? `Șabloane gata desenate pentru ${c.n.toLowerCase()}: le personalizezi cu numele firmei, sigla și culorile tale și vezi prețul pe loc.` : `Peste 7.000 de șabloane editabile pentru ambalaje personalizate, grupate pe afaceri. Le personalizezi pas cu pas și vezi prețul pe loc.`; }
+  else if(view === 'editor') t = `${S.name || 'Ambalajul tău'} · Designer Ambalab`;
+  else if(view === 'preview') t = `Previzualizare: ${S.name || 'ambalajul tău'} · Ambalab`;
+  else if(view !== 'alege'){ const c = $('crumbT').textContent; if(c) t = `${c} · Ambalab`; }
+  document.title = t; if(md) md.content = d;
+}
 
 /* ===================== PROIECTE: nou, deschide, duplică ===================== */
 /* numele proiectului urmează produsul până când clientul îl schimbă */
@@ -418,7 +439,7 @@ const sheetOn = () => $('edgrid').dataset.sheet === 'on';
 function sheetTitle(){
   const t = $('sheetT'); if(!t) return;
   const o = cv().getActiveObject(), m = $('edgrid').dataset.mtab;
-  t.textContent = m === 'produs' ? 'Produs și preț' : o ? (o.type === 'activeSelection' ? 'Elemente selectate' : `${KNAME[o.kind] || 'Element'} pe ${S.side === 'f' ? 'față' : 'verso'}`) : (RTN[RT] || 'Unelte');
+  t.textContent = m === 'produs' ? 'Produs și preț' : o ? (o.type === 'activeSelection' ? 'Elemente selectate' : `${KNAME[o.kind] || 'Element'} pe ${S.side === 'f' ? 'față' : 'verso'}`) : (RT === 'sabloane' && S.tpl && S.tpl[S.side] && !TPS.all ? 'Șablonul tău' : RTN[RT] || 'Unelte');
 }
 function setSheet(on){
   $('edgrid').dataset.sheet = on ? 'on' : 'off'; document.documentElement.classList.toggle('eld-lock', !!on && PHONE());
@@ -774,6 +795,6 @@ async function start(hot){
   if(pq) toast({ok:'Mulțumim! Plata a fost confirmată de bancă.', anulata:'Plata a fost anulată. Comanda rămâne înregistrată și o poți plăti din „Coșul meu”.', neconfirmata:'Banca nu a confirmat încă plata. Dacă suma a fost retrasă, te anunțăm pe e-mail imediat ce primim confirmarea.'}[pq] || '');
   if(pq || new URLSearchParams(location.search).get('cont')) history.replaceState(null, '', location.pathname + location.hash);
 }
-window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }, hcatPick, hcatById, favSet, galSearch, galCat, renderHome};
+window.ELD = {batPdf:async () => { readCerere(); if(!BATBASE) BATBASE = await batBase(); return batPdf(batWithSig(BATBASE, batWho())); }, batData, proofLabel, techSvg, get SIG(){ return SIG; }, get PROOF(){ return PROOF; }, renderMock, sideObjs, setCustomFilm, get C(){ return C; }, get S(){ return S; }, get CFG(){ return CFG; }, get CUR(){ return CUR; }, get checks(){ return lastChecks; }, plateList, DB, calc:(q) => calc(q, plateList()), jobSpec, changed, renderLeft, versoDelta, filmFor, VIEW:() => VIEW, photoSrcPx, photoDpi, rasterDpi, prodPhotoSeps, clearProdSeps, setView, get VWM(){ return VWM; }, copyToOther, setProduct, geo, shape, place, mkText, newProject, setSide, fitView, cardImg, sheetSvg, sheetSpec, curSheet, prodSheet, tplList, tplEntry, tplEntryAsync, tplConLoad, tplOpen, tplUseHere, tplRegen, tplMotorList, tplTotal, tplProdSvg, get TP(){ return TP; }, get GAL(){ return GAL; }, hcatPick, hcatById, favSet, galSearch, galCat, renderHome, get LIVE(){ return LIVE; }, get REAL(){ return REAL; }, liveScan, fotoOk, hasFotoFile, realOk};
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
 }

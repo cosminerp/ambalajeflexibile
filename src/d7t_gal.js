@@ -1,7 +1,7 @@
 /* ===================== GALERIA DE ȘABLOANE =====================
    Pagina #sabloane (pe produse, domenii, număr de culori, tip, categoria de pe prima pagină și favorite),
    unealta Șabloane din editor, panoul „Șablonul ales” și generatorul de siglă. */
-const GAL = {prod:'', grp:-1, sec:'', n:0, src:'', q:'', cat:'', fav:false, sort:'rec', shown:0, list:[]};
+const GAL = {prod:'', grp:-1, sec:'', n:0, src:'', q:'', cat:'', fav:false, sort:'rec', shown:0, list:[], view:'foto', viewSet:false};
 const GPN = {plic:'Plicuri de curierat', maieu:'Sacoșe maiou', banana:'Sacoșe banană', sac:'Saci', menajer:'Saci menajeri', snur:'Saci cu șnur', folie:'Folie la rolă', coltar:'Colțare fast-food'};
 const GPS = {plic:'Plicuri', maieu:'Maiou', banana:'Banană', sac:'Saci', menajer:'Menajeri', snur:'Cu șnur', folie:'Folie', coltar:'Colțare'};
 const GSRC = {m:'Ilustrate', c:'Sigle', o:'Șabloane Electric'};
@@ -12,10 +12,14 @@ const gal$ = id => document.getElementById(id);
 const tplColDots = e => `<i class="tcd" aria-hidden="true">${(e.colors || []).slice(0, 6).map(c => `<span style="background:${esc(c)}"></span>`).join('')}</i>`;
 const tplCap = e => e.src === 'm' && TP.name ? TP.name : e.brand;
 function tplCard(e, cls = '', fav = false){
-  const lbl = `${tplCap(e)}, ${e.sec}, ${culTxt(e.n || 1)}`;
-  const b = `<button type="button" class="tc ${cls}" data-tk="${esc(e.k)}" aria-label="${esc(lbl)}" style="--t:${esc(tint(e))}"><span class="tcp">${tplProdSvg(e)}${tplColDots(e)}</span><span class="tcm"><b>${esc(tplCap(e))}</b><small>${esc(e.sec)}</small></span></button>`;
-  return fav ? `<div class="tcw">${b}<button type="button" class="tfv" data-fav="${esc(e.k)}" aria-pressed="${favSet().has(e.k)}" aria-label="Favorit: ${esc(tplCap(e))}">${svgI('heart', 18)}</button></div>` : b;
+  const ph = cls !== 'ed' && galFoto(e), cap = tplCap(e);
+  const lbl = `${cap}, ${e.sec}, ${culTxt(e.n || 1)}`;
+  const art = ph ? cardFoto(e) : tplProdSvg(e);
+  const b = `<button type="button" class="tc ${cls}" data-tk="${esc(e.k)}" aria-label="${esc(lbl)}" style="--t:${esc(tint(e))}"><span class="tcp${ph ? ' ph' : ''}">${art}${tplColDots(e)}</span><span class="tcm"><b>${esc(cap)}</b><small>${esc(e.sec)}</small></span></button>`;
+  return fav ? `<div class="tcw">${b}<button type="button" class="tfv" data-fav="${esc(e.k)}" aria-pressed="${favSet().has(e.k)}" aria-label="Favorit: ${esc(cap)}">${svgI('heart', 18)}</button></div>` : b;
 }
+/* fotografia „în context” a șablonului (fișierul din loturile atelierului sau desenată pe loc, cu numele clientului) sau desenul lui */
+const galFoto = e => GAL.view !== 'desen' && fotoOk(e);
 /* o siluetă mică a produsului, pentru file */
 function prodGlyph(prod){
   const P = CFG.products[prod]; if(!P) return '';
@@ -23,7 +27,7 @@ function prodGlyph(prod){
   return `<svg class="pg" viewBox="${-p} ${-p} ${W + 2*p} ${H + 2*p}" aria-hidden="true" focusable="false"><path d="${g.path}${(g.holes || []).length ? ' ' + g.holes.join(' ') : ''}" fill-rule="evenodd" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="${Math.max(W, H)/22}" stroke-linejoin="round"/></svg>`;
 }
 function galFiltered(){
-  const q = GAL.q.trim(), st = qStems(q), cat = GAL.cat && hcatById(GAL.cat), cs = cat && cat.secs && cat.secs.length ? new Set(cat.secs) : null, fv = GAL.fav ? favSet() : null;
+  const q = GAL.q.trim(), st = qStems(q), cat = GAL.cat && hcatById(GAL.cat), cs = cat && cat.secs && cat.secs.length ? new Set(cat.secs.map(secN)) : null, fv = GAL.fav ? favSet() : null;
   let L = tplList(GAL.prod).filter(e => (GAL.grp < 0 || e.grp === GAL.grp) && (!GAL.sec || e.sec === GAL.sec) && (!GAL.src || e.src === GAL.src)
     && (!GAL.n || (GAL.n >= 5 ? e.n >= 5 : e.n === GAL.n)) && (!cs || cs.has(e.sec)) && (!fv || fv.has(e.k)) && tplMatch(e, st));
   if(GAL.sort === 'min') L = L.slice().sort((a, b) => a.n - b.n);
@@ -44,7 +48,7 @@ function galShell(){
   el.innerHTML = `<div class="tg">
   <div class="tg-hd"><div class="wrap tg-hdi">
     <div class="tg-t"><h1>Șabloane gata de personalizat</h1><p id="tgSub"></p></div>
-    <div class="tg-you"><label class="fl">Numele firmei tale<input id="tgName" class="in" maxlength="40" autocomplete="organization" placeholder="ex. Brutăria Ana"></label><label class="fl">Sloganul<input id="tgLine" class="in" maxlength="60" placeholder="ex. Pâine caldă, zi de zi"></label><p class="small">Le vezi pe șabloanele ilustrate; la editare rămân ale tale.</p></div>
+    <details class="tg-you" id="tgYou" ${GMQ.matches ? '' : 'open'}><summary>${svgI('edit', 18)}Vezi șabloanele cu numele firmei tale</summary><div class="tg-youi"><label class="fl">Numele firmei tale<input id="tgName" class="in" maxlength="40" autocomplete="organization" placeholder="ex. Brutăria Ana"></label><label class="fl">Sloganul<input id="tgLine" class="in" maxlength="60" placeholder="ex. Pâine caldă, zi de zi"></label><p class="small">Le vezi pe șabloanele ilustrate; la editare rămân ale tale.</p></div></details>
   </div></div>
   <div class="tg-tabsw"><div class="wrap"><div class="tg-tabs" id="tgTabs" role="tablist" aria-label="Produsul"></div></div></div>
   <div class="wrap tg-body">
@@ -53,6 +57,9 @@ function galShell(){
   </div></div>`;
 }
 let GIO = null;
+/* pe telefon și tabletă, numele firmei și filtrele stau strânse (se deschid la cerere), ca șabloanele să apară din primul ecran */
+const GMQ = matchMedia('(max-width:900px)');
+GMQ.addEventListener?.('change', () => { for(const id of ['tgYou', 'tgFd']){ const d = gal$(id); if(d) d.open = !GMQ.matches; } });
 function renderModele(param){
   galShell();
   const prods = tplAllProds();
@@ -66,25 +73,29 @@ function renderModele(param){
 }
 function galRender(){
   const all = tplList(GAL.prod), cnt = galCounts(all);
-  gal$('tgTabs').innerHTML = tplAllProds().map(p => `<button type="button" role="tab" class="tg-tab" data-gprod="${p}" aria-selected="${p === GAL.prod}">${prodGlyph(p)}<span><b>${esc(GPN[p] || p)}</b><small>${ni(tplCount(p))} șabloane</small></span></button>`).join('');
+  gal$('tgTabs').innerHTML = tplAllProds().map(p => `<button type="button" role="tab" class="tg-tab" data-gprod="${p}" aria-selected="${p === GAL.prod}" aria-label="${esc(GPN[p] || p)}, ${ni(tplCount(p))} șabloane">${prodGlyph(p)}<span><b class="tl">${esc(GPN[p] || p)}</b><b class="ts">${esc(GPS[p] || p)}</b><small>${ni(tplCount(p))} șabloane</small></span></button>`).join('');
+  const fdOpen = gal$('tgFd') ? gal$('tgFd').open : !GMQ.matches, nAct = (GAL.grp >= 0) + !!GAL.n + !!GAL.src;
   const L = galFiltered(); GAL.list = L; GAL.shown = 0;
   const grpRows = TGRP.map(([n], i) => [i, n]).concat(cnt.g.has(TGRP.length) ? [[TGRP.length, 'Altele']] : []).filter(([i]) => cnt.g.get(i));
   const secs = GAL.grp >= 0 ? [...cnt.s.entries()].filter(([s]) => grpOf(s) === GAL.grp).sort((a, b) => a[0].localeCompare(b[0], 'ro')) : [];
   const nfav = tplList(GAL.prod).filter(e => favSet().has(e.k)).length;
   gal$('tgSide').innerHTML = `<label class="tg-q"><span class="sr">Caută</span>${svgI('search', 18)}<input id="tgQ" class="in" type="search" placeholder="Caută: brutărie, florărie…" value="${esc(GAL.q)}"></label>
     <div class="tg-chips tg-favs"><button type="button" class="chip" data-gfav="1" aria-pressed="${GAL.fav}">${svgI('heart', 16)}Favorite <small>${nfav}</small></button></div>
+    <details class="tg-fd" id="tgFd" ${fdOpen ? 'open' : ''}><summary>${svgI('filter', 18)}Filtre: domeniul, culorile, tipul${nAct ? ` <span class="tg-fn">${nAct}</span>` : ''}</summary>
     <h4 id="tgDomH">Domeniul</h4><div class="tg-dom" role="group" aria-labelledby="tgDomH">
       <button type="button" class="tg-d" data-ggrp="-1" aria-pressed="${GAL.grp < 0}"><span>Toate domeniile</span><small>${ni(all.length)}</small></button>
       ${grpRows.map(([i, n]) => `<button type="button" class="tg-d" data-ggrp="${i}" aria-pressed="${GAL.grp === i}"><span>${esc(n)}</span><small>${ni(cnt.g.get(i))}</small></button>${GAL.grp === i ? `<div class="tg-secs">${secs.map(([s, c]) => `<button type="button" class="tg-s" data-gsec="${esc(s)}" aria-pressed="${GAL.sec === s}"><span>${esc(s)}</span><small>${c}</small></button>`).join('')}</div>` : ''}`).join('')}
     </div>
     <h4>Culori de tipar <small>mai puține, preț mai mic</small></h4><div class="tg-chips">${[0, 1, 2, 3, 4, 5].map(n => `<button type="button" class="chip" data-gn="${n}" aria-pressed="${GAL.n === n}">${n === 0 ? 'Oricâte' : n === 5 ? '5+' : n}${n && cnt.n.get(n) ? ` <small>${cnt.n.get(n)}</small>` : ''}</button>`).join('')}</div>
     <h4>Tipul</h4><div class="tg-chips"><button type="button" class="chip" data-gsrc="" aria-pressed="${!GAL.src}">Toate</button>${['m','c','o'].filter(s => cnt.src.get(s)).map(s => `<button type="button" class="chip" data-gsrc="${s}" aria-pressed="${GAL.src === s}">${GSRC[s]} <small>${cnt.src.get(s)}</small></button>`).join('')}</div>
+    </details>
     ${TCON.includes(GAL.prod) && !TP.c[GAL.prod] ? '<p class="small tg-load">Se încarcă și cele 100 de sigle pentru acest produs…</p>' : ''}`;
   const cat = GAL.cat && hcatById(GAL.cat);
   const filt = [GAL.grp >= 0 ? grpName(GAL.grp) : '', GAL.sec, GAL.n ? (GAL.n >= 5 ? '5+ culori' : culTxt(GAL.n).replace(' de tipar', '')) : '', GAL.src ? GSRC[GAL.src] : '', GAL.fav ? 'Favorite' : '', GAL.q ? `„${GAL.q}”` : ''].filter(Boolean);
   gal$('tgBar').innerHTML = `<p>${cat ? `<span class="tg-catc">${esc(cat.n)}<button type="button" data-gcat="" aria-label="Scoate categoria ${esc(cat.n)}">${svgI('close', 16)}</button></span> ` : ''}<b>${ni(L.length)}</b> ${L.length === 1 ? 'șablon' : 'șabloane'} · ${esc(GPN[GAL.prod] || '')}${filt.length ? ' · ' + filt.map(esc).join(' · ') : ''}${filt.length || cat ? ' <button type="button" class="lnk" data-gclear>Șterge filtrele</button>' : ''}</p>
+    ${all.some(fotoOk) ? `<div class="sseg tg-view" role="group" aria-label="Cum vezi șabloanele"><button type="button" data-gview="foto" aria-pressed="${GAL.view !== 'desen'}">${svgI('img', 16)}Fotografii</button><button type="button" data-gview="desen" aria-pressed="${GAL.view === 'desen'}">${svgI('edit', 16)}Desen</button></div>` : ''}
     <label class="tg-sort"><span class="small">Ordine</span><select class="sel" id="tgSort"><option value="rec" ${GAL.sort === 'rec' ? 'selected' : ''}>Recomandate</option><option value="min" ${GAL.sort === 'min' ? 'selected' : ''}>Cele mai puține culori</option><option value="max" ${GAL.sort === 'max' ? 'selected' : ''}>Cele mai multe culori</option></select></label>`;
-  gal$('tgGrid').innerHTML = '';
+  gal$('tgGrid').innerHTML = ''; gal$('tgGrid').classList.toggle('foto', GAL.view !== 'desen' && all.some(fotoOk));
   galMore();
   { const t = document.querySelector('.tg-tab[aria-selected=true]'); if(t && t.scrollIntoView) t.scrollIntoView({block:'nearest', inline:'center'}); }
   if(GIO) GIO.disconnect();
@@ -93,26 +104,35 @@ function galRender(){
 function galMore(){
   const L = GAL.list, n0 = GAL.shown, n1 = Math.min(L.length, n0 + (n0 ? 36 : 48)); if(n1 <= n0 && n0) return;
   gal$('tgGrid').insertAdjacentHTML('beforeend', L.slice(n0, n1).map(e => tplCard(e, '', true)).join('') || (n0 ? '' : `<div class="tg-empty"><b>${GAL.fav ? 'Nu ai încă șabloane favorite pentru acest produs.' : 'Niciun șablon pentru filtrele alese.'}</b><span>${GAL.fav ? 'Apasă inima de pe un șablon ca să-l păstrezi aici.' : 'Încearcă alt produs, alt domeniu sau alt număr de culori.'}</span><button type="button" class="btn sm" data-gclear>Șterge filtrele</button></div>`));
-  GAL.shown = n1;
+  GAL.shown = n1; liveScan(gal$('tgGrid'));
   gal$('tgMore').innerHTML = n1 < L.length ? `<button type="button" class="btn" id="tgMoreB">Mai multe șabloane (${ni(L.length - n1)})</button>` : (L.length > 12 ? `<p class="small">Ai văzut toate cele ${ni(L.length)} de șabloane.</p>` : '');
 }
 /* numele clientului pe carduri: redesenăm doar modelele ilustrate vizibile */
 let GNT = 0;
 function galNameChanged(){
   clearTimeout(GNT); GNT = setTimeout(() => {
-    document.querySelectorAll('.tc[data-tk^="m:"]').forEach(b => { const e = tplEntry(b.dataset.tk); if(!e) return; const p = b.querySelector('.tcp'); if(p) p.innerHTML = tplProdSvg(e) + tplColDots(e); const t = b.querySelector('.tcm b'); if(t) t.textContent = tplCap(e); });
+    // numele clientului pe carduri: pe desene imediat, pe fotografii desenate din nou (pe rând, doar cele vizibile)
+    document.querySelectorAll('.tc[data-tk^="m:"]').forEach(b => { const e = tplEntry(b.dataset.tk); if(!e) return; const p = b.querySelector('.tcp'); if(p) p.innerHTML = (!b.classList.contains('ed') && galFoto(e) ? cardFoto(e) : tplProdSvg(e)) + tplColDots(e); const t = b.querySelector('.tcm b'); if(t) t.textContent = tplCap(e); b.setAttribute('aria-label', `${tplCap(e)}, ${e.sec}, ${culTxt(e.n || 1)}`); });
+    LIVE.q = []; liveScan(document);
     const st = gal$('tpvStage'); if(st && TPV.e) tpvDraw();
-  }, 160);
+  }, realOk() ? 450 : 160);
 }
 
 /* ===================== PREVIZUALIZAREA UNUI MODEL ===================== */
 const TPV = {e:null, side:'f', prod:''};
 function tpvProds(e){ if(e.cont || e.prod === 'folie' || e.prod === 'coltar') return [e.prod]; return tplAllProds().filter(p => p !== 'folie' && p !== 'coltar' && tplFits(e, CFG.products[p])); }
-function tpvDraw(){
-  const e = TPV.e; if(!e) return;
+function tpvOv(e){
   const ov = Object.assign({}, tplOv(e) || {}), nm = gal$('tpvName'), ln = gal$('tpvLine');
   if(nm && nm.value.trim()) ov.brand = nm.value.trim(); if(ln && ln.value.trim()) ov.line = ln.value.trim();
-  const st = gal$('tpvStage'); if(st) st.innerHTML = tplProdSvg(e, {prod:TPV.prod, side:TPV.side, ov:e.src === 'm' ? ov : null});
+  return e.src === 'm' && Object.keys(ov).length ? ov : null;
+}
+function tpvDraw(){
+  const e = TPV.e; if(!e) return;
+  const ov = tpvOv(e), st = gal$('tpvStage'); if(!st) return;
+  document.querySelectorAll('[data-tpvon]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tpvon === (TPV.prod || e.prod)));
+  if(TPR.mode !== 'desen' && e.src === 'm' && (realOk() || hasFoto(e))){ tpvReal(e, ov); return; }
+  TPR.tok++; st.classList.remove('real', 'busy');
+  st.innerHTML = tplProdSvg(e, {prod:TPV.prod, side:TPV.side, ov});
 }
 function tplPreview(e){
   TPV.e = e; TPV.side = 'f'; TPV.prod = e.prod;
@@ -120,25 +140,33 @@ function tplPreview(e){
   const fl = f.film === 'custom' ? `${e.film || 'nuanța șablonului'} (folie colorată la comandă)` : (CFG.films[f.film] || {}).n || f.film;
   const sim = tplList(e.prod).filter(x => x.k !== e.k && x.sec === e.sec).slice(0, 6);
   const sim2 = sim.length < 6 ? sim.concat(tplList(e.prod).filter(x => x.k !== e.k && x.grp === e.grp && x.sec !== e.sec).slice(0, 6 - sim.length)) : sim;
-  const prods = tpvProds(e);
+  const prods = tpvProds(e), ov0 = tplOv(e);
   openDlg(e.src === 'm' && TP.name ? TP.name : e.brand, `<div class="tpv-g">
     <div class="tpv-art"><div class="tpv-stage" id="tpvStage"></div>
-      ${e.verso ? `<div class="sseg tpv-sides" role="group" aria-label="Fața modelului"><button type="button" data-tpvside="f" aria-pressed="true">Față</button><button type="button" data-tpvside="b" aria-pressed="false">Verso</button></div>` : ''}</div>
+      <div class="tpv-ctl">${tpvRealHtml(e)}${e.verso ? `<div class="sseg tpv-sides" role="group" aria-label="Fața șablonului"><button type="button" data-tpvside="f" aria-pressed="true">Față</button><button type="button" data-tpvside="b" aria-pressed="false">Verso</button></div>` : ''}</div></div>
     <div class="tpv-info">
       <p class="tpv-k">${esc(GPN[e.prod] || P.n)} · ${esc(e.sec)} · <span class="muted">${esc(e.id)}</span></p>
-      ${e.src === 'm' ? `<div class="g2"><label class="fl">Numele firmei tale<input class="in" id="tpvName" maxlength="40" value="${esc(TP.name)}" placeholder="${esc(e.brand)}"></label><label class="fl">Sloganul<input class="in" id="tpvLine" maxlength="60" value="${esc(TP.line)}" placeholder="${esc(e.line || '')}"></label></div>`
+      ${e.src === 'm' ? `<div class="g2"><label class="fl">Numele firmei tale<input class="in" id="tpvName" maxlength="40" value="${esc(TP.name)}" placeholder="${esc(e.brand)}" autocomplete="organization"></label><label class="fl">Sloganul<input class="in" id="tpvLine" maxlength="60" value="${esc(TP.line)}" placeholder="${esc(e.line || '')}"></label></div>`
         : `<p class="small tpv-note">${e.src === 'c' ? 'Sigla din șablon are literele desenate. În editor schimbi culorile, o muți, o mărești și adaugi numele tău ca text.' : 'Șablon pregătit de Electric. În editor îl muți, îl mărești și îi schimbi culorile.'}</p>`}
       <dl class="tpv-f"><div><dt>Mărimea</dt><dd>${esc(sizeLabel(P, z))}${e.w && (z[0] !== e.w || z[1] !== e.h) ? ` <small class="muted">(șablonul: ${e.w} × ${e.h} mm)</small>` : ''}</dd></div>
         <div><dt>Folia</dt><dd><i class="sw" style="background:${esc(e.base || '#fff')}"></i>${esc(fl)}</dd></div>
         <div><dt>Tipar</dt><dd>${tplColDots(e)} ${culTxt(e.n || 1)}${e.verso ? ', față și verso' : ''}</dd></div></dl>
-      ${prods.length > 1 ? `<div class="tpv-on"><span class="small">Pune șablonul pe</span><div class="tg-chips">${prods.map(p => `<button type="button" class="chip" data-tpvon="${p}" aria-pressed="${p === e.prod}">${esc(GPS[p] || p)}</button>`).join('')}</div></div>` : ''}
-      <button type="button" class="btn blue big tpv-go" data-tedit="${esc(e.k)}">${svgI('edit', 18)}Editează șablonul</button>
-      <p class="small muted">Numele din șabloane sunt exemple inventate: le înlocuiești cu ale tale. Prețul îl vezi în editor, după culori și cantitate.</p>
+      ${prods.length > 1 ? `<div class="tpv-on"><h4>Același design pe celelalte ambalaje</h4><div class="tpv-kit" role="group" aria-label="Produsul din previzualizare">${prods.map(p => `<button type="button" class="tpk" data-tpvon="${p}" aria-pressed="${p === e.prod}"><span class="tpk-i">${tplProdSvg(e, {prod:p, ov:ov0})}</span><span class="tpk-n">${esc(GPS[p] || p)}</span></button>`).join('')}</div></div>` : ''}
+      <div class="tpv-acts"><button type="button" class="btn blue big tpv-go" data-tedit="${esc(e.k)}">${svgI('edit', 18)}Personalizează șablonul</button>${API && hasFotoFile(e) ? `<button type="button" class="btn big tpv-sh" data-tshare="${esc(e.id)}" aria-label="Trimite linkul șablonului">${svgI('ext', 18)}<span>Trimite</span></button>` : ''}</div>
+      <p class="small muted">Numele din șabloane sunt exemple inventate: le înlocuiești cu ale tale, pas cu pas. Prețul îl vezi în editor, după culori și cantitate.</p>
       ${sim2.length ? `<h4>Din același domeniu</h4><div class="tpv-sim">${sim2.map(x => tplCard(x, 'sm')).join('')}</div>` : ''}
     </div></div>`, 'tpv');
-  tpvDraw();
+  tpvDraw(); liveScan($('dlgB'));
 }
 
+/* linkul de trimis (pe site): sablon.php?id=… arată fotografia șablonului pe Facebook, WhatsApp, LinkedIn și deschide designerul cu șablonul */
+async function tplShare(e){
+  if(!e) return;
+  const url = new URL('sablon.php?id=' + encodeURIComponent(e.id), location.href.split('#')[0]).href;
+  const data = {title:`${e.brand} · șablon Ambalab`, text:`Un șablon de ${(GPS[e.prod] || e.prod).toLowerCase()} pentru ${e.sec.toLowerCase()}, gata de personalizat:`, url};
+  if(navigator.share){ try{ await navigator.share(data); return; }catch(er){ if(er && er.name === 'AbortError') return; } }
+  try{ await navigator.clipboard.writeText(url); toast('Am copiat linkul șablonului. Îl poți lipi într-un mesaj sau o postare.'); }catch(er){ toast('Linkul șablonului: ' + url, 9000); }
+}
 /* fundalul cardului: o nuanță foarte deschisă a primei culori din șablon */
 function tint(e){ const c = (e.colors || [])[1] || (e.colors || [])[0] || '#e9e4dc'; try{ return mixHex(c, '#f4f1ec', 0.86); }catch(er){ return '#f1ede7'; } }
 
@@ -149,15 +177,18 @@ function tplToolHtml(){
   if(!tplOn()) return `<div class="chd"><h2>Șabloane</h2></div><p class="sub">Completează datele firmei, apoi apasă pe un șablon ca să-l pui pe ambalaj.</p>${oldTplHtml()}`;
   const L = tplList(S.prod).filter(e => (GED.grp < 0 || e.grp === GED.grp) && (!GED.n || (GED.n >= 5 ? e.n >= 5 : e.n === GED.n)));
   const cnt = galCounts(tplList(S.prod));
-  let h = `<div class="chd"><h2>Șabloane</h2></div><p class="sub">${ni(tplCount(S.prod))} de șabloane pentru ${esc((GPN[S.prod] || P.n).toLowerCase())}. Apasă pe unul ca să-l pui pe ${k === 'f' ? 'față' : 'verso'}; îl editezi după aceea.</p>`;
-  if(st) h += `<details class="tmbox" open><summary>Șablonul ales</summary>${tplPanelHtml(k)}</details>`;
+  const se = st && tplEntry(st.k), step = se && se.src === 'm' && !TPS.all;
+  let h = step ? `<div class="chd"><h2>Șablonul tău${k === 'b' ? ', pe verso' : ''}</h2></div><p class="sub">Îl personalizezi pas cu pas. Fiecare alegere apare imediat pe ambalaj.</p>`
+    : `<div class="chd"><h2>Șabloane</h2></div><p class="sub">${ni(tplCount(S.prod))} de șabloane pentru ${esc((GPN[S.prod] || P.n).toLowerCase())}. Apasă pe unul ca să-l pui pe ${k === 'f' ? 'față' : 'verso'}; îl editezi după aceea.</p>`;
+  if(step) h += `<div class="tmbox tmstep">${tplPanelHtml(k)}</div><details class="ted-sw"><summary>${svgI('tpl', 18)}Alege alt șablon</summary>`;
+  else if(st) h += `<details class="tmbox" open><summary>Șablonul ales</summary>${tplPanelHtml(k)}</details>`;
   h += `<button type="button" class="btn lgbtn" data-lgen="1">${svgI('wand', 18)}Generează o siglă</button>
     <div class="ted-f"><select class="sel" id="tedGrp" aria-label="Domeniul"><option value="-1">Toate domeniile (${ni(tplList(S.prod).length)})</option>${TGRP.map(([n], i) => cnt.g.get(i) ? `<option value="${i}" ${GED.grp === i ? 'selected' : ''}>${esc(n)} (${cnt.g.get(i)})</option>` : '').join('')}</select>
     <select class="sel" id="tedN" aria-label="Culori de tipar"><option value="0">Oricâte culori</option>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${GED.n === n ? 'selected' : ''}>${n >= 5 ? '5+ culori' : culTxt(n).replace(' de tipar', '')}</option>`).join('')}</select></div>
     <div class="ted-g" id="tedGrid">${L.slice(0, GED.shown).map(e => tplCard(e, 'ed')).join('')}</div>
     ${L.length > GED.shown ? `<button type="button" class="btn sm wide" id="tedMore">Mai multe (${ni(L.length - GED.shown)})</button>` : ''}
     <a class="lnk ted-all" href="#modele-${S.prod}">${svgI('grid', 16)}Toate șabloanele, în galerie</a>
-    <details class="req"><summary>Șabloane simple din numele firmei</summary><div>${oldTplHtml()}</div></details>`;
+    <details class="req"><summary>Șabloane simple din numele firmei</summary><div>${oldTplHtml()}</div></details>${step ? '</details>' : ''}`;
   if(TCON.includes(S.prod) && !TP.c[S.prod]) tplConLoad(S.prod).then(() => { if(RT === 'sabloane' && VIEW_NOW === 'editor' && !cv().getActiveObject()) refreshCtx(); });
   return h;
 }
@@ -178,10 +209,11 @@ function tplPanelHtml(k){
     return `<p class="small">${e.src === 'c' ? `Sigla „${esc(e.brand)}” are literele desenate ca forme.` : `Șablon Electric „${esc(e.brand)}”.`} Schimbi culorile de la <b>Culorile elementului</b> (selectează sigla), o muți și o mărești din colțuri; numele tău îl pui cu <b>Text</b>.</p>
       <div class="selacts"><button type="button" class="btn sm" data-addtext="t">${svgI('text', 18)}Adaugă numele tău</button><button type="button" class="btn sm" data-tmsel="1">Selectează sigla</button></div>`;
   }
+  if(!TPS.all) return tpsHtml(k, e);                                                  // v3.5: pas cu pas
   const m = tplModel(e, st.ov), c = TFAM.indexOf(e.prod), pool = (AB.pool[c] || []).concat([m.art]).filter((v, i, a) => a.indexOf(v) === i);
   const lineK = k === 'b' ? 'backLine' : 'line';
   const pals = AB.palettes.slice(0, 12);
-  return `<div class="tmp" data-tmk="${k}">
+  return `<div class="tmp" data-tmk="${k}"><button type="button" class="lnk tps-back" data-tpsstep>${svgI('chevl', 16)}Înapoi la pașii ghidați</button>
     <label class="fl">Numele firmei<input class="in" id="tmBrand" maxlength="40" value="${esc(st.ov && st.ov.brand || (isSampleTpl(k) ? '' : m.brand))}" placeholder="${esc(m.brand)}"></label>
     <label class="fl">${k === 'b' ? 'Mesajul de pe verso' : 'Sloganul'}<input class="in" id="tmLine" maxlength="60" value="${esc(m[lineK] || '')}"></label>
     <label class="fl">Textul mic (domeniul)<input class="in" id="tmTag" maxlength="40" value="${esc(m.tag || '')}"></label>
@@ -221,8 +253,10 @@ async function tmVerso(){
   const ok = needVersoAsk() ? await versoAsk([], 'add') : true; if(!ok) return;
   const ov = Object.assign({}, st.ov || {}); delete ov.colors;
   await tplPutSide(e, 'b', ov);
-  setVerso(true, true); setView('both'); renderRight(); changed();
-  toast('Am pus versoul șablonului. Îl poți edita la fel, de pe verso.');
+  setVerso(true, true); setView('both');
+  if(!TPS.all){ setSide('b'); TPS.id = ''; }                                        // pas cu pas: continuăm cu mesajul de pe verso
+  renderRight(); changed();
+  toast(TPS.all ? 'Am pus versoul șablonului. Îl poți edita la fel, de pe verso.' : 'Am pus versoul șablonului. Acum scrie mesajul de pe verso.');
 }
 /* sigla clientului în locul ilustrației: scoatem ilustrația și deschidem încărcarea; sigla intră în același loc */
 function tmLogo(){
@@ -234,7 +268,7 @@ function tmLogo(){
 
 /* ===================== GENERATORUL DE SIGLĂ ===================== */
 const LG = {sec:'', seed:0, name:'', line:''};
-function lgSectors(){ return [...new Set(AB ? AB.tpl.map(t => t.sector) : [])].sort((a, b) => grpOf(a) - grpOf(b) || a.localeCompare(b, 'ro')); }
+function lgSectors(){ return [...new Set(AB ? AB.tpl.map(t => secN(t.sector)) : [])].sort((a, b) => grpOf(a) - grpOf(b) || a.localeCompare(b, 'ro')); }
 function lgPick(){
   if(!AB) return [];
   const sec = LG.sec, fam = TFAM.includes(S.prod) ? S.prod : 'maieu', out = [];
@@ -281,7 +315,9 @@ ROOT.addEventListener('click', async e => {
     if(nm && nm.value.trim()) ov.brand = nm.value.trim(); if(ln && ln.value.trim()) ov.line = ln.value.trim();
     te.disabled = true; closeDlg(); await tplOpen(en, {prod:TPV.prod || en.prod, ov}); return; }
   const ts = e.target.closest('[data-tpvside]'); if(ts){ TPV.side = ts.dataset.tpvside; document.querySelectorAll('[data-tpvside]').forEach(b => b.setAttribute('aria-pressed', b === ts)); tpvDraw(); return; }
-  const to = e.target.closest('[data-tpvon]'); if(to){ TPV.prod = to.dataset.tpvon; document.querySelectorAll('[data-tpvon]').forEach(b => b.setAttribute('aria-pressed', b === to)); tpvDraw(); return; }
+  const to = e.target.closest('[data-tpvon]'); if(to){ TPV.prod = to.dataset.tpvon; tpvDraw(); return; }
+  const sh = e.target.closest('[data-tshare]'); if(sh){ tplShare(TPV.e); return; }
+  const gv = e.target.closest('[data-gview]'); if(gv){ GAL.view = gv.dataset.gview; GAL.viewSet = true; galRender(); return; }
   const gp = e.target.closest('[data-gprod]'); if(gp){ location.hash = '#modele-' + gp.dataset.gprod; return; }
   const gg = e.target.closest('[data-ggrp]'); if(gg){ const v = +gg.dataset.ggrp; GAL.grp = GAL.grp === v && v >= 0 ? -1 : v; GAL.sec = ''; galRender(); return; }
   const gs = e.target.closest('[data-gsec]'); if(gs){ GAL.sec = GAL.sec === gs.dataset.gsec ? '' : gs.dataset.gsec; galRender(); return; }
@@ -293,6 +329,7 @@ ROOT.addEventListener('click', async e => {
   if(e.target.closest('#tgMoreB')){ galMore(); return; }
   if(e.target.closest('#tedMore')){ GED.shown += 24; refreshCtx(); return; }
   if(e.target.closest('#tmApply')){ tmApply(); return; }
+  if(e.target.closest('[data-tpsstep]')){ TPS.all = false; refreshCtx(); return; }
   if(e.target.closest('#tmVerso')){ tmVerso(); return; }
   if(e.target.closest('#tmLogo')){ tmLogo(); return; }
   if(e.target.closest('[data-tmsel]')){ const st = S.tpl && S.tpl[S.side]; const o = st && tplObjsOn(S.side, st.g)[0]; if(o){ cv().setActiveObject(o); cv().requestRenderAll(); renderRight(); } return; }
@@ -307,7 +344,7 @@ ROOT.addEventListener('input', e => {
   if(t.id === 'tgName'){ TP.name = t.value.trim().slice(0, 40); galNameChanged(); return; }
   if(t.id === 'tgLine'){ TP.line = t.value.trim().slice(0, 60); galNameChanged(); return; }
   if(t.id === 'tgQ'){ GAL.q = t.value; clearTimeout(GNT); GNT = setTimeout(() => { const pos = t.selectionStart; galRender(); const q = gal$('tgQ'); if(q){ q.focus(); try{ q.setSelectionRange(pos, pos); }catch(er){} } }, 220); return; }
-  if(t.id === 'tpvName' || t.id === 'tpvLine'){ clearTimeout(GNT); GNT = setTimeout(tpvDraw, 140); return; }
+  if(t.id === 'tpvName' || t.id === 'tpvLine'){ clearTimeout(GNT); GNT = setTimeout(tpvDraw, TPR.mode === 'desen' ? 140 : 420); return; }
   if(t.dataset && t.dataset.tmcol != null){ t.nextElementSibling.style.background = t.value; return; }
   if(t.id === 'lgName' || t.id === 'lgLine'){ LG[t.id === 'lgName' ? 'name' : 'line'] = t.value.trim(); clearTimeout(GNT); GNT = setTimeout(lgGrid, 180); return; }
 });

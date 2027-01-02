@@ -16,12 +16,15 @@ const TGRP = [
   ['Alimentar și piață', ['Ferme avicole','Măcelării','Băcănii','Lăptării','Magazine italiene','Magazine românești în diaspora','Fructării','Aprozare','Pescării','Stupine','Producători locali','Produse alimentare','Magazine alimentare','Agricultură','Furaje']],
   ['Modă și frumusețe', ['Îmbrăcăminte','Încălțăminte','Cosmetice','Bijuterii','Optică','Modă italiană','Îngrijire personală','Îngrijire','Textile','Ateliere textile','Lumânări și parfumuri','Farmacii']],
   ['Magazine și cadouri', ['Centre comerciale','Librării','Librării și papetării','Cărți','Papetărie creativă','Jucării','Copii și jucării','Cadouri și surprize','Florării','Flori și plante','Accesorii electronice','Obiecte pentru casă','Textile de casă','Artă și ilustrație','Muzică și discuri','Magazine','Produse pentru animale','Magazine pentru animale','Mărci proprii','Benzinării']],
-  ['Casă și construcții', ['Bricolaj și construcții','Construcții','Tâmplărie','Covoare','Mobilă','Grădinărit','Echipamente și unelte','Industrie','Peleți și rumeguș']],
+  ['Bricolaj, casă și grădină', ['Magazine de bricolaj','Tâmplărie','Covoare','Mobilă','Grădinărit','Echipamente și unelte','Industrie','Peleți și rumeguș']],
   ['Curierat și online', ['Curierat urban','Livrare colete','Comerț online','Depozite','Transport și logistică','Logistică','Depozitare și ambalare','Birouri']],
   ['Sărbători, sport, turism', ['Crăciun','Sărbători de iarnă','Paște','Tradiții românești','Festivaluri de muzică','Evenimente sportive','Evenimente','Turism','Călătorii','Drumeție','Camping','Accesorii de plajă','Sport și mișcare','Sport','Ciclism']],
   ['Mediu și instituții', ['Primării','Instituții','Colectare sticlă','Hârtie și carton','Plastic și metal','Deșeuri mixte','Parcuri și grădini','Voluntariat','Curățenie birouri','Curățenie','Spălătorii']]
 ];
 const TGRPOF = {}; TGRP.forEach(([, l], i) => l.forEach(s => { TGRPOF[s] = i; }));
+/* numele domeniilor așa cum le vede clientul: magazinele de bricolaj (materiale, scule) în loc de „construcții” */
+const SECREN = {'Bricolaj și construcții':'Magazine de bricolaj', 'Construcții':'Magazine de bricolaj'};
+const secN = s => SECREN[s] || s;
 const grpOf = s => TGRPOF[s] ?? TGRP.length;
 const grpName = i => (TGRP[i] || ['Altele'])[0];
 /* fonturile motorului (AL0…AL5) → familiile din editor; textele rămân editabile cu același desen de literă */
@@ -35,9 +38,13 @@ function tplFaces(){
   if(TP.faces) return TP.faces;
   TP.faces = (async () => {
     if(!AB || !document.fonts || typeof FontFace === 'undefined') return;
-    const css = AB.svg(AB.model(0, 0), 0, 'piece', true), re = /font-family:AL(\d);src:url\(data:font\/woff;base64,([A-Za-z0-9+/=]+)\)/g;
+    // toate cele 5 fonturi ale motorului: câte un model pentru fiecare font (SVG-ul include doar fonturile pe care le folosește)
+    let css = ''; const need = new Set([0, 1, 2, 3, 4]);
+    for(let i = 0; i < 400 && need.size; i++){ const m = AB.model(0, i); if(need.has(+m.font)){ need.delete(+m.font); css += AB.svg(m, 0, 'piece', true); } }
+    const re = /font-family:AL(\d);src:url\(data:font\/woff;base64,([A-Za-z0-9+/=]+)\)/g, seen = new Set();
     let mm; const adds = [];
     while((mm = re.exec(css))){
+      if(seen.has(+mm[1])) continue; seen.add(+mm[1]);
       const i = +mm[1], b64 = mm[2], bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
       TP.woff[i] = bin.buffer;
       adds.push(new FontFace('AL' + i, bin.buffer).load().then(f => document.fonts.add(f)).catch(() => {}));
@@ -68,7 +75,7 @@ function tplMotorList(prod){
     const m = AB.model(c, i);
     const sig = [m.art, m.layout, m.font, m.colors.join(','), m.base, m.continuous, m.density].join('|');
     if(seen.has(sig)) continue; seen.add(sig);                                   // același desen, alt nume: o singură dată
-    out.push({k:'m:' + m.id, src:'m', prod, id:m.id, m, sec:m.sector, grp:grpOf(m.sector), brand:m.brand, line:m.line, n:m.colors.length, colors:m.colors,
+    out.push({k:'m:' + m.id, src:'m', prod, id:m.id, m, sec:secN(m.sector), grp:grpOf(secN(m.sector)), brand:m.brand, line:m.line, n:m.colors.length, colors:m.colors,
       base:m.base, film:m.color, inner:m.inner, w:m.w, h:m.h, litri:m.litri, scl:m.scl, centre:m.centre, verso:m.verso.length > 0, cont:!!m.continuous});
   }
   return TP.m[prod] = out;
@@ -88,13 +95,13 @@ function tplConLoad(prod){
     const gz = buf[0] === 0x1f && buf[1] === 0x8b;
     if(gz && typeof DecompressionStream === 'undefined') return TP.c[prod] = [];
     const arr = JSON.parse(gz ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(buf));
-    return TP.c[prod] = arr.map(x => ({k:'c:' + x.id, src:'c', prod, id:x.id, x, svg:x.svg, sec:x.sector, grp:grpOf(x.sector), brand:x.brand, style:x.style, n:(x.colors || []).length,
+    return TP.c[prod] = arr.map(x => ({k:'c:' + x.id, src:'c', prod, id:x.id, x, svg:x.svg, sec:secN(x.sector), grp:grpOf(secN(x.sector)), brand:x.brand, style:x.style, n:(x.colors || []).length,
       colors:x.colors || [], base:x.base, film:x.color, inner:x.inner || '', w:x.w, h:x.h, litri:x.litri || 0, scl:x.scl || .75, centre:x.centre || .55, verso:false}));
   })().catch(e => { console.warn('Colecția de sigle nu s-a încărcat:', e && e.message); return TP.c[prod] = []; });
   return TP.cp[prod];
 }
 /* modelele proprii încărcate din administrare (SVG curățat pe server), pe produs */
-function tplOwnList(prod){ return ((CFG.tpl || {}).own || []).filter(x => (x.prods || []).includes(prod) && x.svg).map(x => ({k:'o:' + x.id, src:'o', prod, id:x.id, svg:x.svg, sec:x.sector || 'Modele Electric', grp:x.grp ?? grpOf(x.sector), brand:x.n || 'Model Electric', n:(x.colors || []).length || 1, colors:x.colors || [], base:x.base || '', film:'', w:0, h:0, scl:x.scl || .7, centre:x.centre || .55, verso:false, own:1})); }
+function tplOwnList(prod){ return ((CFG.tpl || {}).own || []).filter(x => (x.prods || []).includes(prod) && x.svg).map(x => ({k:'o:' + x.id, src:'o', prod, id:x.id, svg:x.svg, sec:secN(x.sector) || 'Modele Electric', grp:x.grp ?? grpOf(secN(x.sector)), brand:x.n || 'Model Electric', n:(x.colors || []).length || 1, colors:x.colors || [], base:x.base || '', film:'', w:0, h:0, scl:x.scl || .7, centre:x.centre || .55, verso:false, own:1})); }
 /* câte culori are fiecare siglă din colecție, pe familie (ca să numărăm modelele tipăribile înainte de încărcare) */
 const TCON_N = {plic:{1:48,2:38,3:6,4:4,5:2,6:2}, maieu:{1:48,2:38,3:6,4:4,5:2,6:2}, banana:{1:48,2:38,3:6,4:4,5:2,6:2}, sac:{1:48,2:38,3:6,4:8}, menajer:{1:57,2:43}, snur:{1:57,2:43}};
 /* doar modelele care se pot tipări pe produs: cel mult atâtea culori pe față câte permite produsul (din administrare) */
@@ -341,9 +348,10 @@ async function tplOpen(e, opts = {}){
   await tplPutSide(e, 'f', Object.keys(ov).length ? ov : null);
   H.f.u = [snap('f')]; H.f.r = [];
   S.brandSample = false;
-  RT = 'sabloane'; renderRight(); renderLeft(); changed();
+  RT = 'sabloane'; if(typeof TPS !== 'undefined'){ TPS.id = ''; TPS.all = false; } renderRight(); renderLeft(); changed();
   if(location.hash !== '#editor') location.hash = '#editor';
-  setTimeout(() => toast(e.src === 'm' ? 'Șablonul e pe ambalaj. Schimbă numele și sloganul în panoul din stânga sau direct pe ambalaj.' : 'Șablonul e pe ambalaj. Poți schimba culorile, mări sau muta sigla și adăuga textele tale.', 6500), 400);
+  if(e.src === 'm') setTimeout(() => { if(VIEW_NOW === 'editor' && RT === 'sabloane'){ if(PHONE()) openTool('sabloane'); const b = document.getElementById('tmBrand'); if(b && !PHONE()) b.focus({preventScroll:true}); } }, 450);
+  setTimeout(() => toast(e.src === 'm' ? 'Șablonul e pe ambalaj. Îl personalizezi pas cu pas: începe cu numele firmei.' : 'Șablonul e pe ambalaj. Poți schimba culorile, mări sau muta sigla și adăuga textele tale.', 6500), 400);
 }
 /* din editor: modelul pe fața curentă, fără să schimbăm produsul (sau ca siglă, din generator) */
 async function tplUseHere(e, opts = {}){
@@ -352,7 +360,7 @@ async function tplUseHere(e, opts = {}){
   await tplPutSide(e, k, Object.keys(ov).length ? ov : null, {asLogo:opts.asLogo, add:opts.add});
   if(!opts.asLogo && e.base && S.prod === e.prod){ const f = tplFilm(e, S.prod); if(f.film !== S.film && f.film !== 'custom'){ S.film = f.film; fixFilmIn(); repaintAll(); } }
   S.brandSample = false;
-  RT = 'sabloane'; renderRight(); renderLeft(); changed();
+  RT = 'sabloane'; if(typeof TPS !== 'undefined' && !opts.asLogo) TPS.id = ''; renderRight(); renderLeft(); changed();
   if(had) toast('Am pus șablonul în locul designului de pe această față. Ctrl+Z îl aduce înapoi.', 5000);
 }
 /* regenerarea din panoul „Modelul ales”: același loc, aceleași cerneluri alese de client */

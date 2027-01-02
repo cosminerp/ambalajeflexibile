@@ -1382,3 +1382,183 @@ dialog.lgd{width:min(980px,96vw)}
 @media (prefers-reduced-motion:reduce){.apti img,.atc-i img{transition:none}}
 @media (pointer:coarse){.ah-qin,.tg-sort .sel{font-size:16px}.ah-cta .btn{min-height:46px}}
 @media (pointer:coarse) and (min-width:761px){.ah-q{height:54px}.ah-qb{height:46px}}
+
+/* ===================== v3.5: fotografiile șabloanelor, previzualizarea realistă ===================== */
+.tcp.ph{padding:0;aspect-ratio:1/1;background:#ece7e0;overflow:hidden}
+.tcp.ph .tci{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
+.tc:hover .tcp.ph .tci{transform:scale(1.035)}
+.tg-grid.foto .tcp{aspect-ratio:1/1}
+.tg-bar{flex-wrap:wrap;row-gap:6px}
+.tg-view{box-shadow:none}
+.tg-view button{min-height:40px;padding:0 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.tpv-stage{position:relative;overflow:hidden}
+.tpv-stage.real{padding:0;background:#ece7e0}
+.tpv-stage .tpv-img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.tpv-stage .tpv-wait{width:100%;height:100%;padding:7%;display:grid;place-items:center;opacity:.55}
+.tpv-stage .tpv-wait .tps{width:100%;height:100%}
+.tpv-load{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:999px;background:#14121ccc;color:#fff;font-size:13.5px;font-weight:600;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.tpv-stage:not(.busy) .tpv-load:empty{display:none}
+.tpv-stage.busy::after{content:'';position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;border:3px solid #ffffff99;border-top-color:var(--brand);animation:tpvspin .8s linear infinite}
+@keyframes tpvspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.tpv-stage.busy::after{animation:none}.tc:hover .tcp.ph .tci{transform:none}}
+.tpv-ctl{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.tpv-modes button,.tpv-sides button{min-height:44px;padding:0 12px;font-size:14.5px}
+.tpv-on h4{margin:4px 0 8px}
+.tpv-kit{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.tpk{display:grid;gap:4px;justify-items:center;padding:6px 4px 7px;border:1px solid var(--line);border-radius:12px;background:var(--paper);min-height:44px}
+.tpk:hover{border-color:#c6b0ff}
+.tpk[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;background:var(--soft2)}
+.tpk-i{width:100%;aspect-ratio:1/1;display:grid;place-items:center;padding:4px}
+.tpk-i .tps{width:100%;height:100%}
+.tpk-n{font-size:12.5px;font-weight:700;line-height:1.2}
+.pvimg .bagcv.foto{border-radius:16px;box-shadow:0 10px 30px #14121c26;max-height:72vh;width:auto}
+.pvnote{margin:10px 0 0;color:var(--muted);font-size:13.5px;text-align:center;max-width:60ch}
+/* ---------- „Idei pentru fiecare afacere” (prima pagină) ---------- */
+.ai{padding:8px 0 26px;background:linear-gradient(180deg,#fff 0,var(--soft2) 60px,var(--soft2) 100%)}
+.ai .at-h{margin-bottom:4px}
+.ai-sub{margin:0 0 12px;color:var(--ink2);font-size:15.5px;max-width:70ch}
+.ai-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.ai-tabs .chip{min-height:38px;font-size:14px}
+.ai-tabs .chip small{color:var(--muted);font-weight:600}
+.ai-tabs .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ai-tabs .chip[aria-pressed=true] small{color:#ffffffb3}
+.ai-sel{display:none}
+.aig{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 10px}
+.aic{position:relative;min-width:0}
+.aic-a{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);border-radius:12px}
+.aic-i{display:block;position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#ece7e0}
+.aic-i img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
+.aic-ph{position:absolute;inset:0;background:linear-gradient(135deg,#efe6ff,#f8f4ff)}
+.aic-t{display:grid;gap:2px;padding:7px 4px 0;min-width:0}
+.aic-t b{font:700 clamp(14.5px,1.2vw,16.5px)/1.22 var(--h);letter-spacing:-.01em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.aic-t small{font-size:13px;color:var(--ink2);font-weight:600}
+.aic-p{font-size:12.5px;line-height:1.35;color:var(--muted)}
+.aic-a:hover .aic-i img{transform:scale(1.035)}
+.aic-a:hover b{color:var(--blue2)}
+.aic .atc-e{top:4px;right:4px;bottom:auto;border-radius:50%;color:var(--blue)}
+.aic .atc-e::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #14121c38}
+.aic .atc-e svg{position:relative;width:20px;height:20px}
+.aic .atc-e:hover{background:none;color:var(--blue2)}
+.ai-more{display:flex;justify-content:center;margin-top:14px}
+.ai-more:empty{display:none}
+@media (max-width:1180px){.aig{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:760px){
+  .ai{padding:4px 0 20px}
+  .ai-sub{font-size:14.5px}
+  .aig{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+  .ai-tabs .chip{display:none}
+  .ai-sel{display:flex;align-items:center;gap:10px;width:100%;font-weight:700;font-size:15px}
+  .ai-sel .sel{flex:1;min-height:48px;font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){.aic-i img{transition:none}}
+/* ---------- șablonul, pas cu pas (editor) ---------- */
+.tmbox.tmstep{padding:12px;background:#fff;border-color:#d8c8ff;box-shadow:0 1px 0 #d8c8ff}
+.tps{display:grid;gap:8px}
+.tps-dots{list-style:none;margin:0;padding:0;display:flex;gap:5px;flex-wrap:wrap}
+.tps-dots button{width:29px;height:29px;display:grid;place-items:center;padding:0;border:2px solid var(--line);border-radius:50%;background:#fff;font:700 13px/1 var(--t);color:var(--ink2);position:relative}
+.tps-dots button::before{content:'';position:absolute;inset:-8px -3px}
+.tps-dots button.ok{border-color:var(--brand);background:var(--brand);color:#fff}
+.tps-dots button[aria-current=step]{border-color:var(--brand);color:var(--brand);box-shadow:0 0 0 3px #4b0fe02e}
+.tps-dots button:hover{border-color:var(--brand)}
+.tps-k{margin:2px 0 0;font-size:12.5px;font-weight:700;color:var(--muted)}
+.tps-t{display:flex;align-items:center;gap:8px;margin:0;font:700 19px/1.2 var(--h);letter-spacing:-.01em}
+.tps-t:focus{outline:none}
+.tps.done .tps-t{color:#0c7a43}
+.tps-h{margin:0;color:var(--ink2);font-size:14px;line-height:1.4}
+.tps-b{display:grid;gap:8px;margin-top:2px}
+.tps-b .fl{font-size:13px}
+.tps .in.big{min-height:50px;font-size:17px;font-weight:600}
+.tps-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tps-g.lay{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tpsb{display:grid;gap:3px;justify-items:center;padding:5px 4px 6px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:0;min-height:44px}
+.tpsb:hover{border-color:#c6b0ff}
+.tpsb[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;background:var(--soft2)}
+.tpsb .tpsm{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#f6f3ee}
+.tpsb span{font-size:11.5px;font-weight:600;line-height:1.2;text-align:center;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.tps-f{display:grid;gap:5px}
+.tpsf{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left}
+.tpsf b{font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tpsf small{flex:none;font-size:12px;color:var(--muted)}
+.tpsf[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset;background:var(--soft2)}
+.tps h4{margin:4px 0 0;font-size:13.5px}
+.tps .tmcols .tmc{width:44px;height:44px}
+.tps .tmpals{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tps .tmpal{height:36px}
+.tps-nav{display:flex;gap:8px;margin-top:4px}
+.tps-nav .btn{flex:1;min-height:46px;justify-content:center}
+.tps-nav .btn.blue{flex:2}
+.tps-end{display:grid;gap:8px}
+.tps-end .btn{justify-content:center;min-height:46px;white-space:normal;text-align:center;line-height:1.2}
+.tps-all,.tps-back{justify-self:center;min-height:44px;padding:0 8px;font-size:13.5px;display:inline-flex;align-items:center;gap:4px}
+.ted-sw{margin:4px 0 0;border-top:1px solid var(--line)}
+.ted-sw>summary{display:flex;align-items:center;gap:8px;min-height:48px;font:700 15px/1.2 var(--t);cursor:pointer;list-style:none}
+.ted-sw>summary::-webkit-details-marker{display:none}
+.ted-sw>summary::after{content:'';margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px)}
+.ted-sw[open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+/* ---------- previzualizare: acțiuni; subsolul cu ideile de afaceri (site) ---------- */
+.tpv-acts{display:flex;gap:8px}
+.tpv-acts .tpv-go{flex:1}
+.tpv-sh{flex:none;min-height:52px;gap:6px}
+.ef-idei{margin:18px 0 0;padding:16px 0 0;border-top:1px solid #ffffff1f}
+.ef-idei h4{margin:0 0 8px;color:#fff;font-size:15px}
+.ef-idei p{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0}
+.ef-idei a{color:#c9ced6;font-size:14px;min-height:32px;display:inline-flex;align-items:center;text-decoration:none}
+.ef-idei a:hover{color:#fff;text-decoration:underline}
+@media (pointer:coarse){.ef-idei a{min-height:44px}}
+/* ---------- galeria pe telefon și tabletă: fără derulare laterală; numele și filtrele strânse ---------- */
+.tg-tab .ts{display:none}
+.tg-you>summary,.tg-fd>summary{display:none}
+.tg-you{display:block}
+.tg-youi{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+@media (max-width:900px){
+  .tg-tabsw{position:static;box-shadow:none}
+  .tg-tabs{flex-wrap:wrap;overflow:visible;gap:6px;padding:8px 0}
+  .tg-tab{flex:1 1 auto;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+  .tg-tab[aria-selected=true]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);background:var(--soft2)}
+  .tg-dom,.tg-chips{flex-wrap:wrap;overflow:visible}
+  .tg-you,.tg-fd{display:block;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+  .tg-you>summary,.tg-fd>summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 12px;font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+  .tg-you>summary::-webkit-details-marker,.tg-fd>summary::-webkit-details-marker{display:none}
+  .tg-you>summary::after,.tg-fd>summary::after{content:'';margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px)}
+  .tg-you[open]>summary::after,.tg-fd[open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+  .tg-you[open] .tg-youi{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:0 12px 12px}
+  .tg-fd[open]{padding:0 12px 10px}
+  .tg-fd .tg-side h4,.tg-fd h4{display:block;margin:10px 0 6px}
+  .tg-fn{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--brand);color:#fff;font-size:12.5px}
+}
+@media (max-width:640px){
+  .tg-tab .pg{display:none}
+  .tg-tab .tl{display:none}
+  .tg-tab .ts{display:block}
+  .tg-tab{flex:1 1 calc(25% - 6px);justify-content:center;text-align:center;padding:4px 6px}
+  .tg-you[open] .tg-youi{grid-template-columns:1fr}
+  .tg-t p{font-size:14px}
+}
+@media (max-width:640px){
+  .tg-bar>p{flex:1 1 100%;margin:0}
+  .tg-view svg{display:none}
+  .tg-view button{padding:0 9px;font-size:14px}
+  .tg-sort .small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .tg-sort{margin-left:auto}
+  .tg-sort .sel{max-width:128px;padding-left:10px}
+  .tg-favs{margin:0}
+}
+/* fotografia desenată pe loc: desenul ambalajului până e gata */
+.tci-w{display:grid;place-items:center;width:100%;height:100%;padding:9% 12%;background:var(--t,#f1ede7)}
+.tci-w .tps{width:100%;height:100%;filter:drop-shadow(0 5px 7px #1e21272b)}
+.aic-i .tci-w{position:absolute;inset:0}
+.tci.live{animation:tcifade .35s ease}
+@keyframes tcifade{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tci.live{animation:none}}
+/* ecran tactil: țintele de cel puțin 44 px (pașii, filtrele ideilor), câmpurile de 16 px (fără mărire pe iOS) */
+@media (pointer:coarse){
+  .tps-dots{gap:0}
+  .tps-dots button,.tps-dots button.ok,.tps-dots button[aria-current=step]{width:44px;height:44px;border:0;background:none;box-shadow:none;z-index:0}
+  .tps-dots button::before{display:none}
+  .tps-dots button::after{content:'';position:absolute;inset:7px;border:2px solid var(--line);border-radius:50%;background:#fff;z-index:-1}
+  .tps-dots button.ok{color:#fff}
+  .tps-dots button.ok::after{border-color:var(--brand);background:var(--brand)}
+  .tps-dots button[aria-current=step]::after{border-color:var(--brand);box-shadow:0 0 0 3px #4b0fe02e}
+  .ai-tabs .chip{min-height:44px}
+  .ted-f .sel,.tg-sort .sel{font-size:16px}
+}

@@ -1,9 +1,37 @@
-# Ambalab · designerul de ambalaje Electric SRL (v3.4)
+# Ambalab · designerul de ambalaje Electric SRL (v3.5)
 
 Editor online în care clientul își personalizează ambalaje flexibile (plic de curierat, sacoșă maieu, sacoșă banană,
 sac, sac menajer simplu, sac menajer cu șnur, colțar fast-food, folie la rolă): pune logo-ul, vede randarea realistă și prețul final, semnează online bunul de tipar
 și plătește (card, ordin de plată cu proformă sau, pentru distribuitori, la termen). Distribuitorii și echipa de
 vânzări Electric își țin clienții și proiectele în cont și trimit bunul de tipar clientului final la aprobare.
+
+## Ce e nou în v3.5
+
+- **Fotografiile șabloanelor**: cele 7.000 de șabloane ilustrate (plicuri, maiou, banană, saci, menajeri, cu șnur, colțare)
+  au poza lor „în context” (`assets/foto/<cod>.webp`, 384 px, din loturile atelierului Ambalab; arhivele rămân în afara
+  depozitului). Galeria arată fotografiile; când clientul își scrie numele firmei, fotografiile se desenează din nou, pe
+  loc, cu numele lui tipărit pe ambalaj (doar cele de pe ecran, pe rând). Butonul „Desen” arată desenele vectoriale.
+  Artifactul primește doar fișierele primelor ecrane (`tools/foto-artifact.txt`, făcut de `tools/fotoset.py`); restul
+  fotografiilor le desenează pagina, cu același motor. Pe site se urcă toate.
+- **Previzualizarea realistă la rezoluție mare**: motorul foto al atelierului (`src/vendor/photo.js`, texturile în
+  `assets/foto/textures.js`, ~6 MB, încărcate o singură dată, la prima poză mare) desenează în browser ambalajul în mână
+  sau în magazin („În realitate”), pe masă sau ca desen, până la 1.254 px, cu numele clientului și pe oricare alt produs
+  („Același design pe celelalte ambalaje”). Tot el fotografiază designul din editor: Previzualizare → În realitate / Pe masă.
+- **Idei pentru fiecare afacere** (prima pagină): 52 de tipuri de afaceri în 9 grupe, fiecare cu fotografia unui șablon
+  real, numărul de șabloane și ambalajele pe care le are; cardul deschide galeria pe afacere, creionul pune șablonul în
+  editor. Se editează din Administrare → Șabloane → Prima pagină (`CFG.home.ideas`, grupele în `CFG.home.igrp`).
+- **Magazine de bricolaj** în loc de „Construcții” (domeniile din motor se afișează prin `SECREN`, `src/d4t_tpl.js`).
+- **Șablonul, pas cu pas** (`src/d7s_pasi.js`): numele firmei, sloganul, ilustrația (cu desenele alături), culorile,
+  scrisul și așezarea, versoul; fiecare alegere apare imediat pe ambalaj. La final: mărimea și cantitatea, fotografia,
+  comanda. „Toate opțiunile deodată” arată formularul întreg. Pe telefon, foaia se deschide singură la pasul 1.
+- **SEO și rețele sociale**: titlu, descriere, Open Graph / Twitter cu imaginea `assets/social/og.jpg` (1200×630),
+  iconițe și manifest, date structurate (Organization, WebSite, WebApplication); titlul paginii urmează ecranul.
+  Pe server: `index.php` (adresa completă a site-ului în etichete), paginile reale `afaceri.php` și `afaceri.php?a=…`
+  (ideile de afaceri, cu șabloanele lor și imaginea lor de previzualizare din `assets/social/idei/`), `sablon.php?id=…`
+  (linkul de trimis al unui șablon: fotografia pe Facebook / WhatsApp, apoi designerul cu șablonul deschis),
+  `sitemap.xml`, `robots.txt`. Linkuri directe în aplicație: `#sablon-A2-SB-0004`, `#idee-brutarii`.
+- Imaginile de previzualizare și iconițele se regenerează cu `python3 tools/social.py`; indexul șabloanelor pentru
+  paginile publice (`api/seo-index.json`) îl face `package.py` (`tools/seoindex.js`).
 
 ## Ce e nou în v3.4
 
@@ -98,7 +126,10 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 | `src/d3_tools.js`, `src/d5_upload.js` | unelte de design, modelul de pornire, încărcarea logo-ului (PNG, JPG, SVG, PDF, AI) și separarea pe culori |
 | `src/d4_mock.js`, `src/d4f_film.js` | randările: relieful foliei, lumina de studio, imprimarea care urmează relieful |
 | `src/d4t_tpl.js`, `src/d7t_gal.js`, `src/vendor/` | șabloanele: catalogul, desenul pe ambalaj, importul editabil și regenerarea; galeria, favoritele, previzualizarea, generatorul de siglă |
-| `src/d7h_home.js`, `src/logo.svg`, `assets/home/` | prima pagină: titlul, căutarea, produsele, categoriile de șabloane, meniul Ambalaje; sigla Ambalab; pozele din machetă |
+| `src/d7h_home.js`, `src/logo.svg`, `assets/home/` | prima pagină: titlul, căutarea, produsele, categoriile de șabloane, ideile de afaceri, meniul Ambalaje; sigla Ambalab; pozele din machetă |
+| `src/d7r_real.js`, `src/vendor/photo.js`, `assets/foto/` | fotografiile șabloanelor și motorul foto (previzualizarea realistă, fotografia designului din editor) |
+| `src/d7s_pasi.js` | șablonul pas cu pas, în editor |
+| `server/seo/`, `assets/social/` | paginile publice pentru motoare de căutare și rețele sociale; imaginile de previzualizare, iconițele |
 | `src/d6_price.js` | clișeele, verificările de tipar, calculul de preț (identic cu serverul) |
 | `src/d7_ui.js`, `src/d9_main.js` | panourile, bunul de tipar (ecran și PDF vectorial), comanda, clienții, aprobarea externă, evenimentele |
 | `src/d8_api.js` | legătura cu serverul (sau, fără server, varianta demonstrativă), salvarea cu stări și conflicte |
@@ -114,7 +145,8 @@ vânzări Electric își țin clienții și proiectele în cont și trimit bunul
 ```bash
 npm install                       # dependențele fixate în package.json (Fabric.js, jsPDF, svg2pdf.js, pdf.js, axe-core …)
 python3 tools/build.py            # out/index.html: varianta demonstrativă, fără server
-python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.1.zip, gata de urcat pe server
+python3 tools/package.py          # dist/designer-ambalaje + dist/designer-ambalaje-v3.5.zip, gata de urcat pe server
+python3 tools/social.py           # (doar la nevoie) imaginile de previzualizare și iconițele din assets/social/
 ```
 
 Instalarea pe server, actualizarea de la v2.0 (cu copia de siguranță și revenirea) și ce e nou sunt în `server/CITESTE-MA.txt`.
@@ -136,6 +168,7 @@ separate ale pachetului, cu baze de date noi și e-mail simulat; nu trimit nimic
 | `t20` | verso: acordul cu diferența de preț, „Renunț” fără efect, ascunderea fără pierderea elementelor |
 | `t26` | galeria de modele, filtrele, numele clientului, deschiderea în editor, regenerarea, generatorul de siglă, colțarele 20–90 µm |
 | `t27` | prima pagină după machetă: titlul, căutarea, produsele, categoriile, creionul, favoritele, meniurile, telefonul, fără derulare laterală |
+| `t28` | fotografiile șabloanelor, previzualizarea realistă, ideile de afaceri, șablonul pas cu pas, linkurile directe, titlurile, fotografia designului (pe varianta artifact, servită local) |
 | `t21` | intrarea din campanie (produs, tiraj, mărime) și cererea de ofertă sub minim |
 | `t22` | bunul de tipar în PDF comparat cu editorul și cu clișeele, pe fiecare familie, pe față și pe ambele fețe |
 | `t23` | formularul de comandă: textul rămâne, cursorul la primul câmp greșit, mesaj la fiecare câmp marcat |

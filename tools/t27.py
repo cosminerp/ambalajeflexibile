@@ -82,7 +82,7 @@ async def main():
           ph:document.getElementById('ahQi').placeholder, fs:getComputedStyle(document.getElementById('ahQi')).fontSize, all:getComputedStyle(document.querySelector('.at-all .at-s')).display,
           ratio:(() => { const i = document.querySelector('#atGrid .atc.m .atc-i').getBoundingClientRect(); return Math.round(i.width / i.height * 10) / 10; })()})""")
         print(r)
-        ok(r['vis'] == ['Brutărie','Florărie','Fast-food','Magazin online','Cofetărie','Construcții','Șaormerie','Crăciun'], 'pe telefon: cele 8 categorii din machetă')
+        ok(r['vis'] == ['Brutărie','Florărie','Fast-food','Magazin online','Cofetărie','Magazine de bricolaj','Șaormerie','Crăciun'], 'pe telefon: cele 8 categorii din machetă (v3.5: „Magazine de bricolaj” în loc de „Construcții”)')
         ok(r['tiles'] == ['Maiou','Banană','Plicuri','Saci simpli','Menajeri','Cu șnur','Colțare','Folie'], 'pe telefon: numele scurte ale produselor')
         ok(r['b2'] == 'none' and r['all'] != 'none' and r['ratio'] == 2.0, 'pe telefon: un singur buton sus, „Vezi toate”, pozele late')
         ok(r['fs'] == '16px' and r['ph'] == 'Găsește modelul tău', 'câmpul de căutare are 16 px (fără mărire pe iPhone)')

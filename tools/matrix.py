@@ -41,10 +41,12 @@ async def main():
             await pg.evaluate("location.hash='#alege'"); await pg.wait_for_timeout(1200)
             await pg.click('a.pc[data-start="plic"]'); await pg.wait_for_timeout(2200)
             rep[k]['editor'] = await pg.evaluate(MEASURE, touch); await pg.screenshot(path=f'{OUT}/{k}-editor.png')
+            await pg.evaluate("ELD.tplOpen(ELD.tplEntry('m:A2-SB-0004'), {})"); await pg.wait_for_timeout(2600)   # v3.5: șablonul pas cu pas
+            rep[k]['pasi'] = await pg.evaluate(MEASURE, touch); await pg.screenshot(path=f'{OUT}/{k}-pasi.png')
             await pg.evaluate("location.hash='#cerere'"); await pg.wait_for_timeout(2600)
             rep[k]['comanda'] = await pg.evaluate(MEASURE, touch); await pg.screenshot(path=f'{OUT}/{k}-comanda.png', full_page=True)
             rep[k]['erori'] = [e for e in errs if 'favicon' not in e][:5]
             await b.close()
-            r = rep[k]; print(k, 'derulare orizontală:', [r[v]['over'] for v in ('start', 'modele', 'editor', 'comanda')], '| ținte <44:', [len(r[v]['small']) for v in ('start', 'modele', 'editor', 'comanda')], '| <24:', [len(r[v]['tiny']) for v in ('start', 'modele', 'editor', 'comanda')], '| câmpuri <16px:', [len(r[v]['fonts']) for v in ('start', 'editor', 'comanda')], '| erori:', len(r['erori']))
+            r = rep[k]; print(k, 'derulare orizontală:', [r[v]['over'] for v in ('start', 'modele', 'editor', 'pasi', 'comanda')], '| ținte <44:', [len(r[v]['small']) for v in ('start', 'modele', 'editor', 'pasi', 'comanda')], '| <24:', [len(r[v]['tiny']) for v in ('start', 'modele', 'editor', 'pasi', 'comanda')], '| câmpuri <16px:', [len(r[v]['fonts']) for v in ('start', 'modele', 'editor', 'pasi', 'comanda')], '| erori:', len(r['erori']))
     json.dump(rep, open(f'{OUT}/raport.json', 'w'), ensure_ascii=False, indent=1)
 asyncio.run(main())

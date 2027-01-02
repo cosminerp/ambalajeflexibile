@@ -1227,11 +1227,10 @@
    },
    {
     "id": "constructii",
-    "n": "Construcții",
+    "n": "Magazine de bricolaj",
     "prod": "banana",
     "secs": [
-     "Bricolaj și construcții",
-     "Construcții",
+     "Magazine de bricolaj",
      "Tâmplărie",
      "Echipamente și unelte"
     ],
@@ -1278,6 +1277,635 @@
     "col": "#1c7a3e",
     "tk": "",
     "m": 1,
+    "on": 1
+   }
+  ],
+  "igrp": [
+   "Pâine, dulciuri și cafea",
+   "Fast-food și restaurante",
+   "Alimentar și piață",
+   "Modă și frumusețe",
+   "Magazine și cadouri",
+   "Bricolaj, casă și grădină",
+   "Curierat și comerț online",
+   "Sărbători și evenimente",
+   "Curățenie și reciclare"
+  ],
+  "ideas": [
+   {
+    "id": "i-brutarii",
+    "n": "Brutării",
+    "g": 0,
+    "prod": "maieu",
+    "secs": [
+     "Brutării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-patiserii",
+    "n": "Patiserii",
+    "g": 0,
+    "prod": "banana",
+    "secs": [
+     "Patiserii"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-cofetarii",
+    "n": "Cofetării",
+    "g": 0,
+    "prod": "banana",
+    "secs": [
+     "Cofetării",
+     "Deserturi fine",
+     "Deserturi"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-cafenele",
+    "n": "Cafenele",
+    "g": 0,
+    "prod": "banana",
+    "secs": [
+     "Cafenele",
+     "Cafea de specialitate",
+     "Cafea și ceai",
+     "Ceaiuri"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-paste",
+    "n": "Ateliere de paste",
+    "g": 0,
+    "prod": "maieu",
+    "secs": [
+     "Ateliere de paste"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-miere",
+    "n": "Miere și stupine",
+    "g": 0,
+    "prod": "banana",
+    "secs": [
+     "Stupine"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-shaorma",
+    "n": "Shaormerii și kebab",
+    "g": 1,
+    "prod": "coltar",
+    "secs": [
+     "Shaormerii",
+     "Șaorma",
+     "Kebab"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-burgeri",
+    "n": "Burgerii",
+    "g": 1,
+    "prod": "coltar",
+    "secs": [
+     "Burgeri"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-pizzerii",
+    "n": "Pizzerii",
+    "g": 1,
+    "prod": "maieu",
+    "secs": [
+     "Pizzerii",
+     "Pizza"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-cartofi",
+    "n": "Cartofi prăjiți",
+    "g": 1,
+    "prod": "coltar",
+    "secs": [
+     "Cartofi prăjiți",
+     "Cartofi"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-sandvisuri",
+    "n": "Tacos și sandvișuri",
+    "g": 1,
+    "prod": "coltar",
+    "secs": [
+     "Tacos",
+     "Sandvișuri",
+     "Meniu mixt"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-rotiserii",
+    "n": "Rotiserii",
+    "g": 1,
+    "prod": "maieu",
+    "secs": [
+     "Rotiserii",
+     "Rotiserie"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-restaurante",
+    "n": "Restaurante",
+    "g": 1,
+    "prod": "maieu",
+    "secs": [
+     "Restaurante",
+     "Restaurante rapide"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-macelarii",
+    "n": "Măcelării",
+    "g": 2,
+    "prod": "maieu",
+    "secs": [
+     "Măcelării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-pescarii",
+    "n": "Pescării",
+    "g": 2,
+    "prod": "maieu",
+    "secs": [
+     "Pescării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-bacanii",
+    "n": "Băcănii și minimarketuri",
+    "g": 2,
+    "prod": "maieu",
+    "secs": [
+     "Băcănii",
+     "Magazine alimentare",
+     "Produse alimentare"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-aprozare",
+    "n": "Aprozare și fructării",
+    "g": 2,
+    "prod": "maieu",
+    "secs": [
+     "Aprozare",
+     "Fructării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-laptarii",
+    "n": "Lăptării",
+    "g": 2,
+    "prod": "maieu",
+    "secs": [
+     "Lăptării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-producatori",
+    "n": "Producători locali",
+    "g": 2,
+    "prod": "sac",
+    "secs": [
+     "Producători locali"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-ferme",
+    "n": "Ferme avicole",
+    "g": 2,
+    "prod": "sac",
+    "secs": [
+     "Ferme avicole"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-italiene",
+    "n": "Magazine italiene",
+    "g": 2,
+    "prod": "banana",
+    "secs": [
+     "Magazine italiene"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-diaspora",
+    "n": "Magazine românești în diaspora",
+    "g": 2,
+    "prod": "maieu",
+    "secs": [
+     "Magazine românești în diaspora"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-furaje",
+    "n": "Furaje și agricultură",
+    "g": 2,
+    "prod": "sac",
+    "secs": [
+     "Furaje",
+     "Agricultură"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-haine",
+    "n": "Magazine de haine",
+    "g": 3,
+    "prod": "banana",
+    "secs": [
+     "Îmbrăcăminte",
+     "Modă italiană",
+     "Textile"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-incaltaminte",
+    "n": "Încălțăminte",
+    "g": 3,
+    "prod": "banana",
+    "secs": [
+     "Încălțăminte"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-cosmetice",
+    "n": "Cosmetice",
+    "g": 3,
+    "prod": "banana",
+    "secs": [
+     "Cosmetice",
+     "Îngrijire personală",
+     "Îngrijire"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-bijuterii",
+    "n": "Bijuterii",
+    "g": 3,
+    "prod": "plic",
+    "secs": [
+     "Bijuterii"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-optica",
+    "n": "Optică",
+    "g": 3,
+    "prod": "banana",
+    "secs": [
+     "Optică"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-florarii",
+    "n": "Florării",
+    "g": 4,
+    "prod": "banana",
+    "secs": [
+     "Florării",
+     "Flori și plante"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-librarii",
+    "n": "Librării și papetării",
+    "g": 4,
+    "prod": "banana",
+    "secs": [
+     "Librării",
+     "Librării și papetării",
+     "Cărți",
+     "Papetărie creativă"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-jucarii",
+    "n": "Jucării",
+    "g": 4,
+    "prod": "banana",
+    "secs": [
+     "Jucării",
+     "Copii și jucării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-mall",
+    "n": "Centre comerciale",
+    "g": 4,
+    "prod": "banana",
+    "secs": [
+     "Centre comerciale"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-benzinarii",
+    "n": "Benzinării",
+    "g": 4,
+    "prod": "maieu",
+    "secs": [
+     "Benzinării"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-petshop",
+    "n": "Pet shop",
+    "g": 4,
+    "prod": "maieu",
+    "secs": [
+     "Magazine pentru animale",
+     "Produse pentru animale"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-bricolaj",
+    "n": "Magazine de bricolaj",
+    "g": 5,
+    "prod": "banana",
+    "secs": [
+     "Magazine de bricolaj",
+     "Echipamente și unelte"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-tamplarie",
+    "n": "Tâmplărie și mobilă",
+    "g": 5,
+    "prod": "sac",
+    "secs": [
+     "Tâmplărie",
+     "Mobilă"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-covoare",
+    "n": "Covoare",
+    "g": 5,
+    "prod": "sac",
+    "secs": [
+     "Covoare"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-peleti",
+    "n": "Peleți și rumeguș",
+    "g": 5,
+    "prod": "sac",
+    "secs": [
+     "Peleți și rumeguș"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-gradini",
+    "n": "Parcuri și grădini",
+    "g": 5,
+    "prod": "menajer",
+    "secs": [
+     "Parcuri și grădini",
+     "Grădinărit"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-online",
+    "n": "Magazine online",
+    "g": 6,
+    "prod": "plic",
+    "secs": [
+     "Comerț online"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-curierat",
+    "n": "Curierat și livrări",
+    "g": 6,
+    "prod": "plic",
+    "secs": [
+     "Curierat urban",
+     "Livrare colete"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-depozite",
+    "n": "Depozite și logistică",
+    "g": 6,
+    "prod": "plic",
+    "secs": [
+     "Depozite",
+     "Logistică",
+     "Transport și logistică",
+     "Depozitare și ambalare"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-sarbatori",
+    "n": "Crăciun și sărbători de iarnă",
+    "g": 7,
+    "prod": "banana",
+    "secs": [
+     "Crăciun",
+     "Sărbători de iarnă"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-paste2",
+    "n": "Paște și tradiții",
+    "g": 7,
+    "prod": "banana",
+    "secs": [
+     "Paște",
+     "Tradiții românești"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-festivaluri",
+    "n": "Festivaluri de muzică",
+    "g": 7,
+    "prod": "banana",
+    "secs": [
+     "Festivaluri de muzică"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-sport",
+    "n": "Evenimente sportive",
+    "g": 7,
+    "prod": "maieu",
+    "secs": [
+     "Evenimente sportive",
+     "Sport și mișcare",
+     "Sport"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-turism",
+    "n": "Turism",
+    "g": 7,
+    "prod": "banana",
+    "secs": [
+     "Turism",
+     "Călătorii"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-evenimente",
+    "n": "Evenimente",
+    "g": 7,
+    "prod": "menajer",
+    "secs": [
+     "Evenimente"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-curatenie",
+    "n": "Curățenie",
+    "g": 8,
+    "prod": "menajer",
+    "secs": [
+     "Curățenie birouri",
+     "Curățenie"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-reciclare",
+    "n": "Reciclare",
+    "g": 8,
+    "prod": "snur",
+    "secs": [
+     "Colectare sticlă",
+     "Hârtie și carton",
+     "Plastic și metal",
+     "Deșeuri mixte"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-primarii",
+    "n": "Primării și instituții",
+    "g": 8,
+    "prod": "menajer",
+    "secs": [
+     "Primării",
+     "Instituții"
+    ],
+    "tk": "",
+    "on": 1
+   },
+   {
+    "id": "i-voluntariat",
+    "n": "Voluntariat",
+    "g": 8,
+    "prod": "sac",
+    "secs": [
+     "Voluntariat"
+    ],
+    "tk": "",
     "on": 1
    }
   ]
